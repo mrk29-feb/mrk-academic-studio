@@ -122,4 +122,31 @@
     if (rr && rr.min && dipakai.size && (dipakai.size < rr.min || (rr.max && dipakai.size > rr.max))) t.push({ tingkat: 'abu', kode: 'jumlah-ref', pesan: `${dipakai.size} referensi terpakai; profil ${rr.min} sampai ${rr.max || '-'}.`, unit: 'Referensi', cuplikan: '' });
     return { temuan: t, dipakai: [...dipakai] };
   };
+
+  // Urai laporan review lama (.docx/teks) → {editor, penulis, mayor:[], minor:[], rekomendasi}
+  PR.uraiLaporanReview = (teks) => {
+    const baris = String(teks || '').replace(/\r/g, '').split('\n').map((x) => x.trim());
+    const reEd = /^(confidential\s+)?comments?\s+(for|to)\s+(the\s+)?(editors?|reviewers?)\s*:?$/i, rePn = /^comments?\s+(for|to)\s+(the\s+)?authors?\s*:?$/i;
+    const reMay = /^(major\s+(concerns?|comments?|issues?|points?)|catatan mayor|hal yang wajib)/i, reMin = /^(minor\s+(concerns?|comments?|issues?|points?)|catatan minor|saran tambahan)/i, reAkhir = /^(recommendation|rekomendasi|overall assessment|conclusion|points i was unable|would you be willing|do you want to get|strengths|summary)\b/i;
+    let bag = 'awal'; const ed = [], pn = []; let daftar = null; const mayor = [], minor = []; let kini = null;
+    baris.forEach((b) => {
+      if (!b) return;
+      if (reEd.test(b)) { bag = 'editor'; daftar = null; return; }
+      if (rePn.test(b)) { bag = 'penulis'; daftar = null; return; }
+      if (bag !== 'editor' && reMay.test(b)) { daftar = mayor; kini = null; return; }
+      if (bag !== 'editor' && reMin.test(b)) { daftar = minor; kini = null; return; }
+      if (bag !== 'editor' && reAkhir.test(b)) { daftar = null; kini = null; pn.push(b); return; }
+      if (bag === 'editor') { ed.push(b); return; }
+      pn.push(b);
+      const m = b.match(/^(?:\d+[.)]|[•*-])\s+(.*)$/);
+      if (daftar && m) { kini = { teks: m[1], induk: true }; daftar.push(kini); return; }
+      const judulPendek = b.length <= 120 && !/[.:;,]$/.test(b) && /^[A-Z]/.test(b);
+      if (daftar && judulPendek) { kini = { teks: b, induk: true }; daftar.push(kini); return; }
+      if (daftar && kini && kini.induk) { kini.teks += '\n' + b; return; }
+      if (daftar) { kini = { teks: b, induk: false }; daftar.push(kini); }
+    });
+    const semua = (ed.join('\n') + '\n' + pn.join('\n')).toLowerCase();
+    const rek = ['major revision', 'minor revision', 'reject', 'accept', 'approved with reservations', 'not approved', 'revisi mayor', 'revisi minor', 'ditolak', 'diterima'].find((x) => semua.includes('recommend' ) && semua.includes(x)) || '';
+    return { editor: ed.join('\n'), penulis: pn.join('\n'), mayor: mayor.map((x) => x.teks.trim()), minor: minor.map((x) => x.teks.trim()), rekomendasi: rek };
+  };
 })(typeof window !== 'undefined' ? window : globalThis);

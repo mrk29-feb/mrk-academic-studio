@@ -147,22 +147,39 @@
   P.gambarCover = (p, jenisDok, gaya) => `Buat gambar ilustrasi latar untuk sampul ${jenisDok} dengan tema: ${p.judul}. ${(p.kartu || {}).lokus ? 'Lokus: ' + p.kartu.lokus + '.' : ''}\nKetentuan teknis:\n- Orientasi tegak (potret), rasio A4 (1:1,414), resolusi setinggi mungkin.\n- JANGAN ada teks, huruf, angka, logo, atau tanda air di dalam gambar.\n- Sisakan area tenang (langit/latar polos) di sepertiga atas dan seperlima bawah untuk judul dan logo.\n- Gaya: ${gaya || 'fotografis realistis, pencahayaan lembut, warna tenang'}.\n- Ini ilustrasi, bukan dokumentasi lapangan: hindari wajah orang yang bisa dikenali.`;
 
   // ------------------------------------------------------------------
+  // Label bagian laporan review per bahasa
+  P.LABEL_REVIEW = {
+    en: { ringkas: 'Summary of the article', kuesioner: 'Responses to the questionnaire', wajib: 'Points that must be addressed to make the article scientifically sound', saran: 'Additional suggestions (optional)', mayor: 'Major concerns', minor: 'Minor comments', kekuatan: 'Strengths', editor: 'Confidential comments to the editor', penulis: 'Comments to the author', rekom: 'Recommendation', jawab: 'Answer', putaran: 'Assessment of the authors\' responses to the previous round', baru: 'New issues arising from the revision', terima: 'I thank the authors for their revised manuscript and their responses to the previous round of comments.' },
+    id: { ringkas: 'Ringkasan naskah', kuesioner: 'Jawaban kuesioner', wajib: 'Hal yang wajib diperbaiki', saran: 'Saran tambahan (opsional)', mayor: 'Catatan mayor', minor: 'Catatan minor', kekuatan: 'Kekuatan naskah', editor: 'Komentar rahasia untuk editor', penulis: 'Komentar untuk penulis', rekom: 'Rekomendasi', jawab: 'Jawaban', putaran: 'Penilaian atas tanggapan penulis terhadap putaran sebelumnya', baru: 'Isu baru yang muncul dari revisi', terima: 'Terima kasih kepada penulis atas naskah revisi dan tanggapan terhadap catatan putaran sebelumnya.' }
+  };
   P.review = (p, profil, ctx) => {
-    const a = profil.aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; const ped = a.pedoman || [];
-    const bhs = a.bahasaLaporan === 'id' ? 'Bahasa Indonesia' : 'English';
-    let isi = '## Summary\n<ringkasan artikel: pertanyaan riset, data, metode, temuan utama>\n';
-    q.forEach((x, i) => { isi += `## Q${i + 1}: <salah satu: ${x.opsi.join(' / ')}>\n<penjelasan jawaban; bila No/Partly, uraikan secara spesifik cara penulis memperbaikinya>\n`; });
+    const a = profil.aturan || {}; const r = p.review || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; const ped = a.pedoman || [];
+    const bhs = r.bahasa || a.bahasaLaporan || 'en'; const L = P.LABEL_REVIEW[bhs] || P.LABEL_REVIEW.en; const namaBhs = bhs === 'id' ? 'Bahasa Indonesia' : 'English';
+    const ep = a.formatLaporan === 'editor-penulis'; const putaran = (r.putaran || 1) > 1 && (r.poinLama || []).length;
+    let isi = '';
+    if (ep) isi += `## ${L.editor}\n<untuk editor saja: pernyataan konflik kepentingan, temuan integritas (inkonsistensi tabel, klaim tak terverifikasi), penilaian keseluruhan, dan alasan memilih rekomendasi dibanding opsi lain>\n`;
+    if (putaran) {
+      isi += `## ${L.ringkas}\n<ringkasan singkat naskah revisi>\n`;
+      r.poinLama.forEach((x) => { isi += `## ${x.id}: <salah satu: Resolved / Partially resolved / Not resolved / Not addressed>\n<bukti di naskah revisi (halaman/tabel/bagian) dan sisa permintaan bila belum selesai>\n`; });
+      isi += `## ${L.baru}\n<hanya isu yang muncul KARENA revisi; tandai [LAMA] bila isu sebenarnya sudah ada di versi pertama>\n`;
+    } else {
+      isi += `## ${L.ringkas}\n<ringkasan naskah: pertanyaan riset, data, metode, temuan utama, penilaian umum>\n`;
+      if (ep) isi += `## ${L.kekuatan}\n<kekuatan naskah>\n`;
+    }
+    q.forEach((x, i) => { isi += `## Q${i + 1}: <salah satu: ${x.opsi.join(' / ')}>\n<penjelasan; bila No/Partly uraikan cara penulis memperbaikinya>\n`; });
     k.forEach((x, i) => { isi += `## Criterion ${i + 1}\n<komentar untuk: ${x}>\n`; });
-    (a.halaman || []).forEach((h) => (h.kolom || []).forEach((kk) => { if (kk.sumber === 'claude') isi += `## Field: ${kk.label}\n<${kk.petunjuk || 'isi kolom ini'}${kk.opsi ? ' (pilih: ' + kk.opsi.map((o) => o.nilai || o).join(' / ') + ')' : ''}>\n`; }));
-    isi += '## Points that must be addressed\n1. ...\n## Additional suggestions\n1. ...\n## Citations\n<DOI atau PMID karya yang Anda rujuk dalam laporan, satu per baris; kosongkan bila tidak ada>\n## Recommendation\n<salah satu: ' + (a.rekomendasi || []).join(' / ') + '>';
-    return kepala(p, `Review naskah jurnal memakai profil ${profil.nama}.`) +
-      `\nBAHASA LAPORAN: seluruh isi jawaban WAJIB dalam ${bhs}, termasuk judul bagian. Jangan mencampur bahasa.\n` +
-      (ped.length ? `\nPEDOMAN REVIEWER (ikuti sebagai cara menulis; JANGAN dikutip, diringkas, atau dibahas di dalam laporan)\n${ped.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n` : '') +
+    if (!putaran) isi += ep ? `## ${L.mayor}\n1. <judul singkat>\n<uraian dan tindakan yang diminta>\n## ${L.minor}\n1. ...\n` : `## ${L.wajib}\n1. ...\n## ${L.saran}\n1. ...\n`;
+    (a.halaman || []).forEach((h) => (h.kolom || []).forEach((kk) => { if (kk.sumber === 'claude' || kk.sumber === 'saran') isi += `## Field: ${kk.label}\n<${kk.petunjuk || 'isi kolom ini'}${kk.opsi ? ' (pilih' + (kk.jenis === 'centang-ganda' ? ' satu atau lebih, pisahkan dengan titik koma' : '') + ': ' + kk.opsi.map((o) => o.nilai || o).join(' / ') + ')' : ''}${kk.syarat ? ' (isi hanya bila "' + kk.syarat.kolom + '" = ' + kk.syarat.nilai + ')' : ''}>\n`; }));
+    isi += `## Citations\n<DOI/PMID yang dirujuk; kosongkan bila tidak ada>\n## Recommendation\n<salah satu: ${(a.rekomendasi || []).join(' / ')}>`;
+    const lama = putaran ? `\nPOIN PUTARAN SEBELUMNYA (nilai satu per satu; jangan menambah tuntutan baru yang tidak terkait revisi kecuali masalahnya serius)\n${r.poinLama.map((x) => `${x.id} [${x.jenis}] ${x.teks}${x.balasan ? '\n   Tanggapan penulis: ' + x.balasan : ''}`).join('\n')}\nRekomendasi putaran sebelumnya: ${r.rekomLama || '-'}\n${r.editorLama ? 'Catatan saya untuk editor di putaran sebelumnya: ' + r.editorLama.slice(0, 1500) + '\n' : ''}Jaga konsistensi dengan sikap dan permintaan saya di putaran sebelumnya.\n` : '';
+    return kepala(p, `Review naskah jurnal memakai profil ${profil.nama}${putaran ? ' (putaran ' + r.putaran + ')' : ''}.`) +
+      `\nBAHASA LAPORAN: seluruh isi jawaban WAJIB dalam ${namaBhs}, termasuk judul bagian. Jangan mencampur bahasa (istilah teknis baku boleh).\n` +
+      (ped.length ? `\nPEDOMAN REVIEWER (ikuti sebagai cara menulis; JANGAN dikutip atau dibahas di dalam laporan)\n${ped.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n` : '') +
       (q.length ? `\nKUESIONER FORMULIR (jawab tiap pertanyaan dengan satu pilihan persis seperti tertulis)\n${q.map((x, i) => `Q${i + 1}. ${x.teks} [${x.opsi.join(' / ')}]`).join('\n')}\n` : '') +
       (k.length ? `\nBAGIAN LAPORAN\n${k.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n` : '') +
-      (a.instruksiLaporan ? `\nINSTRUKSI LAPORAN DARI JURNAL\n${a.instruksiLaporan}\n` : '') +
+      (a.instruksiLaporan ? `\nINSTRUKSI LAPORAN DARI JURNAL\n${a.instruksiLaporan}\n` : '') + lama +
       (ctx.catatan ? `\nCATATAN AWAL REVIEWER (pertahankan sudut pandang ini)\n${ctx.catatan}\n` : '') +
-      `\nNASKAH (atau ringkasan naskah)\n${ctx.naskah || '[tempel naskah di sini]'}\n` + aturan({ kartu: { bahasa: a.bahasaLaporan === 'id' ? 'id' : 'en' } }) + format(isi);
+      `\nNASKAH${putaran ? ' REVISI' : ''} (atau ringkasan naskah)\n${ctx.naskah || '[tempel naskah di sini]'}\n` + aturan({ kartu: { bahasa: bhs } }) + format(isi);
   };
   P.ekstrakProfil = (jenis) => `MODE DASHBOARD | MRK Academic Studio\nTugas: Ekstrak profil templat dari dokumen panduan (author guideline / panduan hibah / reviewer guideline) yang saya lampirkan.\nKeluarkan JSON valid saja dengan struktur:\n{\n "nama": "...", "penerbit": "...", "jenis": "${jenis || 'jurnal'}",\n "aturan": {\n  "bahasa": "en|id",\n  "abstrak": {"jenis": "biasa|terstruktur", "batasKata": 250, "komponen": []},\n  "kataKunci": {"min": 4, "max": 6},\n  "batasKata": {"min": 0, "max": 0},\n  "referensi": {"gaya": "APA7|Harvard|Emerald|Vancouver|lainnya", "min": 0, "max": 0},\n  "deklarasi": [],\n  "bagianTetap": [],\n  "kriteria": [], "rekomendasi": [], "kebijakanAI": "boleh|tidak|periksa"\n },\n "format": {"kertas": "A4", "margin": [2.54,2.54,2.54,2.54], "font": "Times New Roman", "ukuran": 12, "spasi": 2},\n "catatan": "hal penting lain dari panduan"\n}\nIsi hanya yang tertulis di panduan; kosongkan yang tidak disebut.` + format('{ ...JSON... }');
 

@@ -289,7 +289,7 @@
 
     // ---------------- REVIEW ----------------
     {
-      id: 'rev-f1000', rev: 3, jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'guideline', bawaan: true,
+      id: 'rev-f1000', rev: 4, jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'guideline', bawaan: true,
       catatan: 'Formulir Peer Review F1000Research: kuesioner 6 pertanyaan + satu kolom laporan lengkap + rekomendasi. Pedoman sikap reviewer (handbook Bapak) dimasukkan sebagai pedoman internal: dikirim ke Claude, tidak dicetak.',
       aturan: { kebijakanAI: 'periksa', bahasaLaporan: 'en', rekomendasi: ['Approved', 'Approved with Reservations', 'Not Approved'],
         pertanyaan: [
@@ -313,8 +313,62 @@
               { nilai: 'Approved', ket: 'No or only minor changes are required. The experimental design, including controls and methods, is adequate; results are presented accurately and the conclusions are justified and supported by the data.' },
               { nilai: 'Approved with Reservations', ket: 'The article does not have full academic merit in its current version, but the criticisms could be addressed with small, or specific, sometimes more significant revisions.' },
               { nilai: 'Not Approved', ket: 'By selecting this status you are confirming that the article requires further mandatory revisions before it can be considered to be fully scientifically valid.' }] },
-            { id: 'area', label: 'Your area(s) of research', jenis: 'teks', sumber: 'bapak', wajib: true, ingat: true, petunjuk: 'Please state your area(s) of expertise (e.g. immunogenetics, endocrine disorders, single-cell technologies), particularly if you feel that you are able to assess only certain aspects of this article.' }] }
+            { id: 'area', label: 'Your area(s) of research', jenis: 'teks', sumber: 'bapak', wajib: true, ingat: true, petunjuk: 'Please state your area(s) of expertise (e.g. immunogenetics, endocrine disorders, single-cell technologies), particularly if you feel that you are able to assess only certain aspects of this article.' },
+            { id: 'signif', label: 'Do you consider all or some aspects of this article of major significance?', jenis: 'pilihan', sumber: 'saran', wajib: true, petunjuk: 'Your Opinion on the Potential Importance of the Presented Work. Your selection will not affect the publication of this article, as it is already published.', opsi: [{ nilai: 'No' }, { nilai: 'Yes' }] },
+            { id: 'klasifikasi', label: 'Classification(s) of major significance', jenis: 'centang-ganda', sumber: 'saran', wajib: true, syarat: { kolom: 'signif', nilai: 'Yes' }, opsi: [
+              { nilai: 'Major discovery', ket: 'An important step forward in the understanding of a problem or the development of a solution' },
+              { nilai: 'Good for Teaching', ket: 'An outstanding example of research or method in practice, or an accessible overview of the topic' },
+              { nilai: 'Implications for Policy/Practice', ket: 'Includes, for example, significant recommendations for new guidelines, or specific changes to existing policy or practice' },
+              { nilai: 'Robust Data/Resource', ket: 'The study has generated high quality data, software or other resources that are openly available and that should be particularly valuable for future research.' },
+              { nilai: 'Innovative Method', ket: 'Introduces an important new practical/theoretical method or technique, or an especially valuable novel use of an existing method or technique.' }] },
+            { id: 'alasanSignif', label: 'Please explain your reasoning', jenis: 'teks', sumber: 'saran', wajib: true, syarat: { kolom: 'signif', nilai: 'Yes' }, petunjuk: 'In a few sentences, explain why you feel this article is of major significance' }] }
         ] },
+      format: {}
+    },
+    {
+      id: 'rev-tf-ae', rev: 1, jenis: 'review', nama: 'Applied Economics (reviewer)', penerbit: 'Taylor & Francis', induk: null, sumber: 'guideline', bawaan: true,
+      catatan: 'Formulir reviewer Taylor & Francis (Core Requirements, rekomendasi, komentar editor dan penulis). Kebijakan AI T&F: reviewer tidak boleh mengunggah berkas, gambar, atau informasi naskah yang belum terbit ke alat AI generatif.',
+      aturan: { kebijakanAI: 'tidak', catatanAI: 'Kebijakan AI Taylor & Francis: editors and peer reviewers must not upload files, images, or information from unpublished manuscripts into Generative AI tools.', bahasaLaporan: 'en', formatLaporan: 'editor-penulis',
+        rekomendasi: ['Accept', 'Minor Revision', 'Major Revision', 'Reject'],
+        pertanyaan: [
+          { teks: 'Does the article fall within the aims and scope of the journal?', opsi: ['Yes', 'No'] },
+          { teks: 'Are the Title, Abstract and Introduction clear?', opsi: ['Yes', 'No'] },
+          { teks: 'Is the objective / hypothesis clearly stated?', opsi: ['Yes', 'No'] },
+          { teks: 'Is the methodology sufficiently detailed and reproducible?', opsi: ['Yes', 'No', 'Not Applicable'] },
+          { teks: 'Is the statistical methodology appropriate?', opsi: ['Yes', 'No', 'Not Applicable', 'I am not qualified to answer'] },
+          { teks: 'Do any figures and tables presented in the article accurately represent the findings of the article?', opsi: ['Yes', 'No'] },
+          { teks: 'Have the authors made available any data, novel code and/or software that contributed to this research?', opsi: ['Yes', 'No', 'Not applicable', 'I am not qualified to advise'] },
+          { teks: 'Are the results and analysis sound?', opsi: ['Yes', 'No'] },
+          { teks: 'Is the interpretation and discussion sound?', opsi: ['Yes', 'No'] },
+          { teks: 'Are the conclusions of the article supported by the results?', opsi: ['Yes', 'No'] },
+          { teks: 'Are references relevant and appropriate throughout, with all key references included?', opsi: ['Yes', 'No'] }
+        ],
+        pedoman: ['Begin the author comments with a brief summary of the work and its main findings, followed by an overall opinion.', 'Direct criticism at the work, never at the author; comments must be suitable to send to the author.', 'Comment on whether the methods are appropriate and whether the work meets the standards of the field.', 'Note any aspects you cannot assess, whether due to lack of clarity or because they are outside your expertise.', 'Suggest improvements to clarity, conciseness and presentation; say whether the length is justified and where to shorten.', 'Do not edit spelling or grammar; note only points where the technical meaning is unclear.', 'Word each comment so the author knows what action to take; avoid vague, rhetorical or irrelevant negative statements.', 'Give unbiased consideration regardless of race, religion, nationality, gender, seniority or affiliation of the authors.', 'Avoid statements that could be read as questioning any person\'s reputation.', 'Any references cited in the report must be accurate and verifiable.', 'Put competing interests, integrity or ethical concerns, and the reasoning behind the recommendation in the confidential comments to the editor.'],
+        cekNaskah: { batasKata: 8000, abstrak: 200, kataKunci: [3, 6], deklarasi: ['Data availability', 'Competing interests', 'Funding'] },
+        halaman: [
+          { judul: 'Review form', kolom: [
+            { id: 'wos', label: 'Do you want to get recognition for this review on Web of Science?', jenis: 'pilihan', sumber: 'bapak', ingat: true, opsi: [{ nilai: 'Yes' }, { nilai: 'No' }] },
+            { id: 'kuesioner', label: 'Core Requirements', jenis: 'kuesioner', sumber: 'otomatis:kuesioner' },
+            { id: 'tanpaNama', label: 'Do not include my name', jenis: 'centang', sumber: 'bapak', ingat: true, petunjuk: 'Do not include my name in the published list of reviewers' },
+            { id: 'coi', label: 'Do you have any conflict of interest to declare?', jenis: 'pilihan', sumber: 'bapak', wajib: true, opsi: [{ nilai: 'Yes' }, { nilai: 'No' }] },
+            { id: 'coiTeks', label: 'Please state below any direct or indirect factors that might influence or appear to influence your work on this report.', jenis: 'teks', sumber: 'bapak', syarat: { kolom: 'coi', nilai: 'Yes' } },
+            { id: 'rekom', label: 'Recommendation', jenis: 'pilihan', sumber: 'otomatis:rekomendasi', wajib: true, opsi: [{ nilai: 'Accept' }, { nilai: 'Minor Revision' }, { nilai: 'Major Revision' }, { nilai: 'Reject' }] },
+            { id: 'editor', label: 'Confidential Comments to the Editors', jenis: 'teks', sumber: 'otomatis:editor' },
+            { id: 'penulis', label: 'Comments to the Author', jenis: 'teks', sumber: 'otomatis:penulis', wajib: true },
+            { id: 'revisi', label: 'Would you be willing to review a revision of this manuscript?', jenis: 'pilihan', sumber: 'bapak', ingat: true, opsi: [{ nilai: 'Yes' }, { nilai: 'No' }] }] }
+        ] },
+      format: {}
+    },
+    {
+      id: 'rev-tf-cogent', rev: 1, jenis: 'review', nama: 'Cogent (reviewer)', penerbit: 'Taylor & Francis', induk: 'rev-tf-ae', sumber: 'guideline', bawaan: true,
+      catatan: 'Formulir Cogent sama dengan Applied Economics (Taylor & Francis). Cek kepatuhan naskah mengikuti instruksi penulis jurnal Cogent yang dituju.',
+      aturan: { cekNaskah: { batasKata: null, abstrak: null, kataKunci: null, deklarasi: ['Data availability', 'Competing interests', 'Funding'] } }, format: {}
+    },
+    {
+      id: 'rev-sinta', rev: 1, jenis: 'review', nama: 'Jurnal nasional SINTA (umum, Bahasa Indonesia)', penerbit: 'SINTA', induk: null, sumber: 'contoh', bawaan: true,
+      catatan: 'Struktur umum formulir OJS jurnal nasional. Sesuaikan pilihan rekomendasi dan pertanyaan dengan formulir jurnal.',
+      aturan: { kebijakanAI: 'periksa', bahasaLaporan: 'id', formatLaporan: 'editor-penulis', rekomendasi: ['Diterima', 'Revisi minor', 'Revisi mayor', 'Ditolak'],
+        kriteria: [], pedoman: ['Awali komentar untuk penulis dengan ringkasan singkat naskah dan penilaian umum.', 'Arahkan kritik pada naskah, bukan pada penulis, dan sertakan saran perbaikan yang dapat ditindaklanjuti.', 'Pisahkan perbaikan wajib (mayor) dari saran tambahan (minor).'] },
       format: {}
     },
     {

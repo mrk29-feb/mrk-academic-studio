@@ -124,6 +124,7 @@
     const gaya = U.gayaDariXml(sx);
     return { blok: U.bacaDocxXml(xml, gaya), xml, terlacak: U.perubahanTerlacak(xml) };
   };
+  U.blokKeTeksDaftar = (blok) => blok.map((b) => (b.t === 'tabel' ? b.baris.map((r) => r.join('\t')).join('\n') : (b.daftar && b.teks.trim() && !/^\d+[.)]\s/.test(b.teks.trim()) ? '• ' : '') + b.teks)).join('\n');
   U.blokKeTeks = (blok) => blok.map((b) => (b.t === 'tabel' ? b.baris.map((r) => r.join('\t')).join('\n') : b.teks)).join('\n');
   // Heading dari blok (untuk ekstrak struktur templat)
   U.headingDariBlok = (blok) => blok.filter((b) => b.t === 'p' && b.teks.trim() && (

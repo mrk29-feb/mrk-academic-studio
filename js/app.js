@@ -196,16 +196,17 @@
   };
 
   // Editor halaman formulir (profil reviewer)
-  const SUMBER_KOLOM = [['claude', 'diisi Claude'], ['bapak', 'diisi Bapak (pernyataan pribadi)'], ['otomatis:laporan', 'otomatis: laporan lengkap'], ['otomatis:rekomendasi', 'otomatis: rekomendasi'], ['otomatis:kuesioner', 'otomatis: kuesioner'], ['otomatis:sitasi', 'otomatis: sitasi']];
+  const SUMBER_KOLOM = [['claude', 'diisi Claude'], ['saran', 'saran Claude, diputuskan Bapak'], ['bapak', 'diisi Bapak (pernyataan pribadi)'], ['otomatis:laporan', 'otomatis: laporan lengkap'], ['otomatis:penulis', 'otomatis: komentar untuk penulis'], ['otomatis:editor', 'otomatis: komentar untuk editor'], ['otomatis:rekomendasi', 'otomatis: rekomendasi'], ['otomatis:kuesioner', 'otomatis: kuesioner'], ['otomatis:sitasi', 'otomatis: sitasi']];
   S.editorHalaman = (sel) => {
     const i = S.bank.templat.indexOf(sel); const hal = (sel.aturan && sel.aturan.halaman) || [];
     return `<div class="kartu" style="background:#faf8f3;margin-top:10px"><h3>Halaman formulir situs</h3><p class="kecil">Susun kolom sesuai urutan formulir di situs jurnal. Pilihan jawaban dipisah tanda |. "Ingat" = nilai terakhir dipakai lagi di review berikutnya (cocok untuk bidang keahlian).</p>
       ${hal.map((h, hi) => `<div style="margin-top:8px"><div class="baris"><b>Halaman ${hi + 1}</b><input type="text" data-bk="templat.${i}.aturan.halaman.${hi}.judul" data-render="1" value="${esc(h.judul || '')}" style="max-width:320px"><button class="kecil bahaya" data-a="hapusHalaman" data-t="${i}" data-h="${hi}">Hapus halaman</button></div>
-        <table class="data" style="margin-top:4px"><tr><th>Label (persis seperti situs)</th><th>Jenis</th><th>Sumber</th><th>Pilihan (a | b | c)</th><th>Wajib</th><th>Ingat</th><th></th></tr>
+        <table class="data" style="margin-top:4px"><tr><th>Label (persis seperti situs)</th><th>Jenis</th><th>Sumber</th><th>Pilihan (a | b | c)</th><th>Tampil jika</th><th>Wajib</th><th>Ingat</th><th></th></tr>
         ${(h.kolom || []).map((k, ki) => `<tr><td><input type="text" data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.label" data-render="1" value="${esc(k.label || '')}"><input type="text" data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.petunjuk" data-render="1" value="${esc(k.petunjuk || '')}" placeholder="petunjuk (opsional)" style="margin-top:3px"></td>
-          <td><select data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.jenis" data-render="1">${['teks', 'pilihan', 'centang', 'kuesioner'].map((j) => `<option ${k.jenis === j ? 'selected' : ''}>${j}</option>`).join('')}</select></td>
+          <td><select data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.jenis" data-render="1">${['teks', 'pilihan', 'centang', 'centang-ganda', 'kuesioner'].map((j) => `<option ${k.jenis === j ? 'selected' : ''}>${j}</option>`).join('')}</select></td>
           <td><select data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.sumber" data-render="1">${SUMBER_KOLOM.map(([v, n]) => `<option value="${v}" ${k.sumber === v ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
           <td><input type="text" data-ganti="opsiKolom" data-t="${i}" data-h="${hi}" data-k="${ki}" value="${esc((k.opsi || []).map((o) => o.nilai || o).join(' | '))}"></td>
+          <td><input type="text" data-ganti="syaratKolom" data-t="${i}" data-h="${hi}" data-k="${ki}" value="${esc(k.syarat ? k.syarat.kolom + '=' + k.syarat.nilai : '')}" placeholder="idkolom=Yes" style="width:110px"><div class="kecil">id: ${esc(k.id || '')}</div></td>
           <td><input type="checkbox" data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.wajib" ${k.wajib ? 'checked' : ''}></td><td><input type="checkbox" data-bk="templat.${i}.aturan.halaman.${hi}.kolom.${ki}.ingat" ${k.ingat ? 'checked' : ''}></td>
           <td><button class="kecil bahaya" data-a="hapusKolom" data-t="${i}" data-h="${hi}" data-k="${ki}">×</button></td></tr>`).join('')}</table>
         <button class="kecil" data-a="tambahKolom" data-t="${i}" data-h="${hi}" style="margin-top:4px">+ Kolom</button></div>`).join('')}
@@ -216,6 +217,7 @@
   A.hapusHalaman = async (el) => { if (!confirm('Hapus halaman ini beserta kolomnya?')) return; aturanT(el).splice(Number(el.dataset.h), 1); await St.simpanBank(S.bank, 'templat'); S.render(); };
   A.tambahKolom = async (el) => { const h = aturanT(el)[Number(el.dataset.h)]; h.kolom = h.kolom || []; h.kolom.push({ id: U.id('kol'), label: '', jenis: 'teks', sumber: 'bapak' }); await St.simpanBank(S.bank, 'templat'); S.render(); };
   A.hapusKolom = async (el) => { aturanT(el)[Number(el.dataset.h)].kolom.splice(Number(el.dataset.k), 1); await St.simpanBank(S.bank, 'templat'); S.render(); };
+  A.syaratKolom = async (el) => { const k = aturanT(el)[Number(el.dataset.h)].kolom[Number(el.dataset.k)]; const m = el.value.split('='); k.syarat = m.length === 2 && m[0].trim() ? { kolom: m[0].trim(), nilai: m[1].trim() } : null; await St.simpanBank(S.bank, 'templat'); S.render(); };
   A.opsiKolom = async (el) => { const k = aturanT(el)[Number(el.dataset.h)].kolom[Number(el.dataset.k)]; const lama = k.opsi || []; k.opsi = el.value.split('|').map((x) => x.trim()).filter(Boolean).map((v) => { const o = lama.find((z) => (z.nilai || z) === v); return o && o.ket ? o : { nilai: v }; }); await St.simpanBank(S.bank, 'templat'); S.render(); };
   A.pilihTemplat = (el) => { S.ui.templatPilih = el.dataset.x; S.render(); };
   A.simpanJSONTemplat = async (el) => { const t = S.bank.templat.find((x) => x.id === el.dataset.x); let j; try { j = JSON.parse($('#jsonTemplat').value); } catch (e) { S.toast('JSON tidak valid: ' + e.message, true); return; } Object.assign(t, j); await St.simpanBank(S.bank, 'templat'); S.toast('Profil disimpan.'); };

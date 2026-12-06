@@ -88,10 +88,10 @@ with sync_playwright() as pw:
     page.goto(BASE + '#/baru/buku'); page.click('text=Buat proyek'); page.wait_for_selector('text=Prompt ideasi'); bid = page.url.split('/proyek/')[1].split('/')[0]
     page.goto(BASE + f'#/proyek/{bid}/outline'); page.fill('[data-p="outlineJawaban"]', '===MULAI===\nBAB 1 | Fondasi Keputusan | membuka | apa itu keputusan\n- A. Konsep\n- B. Sejarah\nBAB 2 | Analitik | lanjut | bagaimana\n- A. Model\n===SELESAI==='); page.click('text=Terapkan ke bagian'); page.wait_for_timeout(500)
     cek('Fondasi Keputusan' in page.inner_text('#main'), 'struktur buku dari outline')
-    # review
-    page.goto(BASE + '#/baru/review'); page.fill('[data-ui="rev.judul"]', 'F1000 X'); page.select_option('[data-ui="rev.kebijakanAI"]', 'tidak'); page.click('text=Buat proyek review'); page.wait_for_selector('text=Kuesioner formulir')
-    cek('melarang' in page.inner_text('#main'), 'review: peringatan kebijakan AI')
-    page.select_option('[data-p="review.jawabQ.q0"]', 'Partly'); page.fill('[data-p="review.perKriteria.q0"]', 'Clear.'); page.click('text=Susun laporan'); page.wait_for_timeout(300); cek('Clear.' in page.locator('[data-p="review.laporan"]').input_value(), 'review: susun laporan')
+    # review (profil T&F: mode lembar kerja manual)
+    page.goto(BASE + '#/baru/review'); page.wait_for_selector('text=Buat proyek review'); page.fill('[data-ui="rev.judul"]', 'AE X'); page.select_option('[data-ui="rev.profil"]', 'rev-tf-ae'); page.wait_for_timeout(300); page.click('text=Buat proyek review'); page.wait_for_selector('text=Mode lembar kerja manual')
+    cek(page.locator('select[data-p^="review.jawabQ"]').count() == 11, 'review: 11 pertanyaan Core Requirements')
+    page.fill('[data-p="review.mayor"]', '1. Clear.'); page.click('text=Susun laporan'); page.wait_for_timeout(300); cek('Clear.' in page.locator('[data-p="review.laporan"]').input_value(), 'review: susun laporan')
     # scribo
     page.goto(BASE + '#/scribo'); page.fill('[data-ui="scribo.teks"]', 'In today\'s world, markets react — strongly. The moderating role matters.'); page.click('text=Periksa ulang'); page.wait_for_timeout(300)
     cek('Tanda pisah' in page.inner_text('#main'), 'SCRIBO lint'); page.screenshot(path=OUT + '/scribo.png')
