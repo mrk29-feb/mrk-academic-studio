@@ -1,0 +1,125 @@
+/* ==========================================================================
+   MRK ACADEMIC STUDIO: MODEL PROYEK
+   Membentuk unit kerja (bagian naskah) dari jenis proyek + templat + metode.
+   ========================================================================== */
+(function (root) {
+  'use strict';
+  const MAS = root.MAS; const U = MAS.U;
+  const PR = MAS.proyek = {};
+  const D = () => root.MAS_DATA;
+
+  // Gabungkan profil induk (penerbit) dengan profil jurnal
+  const gabungDalam = (a, b) => { const o = U.salin(a || {}); Object.entries(b || {}).forEach(([k, v]) => { o[k] = v && typeof v === 'object' && !Array.isArray(v) ? gabungDalam(o[k], v) : v; }); return o; };
+  PR.templat = (semua, id) => {
+    const t = (semua || []).find((x) => x.id === id); if (!t) return null;
+    if (!t.induk) return t;
+    const ind = PR.templat(semua, t.induk) || {};
+    return Object.assign({}, ind, t, { aturan: gabungDalam(ind.aturan, t.aturan), format: gabungDalam(ind.format, t.format), cover: t.cover || ind.cover });
+  };
+
+  const unit = (o) => Object.assign({ id: U.id('u'), kunci: '', judul: '', level: 1, induk: null, target: 0, outline: '', draf: '', status: 'kosong', temuan: [], riwayat: [], tanpaDraf: false, angka: false, scite: [], tahap: 'akhir' }, o);
+
+  PR.baru = (jenis, kartu, judul) => ({
+    id: U.id('p'), jenis, judul: judul || '', dibuat: new Date().toISOString(), diubah: new Date().toISOString(),
+    kartu: Object.assign({ bidang: [], topik: '', metode: jenis === 'pkm' || jenis === 'artikel-pkm' ? 'pkm' : 'umum', data: '', lokus: '', target: '', targetNama: '', bahasa: jenis === 'artikel' || jenis === 'artikel-pkm' ? 'en' : 'id', tim: [], titikAwal: 'tema', catatan: '' }, kartu || {}),
+    ringkasan: '', ideasi: { prompt: '', jawaban: '', kandidat: [], dipilih: null }, outlineJawaban: '',
+    unit: [], pustaka: [], registri: MAS.registri.kosong(), tahap: jenis === 'riset' || jenis === 'pkm' ? 'proposal' : null,
+    keuangan: MAS.keuangan.kosong(), versiPB: [], ringkasanEksekutif: '', poster: '', cover: {}, turunan: null, review: null, dilewati: [], log: []
+  });
+
+  // ------------------------------------------------------------------
+  PR.bentukUnit = (p, semuaTemplat) => {
+    const t = PR.templat(semuaTemplat, p.kartu.target) || {}; const a = t.aturan || {};
+    if (p.jenis === 'artikel' || p.jenis === 'artikel-pkm') {
+      const met = D().METODE[p.kartu.metode] || D().METODE.umum;
+      const bk = a.batasKata || { min: 6000, max: 7000 }; const total = Math.round((bk.min + bk.max) / 2);
+      const absKata = (a.abstrak && a.abstrak.batasKata) || 250;
+      const out = [unit({ kunci: 'abstrak', judul: 'Abstract', target: absKata, scite: ['I', 'M'] }), unit({ kunci: 'katakunci', judul: 'Keywords', target: 8 })];
+      let bagian = met.bagian;
+      if (a.bagianTetap && a.bagianTetap.length) bagian = a.bagianTetap.map((j, i) => { const cocok = met.bagian.find((b) => U.normal(b.judul).startsWith(U.normal(j).slice(0, 5))) || met.bagian[Math.min(i, met.bagian.length - 1)]; return Object.assign({}, cocok, { judul: a.hurufBesarJudulBagian ? j.toUpperCase() : j }); });
+      const sisa = total - absKata; const sumPorsi = bagian.reduce((s, b) => s + b.porsi, 0);
+      bagian.forEach((b) => out.push(unit({ kunci: b.kunci, judul: b.judul, target: Math.round(sisa * b.porsi / sumPorsi / 10) * 10, angka: b.angka, scite: b.scite })));
+      out.push(unit({ kunci: 'deklarasi', judul: 'Declarations', target: 150 }));
+      return out;
+    }
+    if (p.jenis === 'buku') {
+      const k = p.kartu; const out = [unit({ kunci: 'pengantar', judul: 'Kata Pengantar', target: 350 })];
+      const struktur = p.strukturBuku && p.strukturBuku.length ? p.strukturBuku : Array.from({ length: Number(k.jumlahBab) || 9 }, (_, i) => ({ n: i + 1, judul: 'Judul Bab ' + (i + 1), sub: Array.from({ length: Number(k.subbabPerBab) || 3 }, (__, j) => 'Subbab ' + String.fromCharCode(65 + j)) }));
+      struktur.forEach((b) => {
+        const bab = unit({ kunci: 'bab' + b.n, judul: b.judul, level: 1, tanpaDraf: false, target: 150, outline: [b.fungsi ? 'Fungsi argumentatif: ' + b.fungsi : '', b.pertanyaan ? 'Pertanyaan kunci: ' + b.pertanyaan : ''].filter(Boolean).join('\n'), nomorBab: b.n, pembukaBab: true });
+        out.push(bab);
+        const per = Math.round(((Number(k.kataPerBab) || 2800) - 150) / Math.max(1, b.sub.length) / 10) * 10;
+        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: per, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j) })));
+      });
+      out.push(unit({ kunci: 'profil', judul: 'Profil Penulis', target: 200 }));
+      return out;
+    }
+    if (p.jenis === 'riset' || p.jenis === 'pkm') {
+      const out = [];
+      const depan = (a.bagianDepan || []).filter((x) => /pengantar|ringkasan eksekutif|abstraksi|abstract/i.test(x));
+      depan.forEach((x) => out.push(unit({ kunci: U.normal(x).replace(/\s+/g, '-'), judul: x, target: /pengantar/i.test(x) ? 300 : 400, bagianDepan: true, tahap: /pengantar/i.test(x) ? 'proposal' : 'akhir' })));
+      const prop = a.tahapProposal || [1, 2, 3];
+      (a.bab || []).forEach((b, i) => {
+        const n = i + 1; const bab = unit({ kunci: 'bab' + n, judul: b.judul, level: 1, tanpaDraf: true, nomorBab: n, tahap: prop.includes(n) ? 'proposal' : 'akhir' });
+        out.push(bab);
+        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']) })));
+      });
+      return out;
+    }
+    return [];
+  };
+
+  // Unit yang relevan untuk tahap riset saat ini
+  const URUT_TAHAP = { proposal: 0, pendahuluan: 1, kemajuan: 2, akhir: 3 };
+  PR.unitAktif = (p) => p.unit.filter((u) => !p.tahap || URUT_TAHAP[u.tahap || 'akhir'] <= URUT_TAHAP[p.tahap] || u.tahap === 'proposal');
+  PR.konteksLint = (p, u, semuaTemplat) => {
+    const t = PR.templat(semuaTemplat, p.kartu.target) || {};
+    const jenis = p.jenis === 'artikel' || p.jenis === 'artikel-pkm' ? 'jurnal' : (p.jenis === 'buku' ? 'buku' : 'laporan');
+    return { bahasa: p.kartu.bahasa, jenis, bagian: u ? u.kunci : '', tahap: p.tahap, templat: t };
+  };
+
+  // Periksa satu unit: lint + sitasi + klaim angka + batas kata (semua peringatan)
+  PR.periksaUnit = (p, u, bank) => {
+    const k = PR.konteksLint(p, u, bank.templat);
+    let t = MAS.lint(u.draf, k, bank.aturan);
+    const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
+    if (u.kunci !== 'katakunci') t = t.concat(MAS.pustaka.periksa(u.draf, pool).temuan);
+    t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri)); // semua bagian: angka berpresisi wajib ada di registri
+    const n = U.kata(u.draf);
+    if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '' });
+    if (/\[PERLU DATA/i.test(u.draf)) t.push({ tingkat: 'kuning', kode: 'perlu-data', pesan: 'Masih ada penanda [PERLU DATA].', cuplikan: (u.draf.match(/\[PERLU DATA[^\]]*\]/i) || [''])[0] });
+    if (u.kunci === 'abstrak' && k.templat.aturan && k.templat.aturan.abstrak) {
+      const ab = k.templat.aturan.abstrak;
+      if (ab.batasKata && n > ab.batasKata) t.push({ tingkat: 'kuning', kode: 'abstrak-panjang', pesan: `Abstrak ${n} kata, batas ${ab.batasKata}.`, cuplikan: '' });
+      (ab.jenis === 'terstruktur' ? (ab.wajib || ab.komponen || []) : []).forEach((c) => { if (!new RegExp(c.replace(/[/]/g, '.'), 'i').test(u.draf)) t.push({ tingkat: 'kuning', kode: 'abstrak-komponen', pesan: `Komponen abstrak terstruktur "${c}" belum ada.`, cuplikan: '' }); });
+    }
+    if (u.kunci === 'katakunci' && k.templat.aturan && k.templat.aturan.kataKunci) {
+      const kk = u.draf.split(/[;,\n]/).map((x) => x.trim()).filter(Boolean).length; const b = k.templat.aturan.kataKunci;
+      if (kk < b.min || kk > b.max) t.push({ tingkat: 'kuning', kode: 'katakunci', pesan: `${kk} kata kunci; profil meminta ${b.min} sampai ${b.max}.`, cuplikan: '' });
+    }
+    t.forEach((x, i) => { x.id = u.id + ':' + x.kode + ':' + i + ':' + U.normal(x.cuplikan || x.pesan).slice(0, 40); x.dilewati = (p.dilewati || []).some((d) => d.id === x.id); });
+    u.temuan = t; return t;
+  };
+
+  // Teks proyek gabungan (untuk ringkasan sumber turunan & cek global)
+  PR.teksSemua = (p) => p.unit.map((u) => (u.draf ? `## ${u.judul}\n${u.draf}` : '')).filter(Boolean).join('\n\n');
+  PR.ringkasSumber = (p, batas) => {
+    const pilih = p.unit.filter((u) => u.draf && /ringkasan|abstrak|kesimpulan|simpulan|rekomendasi|temuan|hasil|pembahasan|tujuan|rumusan|latar/i.test(u.judul));
+    const s = (pilih.length ? pilih : p.unit.filter((u) => u.draf)).map((u) => `## ${u.judul}\n${u.draf.slice(0, 1500)}`).join('\n\n');
+    return s.slice(0, batas || 9000);
+  };
+
+  // Cek global proyek (sebelum ekspor): kumpulkan semua temuan + registri
+  PR.cekGlobal = (p, bank) => {
+    let t = [];
+    PR.unitAktif(p).forEach((u) => { if (u.draf) t = t.concat((u.temuan || []).map((x) => Object.assign({ unit: u.judul }, x))); else if (!u.tanpaDraf) t.push({ tingkat: 'abu', kode: 'kosong', pesan: 'Bagian belum diisi.', unit: u.judul, cuplikan: '' }); });
+    const met = D().METODE[p.kartu.metode];
+    t = t.concat(MAS.registri.cekUji(p.registri, met ? met.ambang : null).map((x) => Object.assign({ unit: 'Registri' }, x)));
+    t = t.concat(MAS.registri.cekGambar(p.registri, PR.teksSemua(p)).map((x) => Object.assign({ unit: 'Registri' }, x)));
+    const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
+    const dipakai = new Set(); p.unit.forEach((u) => MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => dipakai.add(i)));
+    const tp = PR.templat(bank.templat, p.kartu.target); const rr = tp && tp.aturan && tp.aturan.referensi;
+    if (rr && rr.min && dipakai.size && (dipakai.size < rr.min || (rr.max && dipakai.size > rr.max))) t.push({ tingkat: 'abu', kode: 'jumlah-ref', pesan: `${dipakai.size} referensi terpakai; profil ${rr.min} sampai ${rr.max || '-'}.`, unit: 'Referensi', cuplikan: '' });
+    return { temuan: t, dipakai: [...dipakai] };
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

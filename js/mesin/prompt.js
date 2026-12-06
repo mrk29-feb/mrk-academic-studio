@@ -1,0 +1,160 @@
+/* ==========================================================================
+   MRK ACADEMIC STUDIO: PENYUSUN PROMPT (untuk ditempel ke Project Claude)
+   Setiap prompt ringkas dan mandiri: hanya membawa konteks yang dibutuhkan tahap itu.
+   Jawaban diminta di antara ===MULAI=== dan ===SELESAI=== (dashboard tetap toleran).
+   ========================================================================== */
+(function (root) {
+  'use strict';
+  const MAS = root.MAS; const U = MAS.U;
+  const P = MAS.prompt = {};
+
+  P.PROJECT = { artikel: 'NEW_Scopus Research', 'artikel-pkm': 'NEW_Scopus Research', buku: 'Academic Book System', riset: 'RISET HIBAH PRO', pkm: 'RISET HIBAH PRO', review: 'NEW_Scopus Research' };
+
+  P.MODE_DASHBOARD = [
+    '## MODE DASHBOARD (MRK Academic Studio)',
+    'Jika pesan diawali "MODE DASHBOARD", ikuti aturan berikut dan abaikan instruksi pembuatan berkas di Project ini:',
+    '1. Jangan membuat berkas (.docx, .xlsx, .pptx, PDF) dan jangan menjalankan kode. Keluarkan TEKS saja.',
+    '2. Tulis seluruh jawaban di antara baris ===MULAI=== dan ===SELESAI===. Jangan menulis apa pun di luar kedua penanda itu.',
+    '3. Ikuti format yang diminta pesan (judul bagian dengan "## ", butir dengan "- ", tabel sebagai [TABEL Tn], gambar sebagai [GAMBAR GBR-n]).',
+    '4. Gunakan HANYA referensi dan angka yang tercantum di pesan. Jangan menambah sitasi atau angka baru. Bila data kurang, tulis [PERLU DATA: ...].',
+    '5. Semua aturan gaya Project tetap berlaku (tanpa tanda pisah panjang, kalimat maksimal 45 kata, tanpa frasa pembuka terlarang).',
+    '6. Bila jawaban terlalu panjang dan terpotong, berhenti di akhir kalimat. Dashboard akan meminta lanjutan.'
+  ].join('\n');
+
+  const kepala = (p, tugas) => {
+    const proj = P.PROJECT[p.jenis] || 'NEW_Scopus Research';
+    return `MODE DASHBOARD | MRK Academic Studio | Project: ${proj}\nTugas: ${tugas}\n`;
+  };
+  const format = (isi) => `\nFORMAT JAWABAN\nTulis seluruh jawaban di antara dua penanda berikut, tanpa teks lain di luar penanda:\n${U.MULAI}\n${isi}\n${U.SELESAI}\n`;
+  const aturan = (p) => {
+    const D = root.MAS_DATA; const bhs = (p.kartu && p.kartu.bahasa) || 'en';
+    return `\nATURAN\n- Bahasa: ${bhs === 'id' ? 'Indonesia baku (desimal memakai koma)' : 'English (academic, US/UK konsisten)'}.\n- Tanpa tanda pisah panjang. Kalimat maksimal ${D.ATURAN.maksKataKalimat} kata. Jangan membuka kalimat dengan: ${D.ATURAN.pembukaTerlarang.slice(0, 8).join('; ')}.\n- Sitasi hanya dari daftar referensi di pesan ini (format penulis-tahun persis seperti tertulis). Angka hanya dari registri di pesan ini.\n`;
+  };
+  P.kartu = (p, tim) => {
+    const k = p.kartu || {}; const D = root.MAS_DATA;
+    const met = D.METODE[k.metode] ? D.METODE[k.metode].nama : (k.metode || '-');
+    const anggota = (tim || []).filter((t) => (k.tim || []).includes(t.id)).map((t) => `${t.nama}${t.peran ? ' (' + t.peran + ')' : ''}`).join(', ');
+    return [`KARTU PROYEK`, `- Jenis: ${(D.JENIS_PROYEK[p.jenis] || {}).nama || p.jenis}`, `- Judul kerja: ${p.judul || '-'}`, `- Bidang: ${(k.bidang || []).join(', ') || '-'}`,
+      `- Topik/konteks: ${k.topik || '-'}`, `- Pendekatan & metode: ${met}`, `- Data tersedia: ${k.data || '-'}`, `- Lokus: ${k.lokus || '-'}`,
+      `- Target: ${k.targetNama || '-'}`, anggota ? `- Tim: ${anggota}` : '', k.catatan ? `- Catatan: ${k.catatan}` : ''].filter(Boolean).join('\n');
+  };
+  const ringkasan = (p) => p.ringkasan ? `\nRINGKASAN PROYEK (sudah dikunci)\n${p.ringkasan}\n` : '';
+
+  // ------------------------------------------------------------------
+  P.ideasi = (p, ctx) => {
+    const j = p.jenis; const titik = (p.kartu || {}).titikAwal || 'tema';
+    let tugas, isi;
+    if (j === 'artikel' || j === 'artikel-pkm') {
+      tugas = 'Ideasi artikel jurnal berstandar Scopus: usulkan 3 sampai 5 kandidat ide.';
+      isi = `### KANDIDAT 1\nJudul: ...\nPertanyaan riset: ...\nKebaruan (lima aspek):\n- Memperluas kerangka riset sebelumnya: ...\n- Klaim bukti empiris pertama: ...\n- Bukti internasional/lintas negara: ...\n- Kondisi batas sub-sampel: ...\n- Kontribusi teoretis dan kebijakan: ...\nData dan metode: ...\nHipotesis awal (dirumuskan SEBELUM melihat hasil): ...\nRisiko HARKing dan cara mencegahnya: ...\nJurnal yang cocok: ...\n### KANDIDAT 2\n...`;
+    } else if (j === 'riset') {
+      tugas = 'Ideasi proposal hibah riset: usulkan 3 sampai 5 kandidat.';
+      isi = `### KANDIDAT 1\nJudul: ...\nRumusan masalah: ...\nSubpertanyaan (SQ1, SQ2, ...): ...\nKesesuaian dengan skema/pemberi dana: ...\nPendekatan dan metode: ...\nData dan sumber data: ...\nLuaran (laporan, policy brief, artikel, HKI): ...\nRisiko pelaksanaan: ...\n### KANDIDAT 2\n...`;
+    } else if (j === 'pkm') {
+      tugas = 'Ideasi kegiatan pengabdian kepada masyarakat: usulkan 3 sampai 5 kandidat.';
+      isi = `### KANDIDAT 1\nJudul: ...\nMitra sasaran: ...\nPermasalahan mitra: ...\nSolusi yang ditawarkan: ...\nMetode pelaksanaan: ...\nIndikator capaian (terukur, termasuk pre-test/post-test bila ada): ...\nLuaran (laporan, artikel PKM, modul, HKI): ...\n### KANDIDAT 2\n...`;
+    } else if (j === 'buku') {
+      tugas = 'Ideasi buku akademik/referensi: usulkan 3 kandidat posisi buku.';
+      isi = `### KANDIDAT 1\nJudul: ...\nCelah literatur berbahasa Indonesia yang diisi: ...\nPosisi intelektual (yang membedakan dari buku lain): ...\nPembaca sasaran dan mata kuliah: ...\nBusur argumen kumulatif: ...\n### KANDIDAT 2\n...`;
+    } else { tugas = 'Ideasi.'; isi = '### KANDIDAT 1\n...'; }
+    let tambahan = '';
+    if (titik === 'data') tambahan = '\nTITIK AWAL: DATA. Ide harus bisa dijawab dengan data yang tersedia di kartu proyek. Jangan menjanjikan variabel yang tidak ada.\n';
+    if (titik === 'laporan' && ctx && ctx.sumberLaporan) tambahan = `\nTITIK AWAL: LAPORAN. Turunkan artikel dari laporan berikut. Artikel BUKAN ringkasan laporan: pertanyaannya harus lebih tajam, punya kebaruan, dan dibingkai literatur internasional. Hipotesis dan pertanyaan harus setia pada rancangan awal laporan (cegah HARKing).\nRINGKASAN LAPORAN SUMBER\n${ctx.sumberLaporan}\n`;
+    if (ctx && ctx.pustaka) tambahan += `\nREFERENSI YANG SUDAH ADA DI PUSTAKA (boleh dipakai untuk menimbang kebaruan)\n${ctx.pustaka}\n`;
+    return kepala(p, tugas) + '\n' + P.kartu(p, ctx && ctx.tim) + '\n' + tambahan + aturan(p) + format(isi);
+  };
+  P.uraiKandidat = (teks) => {
+    const t = U.bacaJawaban(teks).teks;
+    const bag = t.split(/^#{2,4}\s*KANDIDAT\s*\d+\s*$/im).map((x) => x.trim()).filter(Boolean);
+    return bag.map((b) => ({ judul: ((b.match(/^Judul\s*:\s*(.+)$/im) || [])[1] || b.split('\n')[0]).trim(), isi: b }));
+  };
+
+  // ------------------------------------------------------------------
+  P.outline = (p, ctx) => {
+    const unit = p.unit.filter((u) => !u.tanpaDraf);
+    if (p.jenis === 'buku') {
+      const k = p.kartu;
+      const isi = `BAB 1 | Judul bab | Fungsi argumentatif | Pertanyaan kunci\n- A. Judul subbab\n- B. Judul subbab\n- C. Judul subbab\nBAB 2 | ...\n...`;
+      return kepala(p, `Susun kerangka buku: ${k.jumlahBab} bab, masing-masing sekitar ${k.kataPerBab} kata dan ${k.subbabPerBab} subbab, dengan busur argumen kumulatif.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + aturan(p) + format(isi);
+    }
+    const daftar = unit.map((u) => `## ${u.judul}${u.target ? ' (target sekitar ' + u.target + ' kata)' : ''}\n- poin utama\n- poin utama`).join('\n');
+    return kepala(p, 'Susun outline per bagian. Tulis 3 sampai 6 poin isi per bagian, termasuk sitasi kunci yang akan dipakai.') + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) +
+      (ctx && ctx.registri ? `\nREGISTRI ANGKA\n${ctx.registri}\n` : '') + (ctx && ctx.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${ctx.pustaka}\n` : '') + aturan(p) +
+      format(`Gunakan judul bagian PERSIS seperti di bawah (jangan menambah atau mengganti nama bagian):\n${daftar}`);
+  };
+  // Urai outline biasa → {judulBagian: poin}
+  P.uraiOutline = (teks) => {
+    const t = U.bacaJawaban(teks).teks; const out = {}; let kini = null;
+    t.split('\n').forEach((b) => { const m = b.match(/^#{2,3}\s+(.+?)(\s*\(target.*\))?\s*$/i); if (m) { kini = m[1].trim(); out[kini] = []; } else if (kini && b.trim()) out[kini].push(b.trim()); });
+    return out;
+  };
+  // Urai outline buku → [{judul, fungsi, pertanyaan, sub:[...]}]
+  P.uraiOutlineBuku = (teks) => {
+    const t = U.bacaJawaban(teks).teks; const out = []; let kini = null;
+    t.split('\n').forEach((b) => {
+      const m = b.match(/^\s*BAB\s+(\d+)\s*\|\s*([^|]+)(?:\|\s*([^|]*))?(?:\|\s*(.*))?$/i);
+      if (m) { kini = { n: Number(m[1]), judul: m[2].trim(), fungsi: (m[3] || '').trim(), pertanyaan: (m[4] || '').trim(), sub: [] }; out.push(kini); return; }
+      const s = b.match(/^\s*[-*]\s*([A-Z])\.\s+(.+)$/); if (s && kini) kini.sub.push(s[2].trim());
+    });
+    return out;
+  };
+
+  // ------------------------------------------------------------------
+  P.draf = (p, u, ctx) => {
+    const c = ctx || {};
+    const induk = u.induk ? (p.unit.find((x) => x.id === u.induk) || {}).judul : '';
+    let tugas = `Tulis bagian "${u.judul}"${induk ? ' (bagian dari ' + induk + ')' : ''}${u.target ? ', sekitar ' + u.target + ' kata' : ''}.`;
+    let khusus = '';
+    if (u.kunci === 'abstrak') khusus = c.abstrak || '';
+    if (u.kunci === 'katakunci') khusus = c.kataKunci || '';
+    if (u.kunci === 'deklarasi') khusus = `Tulis bagian deklarasi berikut, masing-masing dengan judul "## ": ${(c.deklarasi || []).join(', ')}. Gunakan data tim, pendanaan, dan ketersediaan data dari kartu proyek. Tandai [PERLU DATA] bila belum ada.`;
+    if (u.angka) khusus += '\nBagian ini memakai angka. Kutip angka PERSIS seperti registri. Tempatkan tabel dengan baris tersendiri [TABEL Tn]. Jangan mengetik ulang isi tabel. Nyatakan signifikansi dan arah sesuai registri dan keputusan hipotesis.';
+    if (c.tahap === 'proposal') khusus += '\nIni tahap PROPOSAL: tulis metode dan jadwal sebagai rencana.';
+    if (c.tahap && c.tahap !== 'proposal') khusus += '\nIni laporan tahap realisasi: tulis kegiatan yang sudah dilakukan sebagai realisasi, bukan rencana.';
+    if (u.audiens) khusus += `\nAudiens dokumen ini: ${u.audiens}. Sesuaikan sudut pandang dan saran tindak lanjut untuk audiens tersebut.`;
+    const sebelum = c.sebelum ? `\nAKHIR BAGIAN SEBELUMNYA (untuk kesinambungan, jangan diulang)\n${c.sebelum}\n` : '';
+    const outline = u.outline ? `\nOUTLINE BAGIAN INI\n${u.outline}\n` : '';
+    return kepala(p, tugas) + '\n' + P.kartu(p, c.tim) + ringkasan(p) + outline + sebelum +
+      (c.registri ? `\nREGISTRI (angka resmi; hanya ini yang boleh dikutip)\n${c.registri}\n` : '') +
+      (c.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${c.pustaka}\n` : '') +
+      (khusus ? `\nINSTRUKSI KHUSUS\n${khusus}\n` : '') + aturan(p) +
+      format(u.kunci === 'katakunci' ? 'kata kunci 1; kata kunci 2; ...' : 'Teks bagian. Subjudul memakai "### ". Butir memakai "- ".');
+  };
+  P.lanjutan = (p, u) => kepala(p, `Lanjutkan bagian "${u.judul}" yang terpotong.`) + `\nKalimat terakhir yang sudah ada:\n"${U.ekorKalimat(u.draf)}"\n\nLanjutkan TEPAT setelah kalimat itu. Jangan mengulang teks yang sudah ada. Pertahankan semua aturan sebelumnya.` + format('Lanjutan teks.');
+  P.perbaikan = (p, u, temuan) => kepala(p, `Perbaiki bagian "${u.judul}" berdasarkan temuan pemeriksaan dashboard.`) +
+    `\nTEMUAN\n${temuan.map((t, i) => `${i + 1}. [${t.tingkat}] ${t.pesan}${t.cuplikan ? ' | "' + t.cuplikan.slice(0, 160) + '"' : ''}${t.saran ? ' | Saran: ' + t.saran : ''}`).join('\n')}\n\nTEKS SAAT INI\n${u.draf}\n` + aturan(p) + format('Teks bagian yang sudah diperbaiki, lengkap.');
+  P.realisasi = (p, u, kalimat) => kepala(p, `Ubah kalimat rencana menjadi kalimat realisasi pada bagian "${u.judul}" untuk laporan tahap berikutnya.`) +
+    `\nKALIMAT YANG PERLU DIUBAH\n${kalimat.map((k) => '- ' + k).join('\n')}\n\nJika realisasi berbeda dari rencana (misalnya jumlah informan), tulis [PERLU DATA: realisasi ...]. Jangan mengarang angka realisasi.\n\nTEKS SAAT INI\n${u.draf}\n` + format('Teks bagian lengkap setelah diubah.');
+
+  // ------------------------------------------------------------------
+  P.policyBrief = (p, versi, ctx) => {
+    const isi = ['# Judul (singkat, menggugah)', '## Subjudul', ...versi.bagian.map((b) => `## ${b}\n...`)].join('\n');
+    return kepala(p, `Susun policy brief untuk audiens: ${versi.audiens}. Panjang ${ctx.batasKata ? ctx.batasKata.min + ' sampai ' + ctx.batasKata.max : '900 sampai 1400'} kata.`) +
+      '\n' + P.kartu(p, ctx.tim) + ringkasan(p) + `\nSUMBER UTAMA: laporan akhir proyek ini. Ringkasan isi laporan:\n${ctx.sumber || '-'}\n` +
+      (ctx.registri ? `\nREGISTRI (angka & kode rekomendasi resmi; rujuk rekomendasi dengan kode R-n)\n${ctx.registri}\n` : '') +
+      `\nINSTRUKSI\n- Bagian "Batas Klaim" wajib: nyatakan apa yang TIDAK bisa disimpulkan dari riset ini.\n- Kartu angka di sampul diambil dashboard dari registri; jangan menulis ulang angka yang berbeda.\n- Bagian "Apa Artinya bagi ${versi.audiens}" khusus untuk audiens ini.\n` + aturan(p) + format(isi);
+  };
+  P.ringkasanEksekutif = (p, ctx) => kepala(p, 'Susun ringkasan eksekutif laporan akhir (700 sampai 1200 kata): paragraf pengantar, temuan utama bernomor, rekomendasi singkat dengan kode R-n.') +
+    '\n' + P.kartu(p, ctx.tim) + ringkasan(p) + `\nRingkasan isi laporan:\n${ctx.sumber || '-'}\n` + (ctx.registri ? `\nREGISTRI\n${ctx.registri}\n` : '') + aturan(p) +
+    format('## Pengantar\n...\n## Temuan Utama\n1. ...\n## Rekomendasi\n- R-1: ...');
+
+  // ------------------------------------------------------------------
+  P.posterTeks = (p, ctx) => kepala(p, 'Susun teks poster ilmiah (maksimal 450 kata total) dari proyek ini.') + '\n' + P.kartu(p, ctx.tim) + ringkasan(p) +
+    `\nRingkasan isi:\n${ctx.sumber || '-'}\n` + (ctx.registri ? `\nREGISTRI\n${ctx.registri}\n` : '') + aturan(p) +
+    format('## Judul\n...\n## Latar\n...\n## Metode\n...\n## Temuan\n- ...\n## Rekomendasi\n- ...\n## Kontak\n...');
+  P.sinopsisHKI = (p, jenisCiptaan, ctx) => kepala(p, `Tulis deskripsi/sinopsis ciptaan untuk pencatatan hak cipta. Jenis ciptaan: ${jenisCiptaan}. 150 sampai 250 kata, bahasa Indonesia, menjelaskan isi dan kegunaan ciptaan, tanpa klaim berlebihan.`) +
+    '\n' + P.kartu(p, ctx.tim) + ringkasan(p) + format('Teks sinopsis.');
+  P.gambarCover = (p, jenisDok, gaya) => `Buat gambar ilustrasi latar untuk sampul ${jenisDok} dengan tema: ${p.judul}. ${(p.kartu || {}).lokus ? 'Lokus: ' + p.kartu.lokus + '.' : ''}\nKetentuan teknis:\n- Orientasi tegak (potret), rasio A4 (1:1,414), resolusi setinggi mungkin.\n- JANGAN ada teks, huruf, angka, logo, atau tanda air di dalam gambar.\n- Sisakan area tenang (langit/latar polos) di sepertiga atas dan seperlima bawah untuk judul dan logo.\n- Gaya: ${gaya || 'fotografis realistis, pencahayaan lembut, warna tenang'}.\n- Ini ilustrasi, bukan dokumentasi lapangan: hindari wajah orang yang bisa dikenali.`;
+
+  // ------------------------------------------------------------------
+  P.review = (p, profil, ctx) => kepala(p, `Review naskah jurnal memakai rubrik ${profil.nama}.`) +
+    `\nKRITERIA\n${(profil.aturan.kriteria || []).map((k, i) => `${i + 1}. ${k}`).join('\n')}\n\nPILIHAN REKOMENDASI: ${(profil.aturan.rekomendasi || []).join(' / ')}\n` +
+    (ctx.catatan ? `\nCATATAN AWAL REVIEWER (pertahankan sudut pandang ini)\n${ctx.catatan}\n` : '') +
+    `\nNASKAH (atau ringkasan naskah)\n${ctx.naskah || '[tempel naskah di sini]'}\n` + aturan({ kartu: { bahasa: 'en' } }) +
+    format('## Summary\n...\n## Criterion 1\n...\n## Criterion 2\n...\n(... satu bagian per kriteria ...)\n## Major comments\n1. ...\n## Minor comments\n1. ...\n## Recommendation\n<salah satu pilihan>');
+  P.ekstrakProfil = (jenis) => `MODE DASHBOARD | MRK Academic Studio\nTugas: Ekstrak profil templat dari dokumen panduan (author guideline / panduan hibah / reviewer guideline) yang saya lampirkan.\nKeluarkan JSON valid saja dengan struktur:\n{\n "nama": "...", "penerbit": "...", "jenis": "${jenis || 'jurnal'}",\n "aturan": {\n  "bahasa": "en|id",\n  "abstrak": {"jenis": "biasa|terstruktur", "batasKata": 250, "komponen": []},\n  "kataKunci": {"min": 4, "max": 6},\n  "batasKata": {"min": 0, "max": 0},\n  "referensi": {"gaya": "APA7|Harvard|Emerald|Vancouver|lainnya", "min": 0, "max": 0},\n  "deklarasi": [],\n  "bagianTetap": [],\n  "kriteria": [], "rekomendasi": [], "kebijakanAI": "boleh|tidak|periksa"\n },\n "format": {"kertas": "A4", "margin": [2.54,2.54,2.54,2.54], "font": "Times New Roman", "ukuran": 12, "spasi": 2},\n "catatan": "hal penting lain dari panduan"\n}\nIsi hanya yang tertulis di panduan; kosongkan yang tidak disebut.` + format('{ ...JSON... }');
+
+  // ------------------------------------------------------------------
+  P.cariHarga = (p, item) => `Tugas: Cari harga pasar terkini untuk barang/jasa berikut untuk RAB hibah ${p.judul ? '"' + p.judul + '"' : ''}. Gunakan pencarian web.\nUtamakan sumber: e-katalog pemerintah, toko resmi/distributor, lalu marketplace besar. Satu baris per sumber, minimal 2 sumber per item bila tersedia.\n\nITEM\n${item.map((x, i) => `${i + 1}. ${x.uraian}${x.spesifikasi ? ' | spesifikasi: ' + x.spesifikasi : ''}${x.satuan ? ' | satuan: ' + x.satuan : ''}`).join('\n')}\n\nKeluarkan TABEL dipisah TAB dengan kolom persis:\nuraian\tspesifikasi\tsatuan\tharga\tsumber\ttautan\ttanggal_akses\nHarga dalam rupiah tanpa titik ribuan. Jangan mengarang harga; tulis "tidak ditemukan" bila tidak ada.` + format('uraian\tspesifikasi\tsatuan\tharga\tsumber\ttautan\ttanggal_akses\n...');
+  P.bacaNota = () => `Tugas: Baca foto/scan nota terlampir dan ubah menjadi tabel pengeluaran.\nKeluarkan TABEL dipisah TAB dengan kolom persis:\ntanggal\tno_bukti\turaian\tvolume\tsatuan\tharga_satuan\tjumlah\tvendor\nTanggal format YYYY-MM-DD. Angka tanpa titik ribuan. Satu baris per item nota. Tulis "?" untuk bagian yang tidak terbaca; jangan menebak.` + format('tanggal\tno_bukti\turaian\tvolume\tsatuan\tharga_satuan\tjumlah\tvendor\n...');
+})(typeof window !== 'undefined' ? window : globalThis);

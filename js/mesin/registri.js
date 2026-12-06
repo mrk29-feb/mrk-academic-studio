@@ -1,0 +1,173 @@
+/* ==========================================================================
+   MRK ACADEMIC STUDIO: REGISTRI ANGKA, GAMBAR, REKOMENDASI, HIPOTESIS
+   Membaca output EViews/SmartPLS/Stata (tempel, CSV, XLSX), memeriksa ambang uji
+   secara mekanis, dan mencocokkan tafsiran Claude dengan angka registri.
+   ========================================================================== */
+(function (root) {
+  'use strict';
+  const MAS = root.MAS; const U = MAS.U;
+  const R = MAS.registri = {};
+
+  R.kosong = () => ({ tabel: [], nilai: [], gambar: [], rekomendasi: [], hipotesis: [] });
+  R.idBaru = (reg, awalan, daftar) => { let n = 1; const ada = new Set((reg[daftar] || []).map((x) => x.id)); while (ada.has(awalan + n)) n++; return awalan + n; };
+
+  R.buatTabel = (reg, baris, meta) => {
+    const m = meta || {};
+    const t = { id: m.id || R.idBaru(reg, 'T', 'tabel'), judul: m.judul || '', sumber: m.sumber || '', catatan: m.catatan || '', baris: baris.map((r) => r.map((c) => String(c == null ? '' : c))), kepala: m.kepala == null ? 1 : m.kepala, bab: m.bab || '' };
+    reg.tabel.push(t); return t;
+  };
+  // XLSX/CSV → array baris (SheetJS global)
+  R.dariLembar = (buf, namaLembar) => {
+    const X = root.XLSX; const wb = X.read(buf, { type: 'array' });
+    const nm = namaLembar || wb.SheetNames[0];
+    return { lembar: wb.SheetNames, baris: X.utils.sheet_to_json(wb.Sheets[nm], { header: 1, raw: false, defval: '' }).filter((r) => r.some((c) => String(c).trim())) };
+  };
+
+  // Bintang & signifikansi sel
+  R.bintang = (s) => (String(s).match(/\*/g) || []).length;
+  const kolP = (kepala) => kepala.findIndex((h) => /^\s*(p[\s-]*(value|values)?|prob\.?|sig\.?|p\s*>\s*\|?[tz]\|?)\s*$/i.test(h) || /p[\s-]?value|prob/i.test(h));
+
+  // Semua angka di registri, dengan konteks
+  R.semuaAngka = (reg) => {
+    const out = [];
+    (reg.tabel || []).forEach((t) => {
+      const kep = t.baris[0] || []; const ip = kolP(kep);
+      t.baris.forEach((r, i) => {
+        if (i < t.kepala) return;
+        r.forEach((c, j) => {
+          const v = U.angka(c); if (isNaN(v) || j === 0 && !/^[-\d.,*()\s]+$/.test(c)) return;
+          const des = ((String(c).replace(/[*()\s]/g, '').match(/[.,](\d+)$/) || [])[1] || '').length;
+          const pVal = ip >= 0 && ip !== j ? U.angka(r[ip]) : NaN;
+          out.push({ nilai: v, tampil: c, des, lokasi: `${t.id} • ${r[0] || 'baris ' + i} • ${kep[j] || 'kolom ' + (j + 1)}`, label: r[0], kolom: kep[j] || '', bintang: R.bintang(c), p: pVal, tabel: t.id });
+        });
+      });
+    });
+    (reg.nilai || []).forEach((n) => { const v = U.angka(n.nilai); if (!isNaN(v)) out.push({ nilai: v, tampil: String(n.nilai), des: ((String(n.nilai).match(/[.,](\d+)$/) || [])[1] || '').length, lokasi: `${n.id} • ${n.label}`, label: n.label, kolom: n.satuan || '', bintang: R.bintang(n.nilai), p: NaN, tabel: n.id }); });
+    return out;
+  };
+
+  // ------------------------------------------------------------------
+  // CEK AMBANG UJI per tabel
+  // ------------------------------------------------------------------
+  R.cekUji = (reg, kunciAmbang) => {
+    const A = root.MAS_DATA.AMBANG; const temuan = []; const kunci = kunciAmbang && kunciAmbang.length ? kunciAmbang : Object.keys(A);
+    const nilai = (x) => U.angka(x);
+    const uji = (a, v, lokasi, kode) => {
+      if (isNaN(v) || a.arah === 'info') return;
+      if (a.arah === 'min' && v < a.batas) temuan.push({ tingkat: a.lunak != null && v >= a.lunak ? 'kuning' : 'merah', kode: 'ambang-' + kode, pesan: `${a.nama} ${U.angkaID(v, 3)} di bawah ${a.batas}${a.catatan ? ' (' + a.catatan + ')' : ''}.`, cuplikan: lokasi });
+      if (a.arah === 'maks' && v > a.batas) temuan.push({ tingkat: kode === 'p' ? 'abu' : 'merah', kode: 'ambang-' + kode, pesan: `${a.nama} ${U.angkaID(v, 3)} di atas ${a.batas}${a.catatan ? ' (' + a.catatan + ')' : ''}.`, cuplikan: lokasi });
+      if (a.atas != null && v > a.atas) temuan.push({ tingkat: 'kuning', kode: 'ambang-' + kode, pesan: `${a.nama} ${U.angkaID(v, 3)} di atas ${a.atas} (indikasi redundansi).`, cuplikan: lokasi });
+    };
+    (reg.tabel || []).forEach((t) => {
+      const kep = t.baris[0] || [];
+      kunci.forEach((k) => {
+        const a = A[k]; if (!a) return;
+        if (k !== 'p' && a.pola.test(t.judul || '') && !kep.some((h) => a.pola.test(h))) {
+          // seluruh tabel adalah matriks uji (mis. HTMT): cek semua sel numerik kecuali diagonal 1
+          t.baris.forEach((r, i) => { if (i < t.kepala) return; r.forEach((c, j) => { if (j === 0) return; const v = nilai(c); if (!isNaN(v) && v !== 1) uji(a, v, `${t.id} • ${r[0]} • ${kep[j] || ''}`, k); }); });
+          return;
+        }
+        kep.forEach((h, j) => { if (j > 0 && a.pola.test(h)) t.baris.forEach((r, i) => { if (i >= t.kepala) uji(a, nilai(r[j]), `${t.id} • ${r[0]} • ${h}`, k); }); });
+        if (k !== 'p') t.baris.forEach((r, i) => { if (i >= t.kepala && a.pola.test(r[0] || '')) { const j = r.findIndex((c, jj) => jj > 0 && !isNaN(nilai(c))); if (j > 0) uji(a, nilai(r[j]), `${t.id} • ${r[0]}`, k); } });
+      });
+    });
+    return temuan;
+  };
+
+  // ------------------------------------------------------------------
+  // CEK TAFSIRAN: angka & klaim di teks Claude vs registri
+  // ------------------------------------------------------------------
+  const RE_TIDAK = /tidak\s+(berpengaruh\s+)?signifikan|not\s+(statistically\s+)?significant|insignificant|non-?significant|tidak\s+bermakna/i;
+  const RE_SIG = /signifikan|significant|bermakna/i;
+  const RE_POS = /\bpositi(f|ve)\b|meningkatkan|increase[sd]?\b|higher\b|lebih tinggi/i;
+  const RE_NEG = /\bnegati(f|ve)\b|menurunkan|decrease[sd]?\b|decline[sd]?\b|lower\b|lebih rendah/i;
+  R.angkaDiTeks = (teks) => {
+    const out = []; const re = /(?<![\w.,])[-−–]?\d+(?:[.,]\d+)+(?![\w])|(?<![\w.,])[-−–]?\d+(?:[.,]\d+)?(?=\s?%)/g; let m;
+    while ((m = re.exec(teks))) {
+      const s = m[0]; if (/^\d{4}$/.test(s)) continue;
+      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) continue; // ribuan (1.732 perusahaan) diabaikan
+      const v = U.angka(s); const des = ((s.match(/[.,](\d+)$/) || [])[1] || '').length;
+      if (!isNaN(v)) out.push({ s, v, des, idx: m.index });
+    }
+    return out;
+  };
+  R.cocok = (angkaTeks, daftar) => daftar.filter((a) => {
+    const d = angkaTeks.des; if (d === 0) return Math.abs(a.nilai - angkaTeks.v) < 1e-9;
+    const f = Math.pow(10, d);
+    return Math.round(a.nilai * f) === Math.round(angkaTeks.v * f) || Math.round(a.nilai * 100 * f) === Math.round(angkaTeks.v * f);
+  });
+  R.cekKlaim = (teks, reg) => {
+    const temuan = []; const daftar = R.semuaAngka(reg); if (!daftar.length) return temuan;
+    U.kalimat(teks).forEach((kal) => {
+      const angka = R.angkaDiTeks(kal);
+      angka.forEach((a) => {
+        if (a.des < 2) return; // hanya angka berpresisi (≥2 desimal) yang diwajibkan cocok
+        const c = R.cocok(a, daftar);
+        if (!c.length) { temuan.push({ tingkat: 'merah', kode: 'angka-asing', pesan: `Angka ${a.s} tidak ditemukan di registri (kemungkinan angka karangan atau salah ketik).`, cuplikan: kal }); return; }
+        if (angka.length > 3) return; // kalimat daftar angka: lewati cek klaim
+        const x = c.find((z) => z.label && U.normal(kal).includes(U.normal(z.label))) || c[0];
+        const sig = x.bintang > 0 || (!isNaN(x.p) && x.p < 0.05);
+        const adaInfoSig = x.bintang > 0 || !isNaN(x.p) || /\*/.test(x.tampil) || daftar.some((d) => d.tabel === x.tabel && d.bintang > 0);
+        if (adaInfoSig) {
+          if (RE_TIDAK.test(kal) && sig && angka.length === 1) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut tidak signifikan, tetapi ${a.s} di registri signifikan (${x.bintang ? '*'.repeat(x.bintang) : 'p = ' + U.angkaID(x.p, 3)}).`, cuplikan: kal });
+          else if (!RE_TIDAK.test(kal) && RE_SIG.test(kal) && !sig && angka.length === 1) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut signifikan, tetapi ${a.s} di registri tidak signifikan${!isNaN(x.p) ? ' (p = ' + U.angkaID(x.p, 3) + ')' : ' (tanpa bintang)'}.`, cuplikan: kal });
+        }
+        if (angka.length === 1) {
+          if (x.nilai < 0 && RE_POS.test(kal) && !RE_NEG.test(kal)) temuan.push({ tingkat: 'kuning', kode: 'klaim-arah', pesan: `Teks menyebut arah positif, tetapi ${a.s} bernilai negatif di registri.`, cuplikan: kal });
+          if (x.nilai > 0 && RE_NEG.test(kal) && !RE_POS.test(kal) && !/^[-−–]/.test(a.s)) temuan.push({ tingkat: 'kuning', kode: 'klaim-arah', pesan: `Teks menyebut arah negatif, tetapi ${a.s} bernilai positif di registri.`, cuplikan: kal });
+        }
+      });
+    });
+    return temuan;
+  };
+
+  // ------------------------------------------------------------------
+  // HIPOTESIS: keputusan otomatis dari sel registri
+  // h: {id, pernyataan, arah:'+'|'-'|'≠', tabel, baris (label), kolKoef, kolP}
+  // ------------------------------------------------------------------
+  R.keputusan = (reg, h) => {
+    const t = (reg.tabel || []).find((x) => x.id === h.tabel); if (!t) return { status: 'belum dipetakan' };
+    const kep = t.baris[0] || []; const r = t.baris.find((b, i) => i >= t.kepala && U.normal(b[0]).includes(U.normal(h.baris || '')) && h.baris);
+    if (!r) return { status: 'baris tidak ditemukan' };
+    const jk = kep.findIndex((x) => U.normal(x) === U.normal(h.kolKoef)); const jp = kep.findIndex((x) => U.normal(x) === U.normal(h.kolP));
+    const koef = U.angka(r[jk >= 0 ? jk : 1]); const bintang = R.bintang(r[jk >= 0 ? jk : 1]);
+    const p = jp >= 0 ? U.angka(r[jp]) : NaN;
+    const sig = !isNaN(p) ? p < 0.05 : bintang > 0;
+    const arahOk = h.arah === '≠' || (h.arah === '+' && koef > 0) || (h.arah === '-' && koef < 0);
+    return { koef, p, bintang, sig, status: sig && arahOk ? 'didukung' : (sig && !arahOk ? 'tidak didukung (arah berlawanan)' : 'tidak didukung') };
+  };
+  R.ringkasHipotesis = (reg) => (reg.hipotesis || []).map((h) => Object.assign({}, h, R.keputusan(reg, h)));
+
+  // Tampilan sel untuk dokumen: desimal koma bila bahasa Indonesia
+  R.tampil = (sel, bahasa) => {
+    const s = String(sel == null ? '' : sel);
+    if (bahasa !== 'id') return s;
+    return s.replace(/(-?\d+)\.(\d+)/g, '$1,$2');
+  };
+
+  // Ringkas registri untuk prompt
+  R.untukPrompt = (reg, opsi) => {
+    const o = opsi || {}; const out = [];
+    (reg.tabel || []).forEach((t) => {
+      out.push(`[TABEL ${t.id}] ${t.judul || ''}${t.sumber ? ' (sumber: ' + t.sumber + ')' : ''}`);
+      t.baris.slice(0, o.maksBaris || 40).forEach((r) => out.push('  ' + r.join(' | ')));
+      if (t.catatan) out.push('  Catatan: ' + t.catatan);
+    });
+    if ((reg.nilai || []).length) { out.push('[NILAI KUNCI]'); reg.nilai.forEach((n) => out.push(`  ${n.id}: ${n.label} = ${n.nilai}${n.satuan ? ' ' + n.satuan : ''}`)); }
+    const hs = R.ringkasHipotesis(reg); if (hs.length) { out.push('[KEPUTUSAN HIPOTESIS DARI REGISTRI]'); hs.forEach((h) => out.push(`  ${h.id}: ${h.pernyataan} → ${h.status}${!isNaN(h.koef) ? ' (koef ' + h.koef + (isNaN(h.p) ? '' : ', p ' + h.p) + ')' : ''}`)); }
+    if ((reg.rekomendasi || []).length) { out.push('[REKOMENDASI]'); reg.rekomendasi.forEach((r) => out.push(`  ${r.id}: ${r.judul}${r.isi ? ': ' + r.isi : ''}`)); }
+    if ((reg.gambar || []).length) { out.push('[GAMBAR]'); reg.gambar.forEach((g) => out.push(`  ${g.id}: ${g.judul}${g.keterangan ? ' (' + g.keterangan + ')' : ''}`)); }
+    return out.join('\n');
+  };
+
+  // Cek gambar: dirujuk di teks & punya sumber
+  R.cekGambar = (reg, teksSemua) => {
+    const t = []; (reg.gambar || []).forEach((g) => {
+      if (!new RegExp('\\[(GAMBAR|FIGURE)\\s+' + g.id.replace(/[-]/g, '\\-') + '\\]', 'i').test(teksSemua)) t.push({ tingkat: 'abu', kode: 'gambar-tak-dipakai', pesan: `${g.id} (${g.judul}) belum ditempatkan di naskah.`, cuplikan: '' });
+      if (!g.sumber) t.push({ tingkat: 'kuning', kode: 'gambar-sumber', pesan: `${g.id} belum punya baris sumber.`, cuplikan: g.judul });
+    });
+    (String(teksSemua).match(/\[(?:GAMBAR|FIGURE)\s+([^\]]+)\]/gi) || []).forEach((m) => { const id = m.replace(/^\[(GAMBAR|FIGURE)\s+|\]$/gi, '').trim(); if (!(reg.gambar || []).some((g) => g.id === id)) t.push({ tingkat: 'kuning', kode: 'gambar-asing', pesan: `Placeholder ${m} tidak ada di registri gambar.`, cuplikan: m }); });
+    (String(teksSemua).match(/\[(?:TABEL|TABLE)\s+([^\]]+)\]/gi) || []).forEach((m) => { const id = m.replace(/^\[(TABEL|TABLE)\s+|\]$/gi, '').trim(); if (!(reg.tabel || []).some((g) => g.id === id)) t.push({ tingkat: 'kuning', kode: 'tabel-asing', pesan: `Placeholder ${m} tidak ada di registri tabel.`, cuplikan: m }); });
+    return t;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

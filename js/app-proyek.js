@@ -1,0 +1,438 @@
+/* ==========================================================================
+   MRK ACADEMIC STUDIO: ANTARMUKA PROYEK
+   Kartu, Ideasi, Referensi, Registri, Outline, Naskah, Output, Keuangan, Temuan, Review
+   ========================================================================== */
+(function (root) {
+  'use strict';
+  const MAS = root.MAS; const U = MAS.U; const D = root.MAS_DATA; const St = root.MASStore;
+  const S = root.MAS_UI; const A = S.aksi; const esc = U.esc; const $ = (q) => document.querySelector(q);
+  const T = {};
+  const TAB = {
+    artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['output', 'Output'], ['temuan', 'Temuan']],
+    buku: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Tabel & Gambar'], ['outline', 'Struktur'], ['naskah', 'Naskah'], ['output', 'Output'], ['temuan', 'Temuan']],
+    riset: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['output', 'Output & Turunan'], ['keuangan', 'RAB & SPJ'], ['temuan', 'Temuan']]
+  };
+  TAB['artikel-pkm'] = TAB.artikel; TAB.pkm = TAB.riset;
+  const pool = (p) => S.bank.pustaka.filter((r) => p.pustaka.includes(r.id));
+  const indeksUnit = (p, u) => p.unit.indexOf(u);
+
+  // Konteks prompt: hanya yang dibutuhkan tahap itu
+  S.ctxPrompt = (p, u) => {
+    const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const a = t.aturan || {};
+    const c = { tim: S.bank.tim, tahap: p.tahap };
+    const perluAngka = !u || u.angka || /abstrak|simpulan|hasil|diskusi|ringkasan|pengantar/.test(u.kunci);
+    if (perluAngka && (p.registri.tabel.length || p.registri.nilai.length || p.registri.rekomendasi.length)) c.registri = MAS.registri.untukPrompt(p.registri);
+    else if (p.registri.gambar.length && u) c.registri = MAS.registri.untukPrompt({ tabel: [], nilai: [], gambar: p.registri.gambar, rekomendasi: [], hipotesis: [] });
+    c.pustaka = MAS.pustaka.untukPrompt(pool(p), u ? u.scite : null, 70);
+    if (u) {
+      const aktif = MAS.proyek.unitAktif(p).filter((x) => x.draf); const i = aktif.indexOf(u);
+      const sebelum = p.unit.slice(0, indeksUnit(p, u)).filter((x) => x.draf).pop(); if (sebelum) c.sebelum = U.ekorKalimat(sebelum.draf);
+      if (u.kunci === 'abstrak') { const ab = a.abstrak || {}; c.abstrak = ab.jenis === 'terstruktur' ? `Abstrak terstruktur maksimal ${ab.batasKata || 250} kata dengan komponen berlabel (tulis label tebal lalu titik dua): ${(ab.komponen || []).join('; ')}. Wajib: ${(ab.wajib || ab.komponen || []).join(', ')}.` : `Abstrak satu paragraf, maksimal ${ab.batasKata || 250} kata.`; c.registri = MAS.registri.untukPrompt(p.registri); c.sebelum = ''; const isi = p.unit.filter((x) => x.draf && !/abstrak|katakunci|deklarasi/.test(x.kunci)).map((x) => `## ${x.judul}\n${x.draf.slice(0, 700)}`).join('\n'); if (isi) c.sebelum = 'RINGKASAN ISI NASKAH:\n' + isi.slice(0, 6000); }
+      if (u.kunci === 'katakunci') { const kk = a.kataKunci || { min: 4, max: 6 }; c.kataKunci = `Berikan ${kk.min} sampai ${kk.max} kata kunci, dipisah titik koma, tanpa mengulang kata di judul bila bisa.`; c.pustaka = ''; }
+      if (u.kunci === 'deklarasi') { c.deklarasi = a.deklarasi || ['Funding', 'Declaration of Conflicting Interests']; c.pustaka = ''; }
+      if (u.audiens) c.audiens = u.audiens;
+      void i;
+    }
+    if (p.kartu.titikAwal === 'laporan' && p.turunan) c.sumberLaporan = p.turunan.ringkasanSumber;
+    return c;
+  };
+
+  // ------------------------------------------------------------------
+  S.view.proyek = async () => {
+    const p = S.p(); if (!p) return '<div class="kartu">Proyek tidak ditemukan. <a href="#/beranda">Kembali</a></div>';
+    if (p.jenis === 'review') return S.reviewView(p);
+    const tabs = TAB[p.jenis] || TAB.artikel; const tab = S.rute[2] || 'naskah';
+    const t = MAS.proyek.templat(S.bank.templat, p.kartu.target);
+    const h = U.hitungTemuan([].concat(...p.unit.map((u) => u.temuan || [])));
+    return `<div class="baris" style="justify-content:space-between"><div style="flex:1;min-width:300px"><input type="text" data-p="judul" value="${esc(p.judul)}" placeholder="Judul proyek" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent;padding:2px 0"><div class="kecil">${esc(D.JENIS_PROYEK[p.jenis].nama)} • ${esc(t ? t.nama : 'tanpa templat')} • ${esc((D.METODE[p.kartu.metode] || {}).nama || '')}${p.turunan ? ' • turunan dari "' + esc(p.turunan.dariJudul || '') + '"' : ''}</div></div>
+      <div class="baris">${p.tahap ? `<label style="margin:0">Tahap</label><select data-ganti="gantiTahap" style="width:auto">${D.TAHAP_RISET.map((x) => `<option value="${x.id}" ${p.tahap === x.id ? 'selected' : ''}>${x.nama}</option>`).join('')}</select>` : ''}${h.merah ? `<span class="lencana merah">${h.merah} merah</span>` : ''}${h.kuning ? `<span class="lencana kuning">${h.kuning} kuning</span>` : ''}<button class="kecil" data-a="duplikatProyek">Duplikat</button><button class="kecil bahaya" data-a="hapusProyek">Hapus</button></div></div>
+      <div class="tab">${tabs.map(([k, n]) => `<a href="#/proyek/${p.id}/${k}" class="${tab === k ? 'aktif' : ''}">${n}</a>`).join('')}</div>
+      ${(T[tab] || T.naskah)(p)}`;
+  };
+  A.hapusProyek = async () => { const p = S.p(); if (!confirm(`Hapus proyek "${p.judul}"? Tindakan ini tidak bisa dibatalkan (kecuali dari cadangan).`)) return; await St.hapusProyek(p.id); S.proyek = S.proyek.filter((x) => x.id !== p.id); S.ke('#/beranda'); };
+  A.duplikatProyek = async () => { const p = U.salin(S.p()); p.id = U.id('p'); p.judul += ' (salinan)'; S.proyek.push(p); await St.simpanProyek(p); S.ke(`#/proyek/${p.id}/kartu`); };
+  A.gantiTahap = (el) => { const p = S.p(); const lama = p.tahap; p.tahap = el.value; S.simpanP(p, true); if (D.TAHAP_RISET.findIndex((x) => x.id === el.value) > D.TAHAP_RISET.findIndex((x) => x.id === lama)) { MAS.proyek.unitAktif(p).forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); }); const n = p.unit.filter((u) => (u.temuan || []).some((t) => t.kode === 'rencana')).length; S.toast(n ? `${n} bagian masih memuat kalimat rencana. Lihat tab Naskah (tombol "Prompt realisasi").` : 'Tahap dinaikkan.'); } S.render(); };
+
+  // ------------------------------------------------------------------
+  // KARTU
+  // ------------------------------------------------------------------
+  T.kartu = (p) => {
+    const k = p.kartu; const jTpl = { artikel: 'jurnal', 'artikel-pkm': 'jurnal-pkm', buku: 'buku', riset: 'laporan', pkm: 'pkm' }[p.jenis];
+    const tpls = S.bank.templat.filter((t) => t.jenis === jTpl || (p.jenis === 'artikel-pkm' && t.jenis === 'jurnal'));
+    const inp = (jalur, nama, tipe) => `<div><label>${nama}</label><input type="${tipe || 'text'}" data-p="kartu.${jalur}" value="${esc(k[jalur] == null ? '' : k[jalur])}"></div>`;
+    return `<div class="kartu"><h3>Kartu Proyek</h3><div class="kisi k3">
+      <div><label>Templat / target</label><select data-ganti="gantiTarget">${tpls.map((t) => `<option value="${t.id}" ${k.target === t.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div>
+      <div><label>Metode</label><select data-p="kartu.metode" data-render="1">${Object.entries(D.METODE).map(([a, v]) => `<option value="${a}" ${k.metode === a ? 'selected' : ''}>${esc(v.nama)}</option>`).join('')}</select></div>
+      <div><label>Bahasa naskah</label><select data-p="kartu.bahasa"><option value="en" ${k.bahasa === 'en' ? 'selected' : ''}>English</option><option value="id" ${k.bahasa === 'id' ? 'selected' : ''}>Indonesia</option></select></div>
+      ${inp('lokus', 'Lokus')}${inp('tahun', 'Tahun', 'number')}<div><label>Titik awal</label><select data-p="kartu.titikAwal"><option value="tema">Tema</option><option value="data" ${k.titikAwal === 'data' ? 'selected' : ''}>Data</option><option value="laporan" ${k.titikAwal === 'laporan' ? 'selected' : ''}>Laporan</option></select></div></div>
+      <div class="kisi k2" style="margin-top:10px"><div><label>Topik / konteks</label><textarea data-p="kartu.topik">${esc(k.topik)}</textarea></div><div><label>Data yang tersedia</label><textarea data-p="kartu.data">${esc(k.data)}</textarea></div></div>
+      <label style="margin-top:10px">Bidang</label><div>${S.bank.bidang.map((b) => `<span class="chip ${(k.bidang || []).includes(b) ? 'pilih' : ''}" data-a="chipBidangP" data-x="${esc(b)}">${esc(b)}</span>`).join('')}</div>
+      <label style="margin-top:10px">Tim (urutan klik = urutan penulis/ketua)</label><div>${S.bank.tim.map((t) => `<span class="chip ${(k.tim || []).includes(t.id) ? 'pilih' : ''}" data-a="chipTimP" data-x="${t.id}">${(k.tim || []).includes(t.id) ? (k.tim.indexOf(t.id) + 1) + '. ' : ''}${esc(t.nama)}</span>`).join('') || '<span class="kecil">Tambahkan di <a href="#/bank/tim">Profil Tim</a>.</span>'}</div>
+      ${p.jenis === 'artikel' ? `<div class="kisi k3" style="margin-top:10px">${inp('jel', 'Kode JEL (bila jurnal meminta)')}${inp('jenisPaper', 'Paper type (Emerald)')}</div>` : ''}
+      ${p.jenis === 'buku' ? `<div class="kisi k4" style="margin-top:10px">${inp('subjudul', 'Subjudul')}${inp('jumlahBab', 'Jumlah bab', 'number')}${inp('kataPerBab', 'Kata per bab', 'number')}${inp('subbabPerBab', 'Subbab per bab', 'number')}</div>` : ''}
+      ${p.jenis === 'riset' || p.jenis === 'pkm' ? `<h3 style="margin-top:14px">Sampul & pengesahan</h3><div class="kisi k3">${inp('pemberiDana', 'Pemberi dana (sampul)')}${inp('pelaksana', 'Pelaksana (sampul)')}${inp('kota', 'Kota')}${inp('pejabatJabatan', 'Jabatan pengesah')}${inp('pejabatNama', 'Nama pengesah')}${inp('pejabatNip', 'NIP pengesah')}${inp('tanggalSah', 'Tanggal pengesahan')}${inp('nomorKontrak', 'Nomor kontrak (untuk ucapan terima kasih)')}</div>` : ''}
+      <div style="margin-top:10px"><label>Catatan</label><input type="text" data-p="kartu.catatan" value="${esc(k.catatan || '')}"></div>
+      <div class="baris" style="margin-top:12px"><button data-a="bentukUlang">Bentuk ulang bagian dari templat & metode</button><span class="kecil">Draf yang sudah ada dipertahankan bila judul bagiannya sama.</span></div></div>`;
+  };
+  A.chipBidangP = (el) => { const p = S.p(); const b = el.dataset.x; p.kartu.bidang = (p.kartu.bidang || []).includes(b) ? p.kartu.bidang.filter((x) => x !== b) : (p.kartu.bidang || []).concat(b); el.classList.toggle('pilih'); S.simpanP(p); };
+  A.chipTimP = (el) => { const p = S.p(); const b = el.dataset.x; p.kartu.tim = (p.kartu.tim || []).includes(b) ? p.kartu.tim.filter((x) => x !== b) : (p.kartu.tim || []).concat(b); S.simpanP(p); S.render(); };
+  A.gantiTarget = (el) => { const p = S.p(); p.kartu.target = el.value; const t = MAS.proyek.templat(S.bank.templat, el.value); p.kartu.targetNama = t ? t.nama : ''; S.simpanP(p); S.toast('Target diganti. Tekan "Bentuk ulang bagian" bila struktur perlu mengikuti templat baru.'); };
+  A.bentukUlang = () => {
+    const p = S.p(); const lama = p.unit; const baru = MAS.proyek.bentukUnit(p, S.bank.templat);
+    baru.forEach((u) => { const x = lama.find((l) => U.normal(l.judul) === U.normal(u.judul) || (l.kunci === u.kunci && l.kunci && !/^bab/.test(l.kunci))); if (x) Object.assign(u, { draf: x.draf, outline: x.outline || u.outline, status: x.status, temuan: x.temuan, riwayat: x.riwayat }); });
+    const hilang = lama.filter((l) => l.draf && !baru.some((u) => u.draf === l.draf));
+    if (hilang.length && !confirm(`${hilang.length} bagian berisi draf tidak punya padanan di struktur baru dan akan disimpan sebagai riwayat proyek. Lanjutkan?`)) return;
+    p.arsip = (p.arsip || []).concat(hilang.map((h) => ({ judul: h.judul, draf: h.draf, tanggal: U.tanggal() })));
+    p.unit = baru; S.simpanP(p, true); S.toast('Bagian dibentuk ulang.'); S.render();
+  };
+
+  // ------------------------------------------------------------------
+  // IDEASI
+  // ------------------------------------------------------------------
+  T.ideasi = (p) => {
+    const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(pool(p), null, 25) : '';
+    const pr = MAS.prompt.ideasi(p, c);
+    return `<div class="kisi k2"><div class="kartu"><h3>1. Prompt ideasi</h3><p class="kecil">Salin ke Project <b>${esc(MAS.prompt.PROJECT[p.jenis])}</b>. Prompt mengikuti alur Project dan meminta 3 sampai 5 kandidat.</p><div class="prompt">${esc(pr)}</div><button class="utama" style="margin-top:8px" data-a="salinPrompt" data-x="ideasi">Salin prompt</button></div>
+      <div class="kartu"><h3>2. Tempel jawaban Claude</h3><textarea data-p="ideasi.jawaban" style="min-height:220px">${esc(p.ideasi.jawaban || '')}</textarea><button style="margin-top:6px" data-a="uraiIdeasi">Urai kandidat</button></div></div>
+      ${(p.ideasi.kandidat || []).length ? `<div class="kartu"><h3>3. Pilih kandidat</h3>${p.ideasi.kandidat.map((k, i) => `<details ${p.ideasi.dipilih === i ? 'open' : ''}><summary>${p.ideasi.dipilih === i ? '✓ ' : ''}${esc(k.judul)}</summary><div class="pratinjau" style="white-space:pre-wrap;max-height:300px">${esc(k.isi)}</div><button class="kecil ${p.ideasi.dipilih === i ? '' : 'utama'}" data-a="pilihKandidat" data-x="${i}" style="margin:6px 0">Pilih kandidat ini</button></details>`).join('')}</div>` : ''}
+      <div class="kartu"><h3>4. Ringkasan proyek (dibawa ke semua prompt berikutnya)</h3><textarea class="teks" data-p="ringkasan" style="min-height:160px">${esc(p.ringkasan || '')}</textarea><div class="kecil">Boleh disunting. Isi ini menjadi jangkar agar semua bagian konsisten dan hipotesis tidak berubah mengikuti hasil.</div></div>`;
+  };
+  A.salinPrompt = (el) => {
+    const p = S.p(); const jenis = el.dataset.x; let teks = '';
+    const u = el.dataset.u ? p.unit.find((x) => x.id === el.dataset.u) : null;
+    if (jenis === 'ideasi') { const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(pool(p), null, 25) : ''; teks = MAS.prompt.ideasi(p, c); }
+    if (jenis === 'outline') teks = MAS.prompt.outline(p, S.ctxPrompt(p));
+    if (jenis === 'draf') teks = MAS.prompt.draf(p, u, S.ctxPrompt(p, u));
+    if (jenis === 'lanjutan') teks = MAS.prompt.lanjutan(p, u);
+    if (jenis === 'perbaikan') teks = MAS.prompt.perbaikan(p, u, (u.temuan || []).filter((t) => !t.dilewati && t.tingkat !== 'abu'));
+    if (jenis === 'realisasi') teks = MAS.prompt.realisasi(p, u, (u.temuan || []).filter((t) => t.kode === 'rencana').map((t) => t.cuplikan));
+    if (jenis === 'ringkasan') teks = MAS.prompt.ringkasanEksekutif(p, Object.assign(S.ctxPrompt(p), { sumber: MAS.proyek.ringkasSumber(p) }));
+    if (jenis === 'pb') { const v = p.versiPB.find((x) => x.id === el.dataset.v); const t = MAS.proyek.templat(S.bank.templat, v.templat || 'pb-standar'); v.bagian = ((t.aturan || {}).bagian || []).map((b) => b.replace('{audiens}', v.audiens)); teks = MAS.prompt.policyBrief(p, v, Object.assign(S.ctxPrompt(p), { sumber: MAS.proyek.ringkasSumber(p), batasKata: (t.aturan || {}).batasKata })); }
+    if (jenis === 'poster') teks = MAS.prompt.posterTeks(p, Object.assign(S.ctxPrompt(p), { sumber: MAS.proyek.ringkasSumber(p, 5000) }));
+    if (jenis === 'sinopsis') teks = MAS.prompt.sinopsisHKI(p, (p.hki || {}).jenis || 'Karya tulis', S.ctxPrompt(p));
+    if (jenis === 'gambar') teks = MAS.prompt.gambarCover(p, el.dataset.dok || 'laporan', p.cover.gayaGambar);
+    if (jenis === 'harga') { const pilih = p.keuangan.rab.filter((x) => x.pilih); teks = MAS.prompt.cariHarga(p, pilih.length ? pilih : p.keuangan.rab.filter((x) => !/honor/i.test(x.kategori || ''))); }
+    if (jenis === 'nota') teks = MAS.prompt.bacaNota();
+    S.salin(teks, 'Prompt disalin. Tempel ke Project ' + (MAS.prompt.PROJECT[p.jenis] || '') + '.');
+  };
+  A.uraiIdeasi = () => { const p = S.p(); p.ideasi.kandidat = MAS.prompt.uraiKandidat(p.ideasi.jawaban); if (!p.ideasi.kandidat.length) S.toast('Tidak menemukan "### KANDIDAT". Jawaban disimpan apa adanya; Bapak bisa langsung menyalin ke ringkasan.', true); S.simpanP(p); S.render(); };
+  A.pilihKandidat = (el) => { const p = S.p(); const i = Number(el.dataset.x); const k = p.ideasi.kandidat[i]; p.ideasi.dipilih = i; p.ringkasan = k.isi; if (!p.judul || /^uji|^\(tanpa/i.test(p.judul) || confirm('Ganti judul proyek dengan judul kandidat?')) p.judul = k.judul; S.simpanP(p); S.render(); };
+
+  // ------------------------------------------------------------------
+  // REFERENSI
+  // ------------------------------------------------------------------
+  T.referensi = (p) => {
+    const kueri = [p.judul, p.kartu.topik, (p.kartu.bidang || []).join(' '), p.ringkasan].join(' ');
+    const saran = MAS.pustaka.saran(S.bank.pustaka, kueri, p.pustaka, 20); const daftar = pool(p);
+    return `<div class="kartu baris"><button class="utama" data-a="imporScite" data-x="${p.id}">Impor output Scite untuk proyek ini</button><span class="kecil">Hasil masuk ke proyek ini dan ke Pustaka Global. ${daftar.length} referensi di proyek.</span></div>
+      ${p.sciteJudul ? `<details class="kartu"><summary>Kode pertanyaan Scite proyek</summary><table class="data">${Object.entries(p.sciteJudul).map(([k, v]) => `<tr><td><b>${esc(k)}</b></td><td>${esc(v)}</td></tr>`).join('')}</table></details>` : ''}
+      ${saran.length ? `<div class="kartu"><h3>Saran dari Pustaka Global</h3><p class="kecil">Dicocokkan dari judul, topik, bidang, dan ringkasan proyek (tanpa AI). Setujui yang relevan saja; pernyataan Scite ditampilkan agar klaim baru bisa dicocokkan dengan temuan aslinya.</p><table class="data">${saran.map((x) => `<tr><td style="white-space:nowrap">${esc(x.r.kunci)}</td><td>${esc(x.r.judul)}<div class="kecil">${esc(x.r.jurnal)} • cocok: ${x.kena.map(esc).join(', ')}</div>${(x.r.pernyataan || [])[0] ? `<div class="kecil" style="font-style:italic">${esc(x.r.pernyataan[0].teks.slice(0, 220))}…</div>` : ''}</td><td><button class="kecil" data-a="tambahKePool" data-x="${esc(x.r.id)}">Setujui</button></td></tr>`).join('')}</table></div>` : ''}
+      <div class="kartu"><h3>Kumpulan referensi proyek</h3>${daftar.length ? `<table class="data"><tr><th>Sitasi</th><th>Judul</th><th>Kode</th><th></th></tr>${daftar.map((r) => `<tr><td style="white-space:nowrap">${esc(r.kunci)}${r.teoriBesar ? ' <span class="lencana">teori besar</span>' : ''}</td><td>${esc(r.judul)}<div class="kecil">${esc(r.jurnal)}</div></td><td>${(r.kode || []).map((k) => `<span class="lencana">${esc(k)}</span>`).join('')}</td><td><button class="kecil bahaya" data-a="keluarkanPool" data-x="${esc(r.id)}">Keluarkan</button></td></tr>`).join('')}</table>` : '<p class="kosong">Belum ada. Impor output Scite atau setujui saran.</p>'}</div>`;
+  };
+  A.tambahKePool = (el) => { const p = S.p(); if (!p.pustaka.includes(el.dataset.x)) p.pustaka.push(el.dataset.x); S.simpanP(p); S.render(); };
+  A.keluarkanPool = (el) => { const p = S.p(); p.pustaka = p.pustaka.filter((x) => x !== el.dataset.x); S.simpanP(p); S.render(); };
+
+  // ------------------------------------------------------------------
+  // REGISTRI
+  // ------------------------------------------------------------------
+  T.registri = (p) => {
+    const r = p.registri; const met = D.METODE[p.kartu.metode]; const cek = MAS.registri.cekUji(r, met ? met.ambang : null); const hs = MAS.registri.ringkasHipotesis(r);
+    return `<div class="kartu"><h3>Tabel hasil (${r.tabel.length})</h3><p class="kecil">Tempel output EViews/Stata (teks), atau unggah ekspor Excel/CSV SmartPLS. Di naskah, tabel ditempatkan dengan baris [TABEL T1]. Dashboard yang membuat tabel Word-nya.</p>
+      <div class="kisi k2"><div><textarea data-ui="tempelTabel" placeholder="Tempel tabel (dipisah tab, |, ;, atau dua spasi)">${esc(S.ui.tempelTabel || '')}</textarea><div class="baris" style="margin-top:6px"><input type="text" data-ui="judulTabel" placeholder="Judul tabel" value="${esc(S.ui.judulTabel || '')}" style="max-width:280px"><button class="utama" data-a="tambahTabel">Tambah dari tempelan</button><button data-a="unggahTabel">Unggah XLSX/CSV</button></div></div>
+      <div class="kecil">Ambang yang diperiksa untuk metode ini: ${(met && met.ambang.length ? met.ambang : ['p']).map((k) => esc((D.AMBANG[k] || {}).nama || k)).join(', ')}. Ubah di Bank Aturan.</div></div>
+      ${r.tabel.map((t, i) => `<details style="margin-top:10px"><summary>${esc(t.id)}: ${esc(t.judul || '(tanpa judul)')} <span class="kecil">${t.baris.length} baris</span></summary><div class="kisi k3" style="margin:6px 0"><div><label>Judul</label><input type="text" data-p="registri.tabel.${i}.judul" value="${esc(t.judul)}"></div><div><label>Sumber</label><input type="text" data-p="registri.tabel.${i}.sumber" value="${esc(t.sumber)}"></div><div><label>Catatan (bintang, singkatan)</label><input type="text" data-p="registri.tabel.${i}.catatan" value="${esc(t.catatan)}"></div></div><div style="overflow:auto"><table class="data">${t.baris.map((b, j) => '<tr>' + b.map((c) => (j < t.kepala ? '<th>' : '<td>') + esc(c)).join('') + '</tr>').join('')}</table></div><button class="kecil bahaya" data-a="hapusReg" data-x="tabel" data-i="${i}" style="margin-top:6px">Hapus tabel</button></details>`).join('')}</div>
+      <div class="kartu"><h3>Pemeriksaan ambang uji ${S.lencanaTemuan(cek)}</h3>${S.htmlTemuan(cek)}</div>
+      ${p.jenis !== 'buku' ? `<div class="kartu"><h3>Hipotesis</h3><p class="kecil">Keputusan diambil otomatis dari sel registri (koefisien dan p atau bintang). Dirumuskan sebelum hasil keluar.</p><table class="data"><tr><th>ID</th><th>Pernyataan</th><th>Arah</th><th>Tabel</th><th>Label baris</th><th>Kolom koef.</th><th>Kolom p</th><th>Keputusan</th><th></th></tr>${hs.map((h, i) => `<tr><td><input type="text" data-p="registri.hipotesis.${i}.id" value="${esc(h.id)}" style="width:50px"></td><td><input type="text" data-p="registri.hipotesis.${i}.pernyataan" value="${esc(h.pernyataan)}"></td><td><select data-p="registri.hipotesis.${i}.arah" data-render="1">${['+', '-', '≠'].map((a) => `<option ${h.arah === a ? 'selected' : ''}>${a}</option>`).join('')}</select></td><td><select data-p="registri.hipotesis.${i}.tabel" data-render="1"><option value="">-</option>${r.tabel.map((t) => `<option ${h.tabel === t.id ? 'selected' : ''}>${t.id}</option>`).join('')}</select></td><td><input type="text" data-p="registri.hipotesis.${i}.baris" value="${esc(h.baris || '')}" data-render="1"></td><td><input type="text" data-p="registri.hipotesis.${i}.kolKoef" value="${esc(h.kolKoef || '')}" data-render="1"></td><td><input type="text" data-p="registri.hipotesis.${i}.kolP" value="${esc(h.kolP || '')}" data-render="1"></td><td><span class="lencana ${/^didukung/.test(h.status) ? 'hijau' : 'abu'}">${esc(h.status)}</span></td><td><button class="kecil bahaya" data-a="hapusReg" data-x="hipotesis" data-i="${i}">×</button></td></tr>`).join('')}</table><button class="kecil" data-a="tambahReg" data-x="hipotesis" style="margin-top:6px">+ Hipotesis</button></div>` : ''}
+      <div class="kartu"><h3>Nilai kunci</h3><p class="kecil">Angka penting di luar tabel (misalnya skor kesiapan, jumlah informan). Dipakai untuk kartu angka policy brief dan poster.</p><table class="data"><tr><th>ID</th><th>Label</th><th>Nilai</th><th>Satuan</th><th>Sumber</th><th></th></tr>${r.nilai.map((n, i) => `<tr><td>${esc(n.id)}</td><td><input type="text" data-p="registri.nilai.${i}.label" value="${esc(n.label)}"></td><td><input type="text" data-p="registri.nilai.${i}.nilai" value="${esc(n.nilai)}"></td><td><input type="text" data-p="registri.nilai.${i}.satuan" value="${esc(n.satuan || '')}"></td><td><input type="text" data-p="registri.nilai.${i}.sumber" value="${esc(n.sumber || '')}"></td><td><button class="kecil bahaya" data-a="hapusReg" data-x="nilai" data-i="${i}">×</button></td></tr>`).join('')}</table><button class="kecil" data-a="tambahReg" data-x="nilai" style="margin-top:6px">+ Nilai</button></div>
+      <div class="kartu"><h3>Gambar (${r.gambar.length})</h3><p class="kecil">Tempatkan di naskah dengan baris [GAMBAR GBR-1]. Tanpa unggahan, ekspor membuat kotak placeholder.</p><div class="baris"><button data-a="unggahGambar">Unggah gambar</button><button data-a="tambahReg" data-x="gambar">+ Placeholder</button></div>
+      <table class="data" style="margin-top:8px"><tr><th>ID</th><th></th><th>Judul</th><th>Sumber</th><th>Keterangan isi</th><th></th></tr>${r.gambar.map((g, i) => `<tr><td>${esc(g.id)}</td><td>${g.data ? `<img src="${g.data}" style="max-height:48px">` : '<span class="lencana abu">placeholder</span>'}</td><td><input type="text" data-p="registri.gambar.${i}.judul" value="${esc(g.judul || '')}"></td><td><input type="text" data-p="registri.gambar.${i}.sumber" value="${esc(g.sumber || '')}"></td><td><input type="text" data-p="registri.gambar.${i}.keterangan" value="${esc(g.keterangan || '')}"></td><td><button class="kecil" data-a="gantiGambar" data-i="${i}">Unggah</button> <button class="kecil bahaya" data-a="hapusReg" data-x="gambar" data-i="${i}">×</button></td></tr>`).join('')}</table></div>
+      ${p.jenis === 'riset' || p.jenis === 'pkm' ? `<div class="kartu"><h3>Rekomendasi (kode R-n)</h3><p class="kecil">Kode yang sama dipakai di laporan, ringkasan eksekutif, dan semua versi policy brief.</p><table class="data"><tr><th>Kode</th><th>Judul</th><th>Isi singkat</th><th></th></tr>${r.rekomendasi.map((x, i) => `<tr><td>${esc(x.id)}</td><td><input type="text" data-p="registri.rekomendasi.${i}.judul" value="${esc(x.judul)}"></td><td><input type="text" data-p="registri.rekomendasi.${i}.isi" value="${esc(x.isi || '')}"></td><td><button class="kecil bahaya" data-a="hapusReg" data-x="rekomendasi" data-i="${i}">×</button></td></tr>`).join('')}</table><button class="kecil" data-a="tambahReg" data-x="rekomendasi" style="margin-top:6px">+ Rekomendasi</button></div>` : ''}`;
+  };
+  A.tambahTabel = () => { const p = S.p(); const rows = U.parseTabel(S.ui.tempelTabel || ''); if (!rows.length) { S.toast('Tempelan kosong.', true); return; } MAS.registri.buatTabel(p.registri, rows, { judul: S.ui.judulTabel || '' }); S.ui.tempelTabel = ''; S.ui.judulTabel = ''; S.simpanP(p); S.render(); };
+  A.unggahTabel = async () => {
+    const p = S.p(); const [f] = await S.pilihBerkas('.xlsx,.xls,.csv'); if (!f) return;
+    const buf = await S.bacaBerkas(f); let h = MAS.registri.dariLembar(new Uint8Array(buf));
+    if (h.lembar.length > 1) { const nm = prompt('Lembar mana? ' + h.lembar.join(', '), h.lembar[0]); if (!nm) return; h = MAS.registri.dariLembar(new Uint8Array(buf), nm); }
+    MAS.registri.buatTabel(p.registri, h.baris, { judul: f.name.replace(/\.[^.]+$/, ''), sumber: 'Diolah dari ' + f.name }); S.simpanP(p); S.render();
+  };
+  A.tambahReg = (el) => {
+    const p = S.p(); const r = p.registri; const k = el.dataset.x;
+    if (k === 'nilai') r.nilai.push({ id: MAS.registri.idBaru(r, 'N', 'nilai'), label: '', nilai: '', satuan: '' });
+    if (k === 'gambar') r.gambar.push({ id: MAS.registri.idBaru(r, 'GBR-', 'gambar'), judul: '', sumber: '', keterangan: '' });
+    if (k === 'rekomendasi') r.rekomendasi.push({ id: MAS.registri.idBaru(r, 'R-', 'rekomendasi'), judul: '', isi: '' });
+    if (k === 'hipotesis') r.hipotesis.push({ id: MAS.registri.idBaru(r, 'H', 'hipotesis'), pernyataan: '', arah: '+', tabel: '', baris: '', kolKoef: '', kolP: '' });
+    S.simpanP(p); S.render();
+  };
+  A.hapusReg = (el) => { const p = S.p(); if (!confirm('Hapus item registri ini?')) return; p.registri[el.dataset.x].splice(Number(el.dataset.i), 1); S.simpanP(p); S.render(); };
+  A.unggahGambar = async () => { const p = S.p(); const fs = await S.pilihBerkas('image/*', true); for (const f of fs) { const g = await S.kecilkanGambar(await S.bacaBerkas(f, 'url'), 2000); p.registri.gambar.push({ id: MAS.registri.idBaru(p.registri, 'GBR-', 'gambar'), judul: f.name.replace(/\.[^.]+$/, ''), sumber: '', keterangan: '', data: g.data, w: g.w, h: g.h }); } S.simpanP(p); S.render(); };
+  A.gantiGambar = async (el) => { const p = S.p(); const [f] = await S.pilihBerkas('image/*'); if (!f) return; const g = await S.kecilkanGambar(await S.bacaBerkas(f, 'url'), 2000); Object.assign(p.registri.gambar[Number(el.dataset.i)], { data: g.data, w: g.w, h: g.h }); S.simpanP(p); S.render(); };
+
+  // ------------------------------------------------------------------
+  // OUTLINE / STRUKTUR
+  // ------------------------------------------------------------------
+  T.outline = (p) => {
+    const pr = MAS.prompt.outline(p, S.ctxPrompt(p));
+    return `<div class="kisi k2"><div class="kartu"><h3>Prompt ${p.jenis === 'buku' ? 'struktur buku' : 'outline'}</h3><div class="prompt">${esc(pr)}</div><button class="utama" style="margin-top:8px" data-a="salinPrompt" data-x="outline">Salin prompt</button></div>
+      <div class="kartu"><h3>Tempel jawaban</h3><textarea data-p="outlineJawaban" style="min-height:200px">${esc(p.outlineJawaban || '')}</textarea><button style="margin-top:6px" data-a="terapkanOutline">Terapkan ke bagian</button>${p.jenis === 'buku' ? '<div class="kecil">Untuk buku, struktur bab dan subbab akan dibentuk ulang (draf yang judulnya sama dipertahankan).</div>' : ''}</div></div>
+      <div class="kartu"><h3>Outline per bagian</h3>${MAS.proyek.unitAktif(p).filter((u) => !u.tanpaDraf).map((u) => `<div style="margin-bottom:8px"><label>${u.level === 2 ? '&nbsp;&nbsp;' : ''}${esc(u.judul)} <span class="kecil">(${u.target || '-'} kata)</span></label><textarea data-p="unit.${indeksUnit(p, u)}.outline" style="min-height:54px">${esc(u.outline || '')}</textarea></div>`).join('')}</div>`;
+  };
+  A.terapkanOutline = () => {
+    const p = S.p();
+    if (p.jenis === 'buku') {
+      const st = MAS.prompt.uraiOutlineBuku(p.outlineJawaban); if (!st.length) { S.toast('Tidak menemukan baris "BAB n | ...".', true); return; }
+      p.strukturBuku = st; p.kartu.jumlahBab = st.length; A.bentukUlang(); return;
+    }
+    const o = MAS.prompt.uraiOutline(p.outlineJawaban); let n = 0;
+    Object.entries(o).forEach(([j, poin]) => { const u = p.unit.find((x) => U.normal(x.judul) === U.normal(j)) || p.unit.find((x) => U.normal(j).includes(U.normal(x.judul)) || U.normal(x.judul).includes(U.normal(j))); if (u) { u.outline = poin.join('\n'); n++; } });
+    S.simpanP(p); S.toast(`${n} bagian mendapat outline.`); S.render();
+  };
+
+  // ------------------------------------------------------------------
+  // NASKAH
+  // ------------------------------------------------------------------
+  T.naskah = (p) => {
+    const aktif = MAS.proyek.unitAktif(p); S.ui.unit = S.ui.unit || {};
+    let u = p.unit.find((x) => x.id === S.ui.unit[p.id]) || aktif.find((x) => !x.tanpaDraf); if (!u) return '<div class="kartu kosong">Belum ada bagian. Buka tab Kartu lalu "Bentuk ulang bagian".</div>';
+    if (u.tanpaDraf) u = aktif.find((x) => !x.tanpaDraf && x.induk === u.id) || u;
+    const i = indeksUnit(p, u); const rencana = (u.temuan || []).some((t) => t.kode === 'rencana'); const perlu = (u.temuan || []).filter((t) => !t.dilewati && t.tingkat !== 'abu').length;
+    const daftar = aktif.map((x) => x.tanpaDraf ? `<a class="l1h" href="#" data-a="pilihUnit" data-x="${x.id}"><span>${x.nomorBab ? 'BAB ' + x.nomorBab + ' ' : ''}${esc(x.judul)}</span></a>` : `<a href="#" data-a="pilihUnit" data-x="${x.id}" class="${x.id === u.id ? 'aktif' : ''} ${x.level === 2 ? 'l2' : ''}"><span>${x.nomorSub ? x.nomorSub + ' ' : (x.hurufSub ? x.hurufSub + '. ' : (x.pembukaBab ? 'BAB ' + x.nomorBab + ' ' : ''))}${esc(x.judul)}</span><span class="baris" style="gap:4px">${(x.temuan || []).filter((t) => t.tingkat === 'merah' && !t.dilewati).length ? `<span class="lencana merah">${(x.temuan || []).filter((t) => t.tingkat === 'merah' && !t.dilewati).length}</span>` : ''}<span class="titik ${x.status}"></span></span></a>`).join('');
+    return `<div class="dua"><div class="kartu daftar-unit" style="max-height:82vh;overflow:auto">${daftar}<div class="kecil" style="margin-top:10px">${aktif.filter((x) => x.draf).length}/${aktif.filter((x) => !x.tanpaDraf).length} terisi • ${aktif.reduce((s, x) => s + U.kata(x.draf), 0).toLocaleString('id-ID')} kata</div></div>
+      <div><div class="kartu"><div class="baris" style="justify-content:space-between"><div><h2 style="margin:0">${esc(u.judul)}</h2><div class="kecil">Target ${u.target || '-'} kata • tertulis ${U.kata(u.draf)} kata${u.angka ? ' • memakai registri' : ''}${p.tahap ? ' • tahap ' + esc(p.tahap) : ''}</div></div>
+        <select data-p="unit.${i}.status" style="width:auto"><option value="kosong" ${u.status === 'kosong' ? 'selected' : ''}>kosong</option><option value="draf" ${u.status === 'draf' ? 'selected' : ''}>draf</option><option value="periksa" ${u.status === 'periksa' ? 'selected' : ''}>sedang diperiksa</option><option value="final" ${u.status === 'final' ? 'selected' : ''}>final</option></select></div>
+        <div class="baris" style="margin-top:10px"><button class="utama" data-a="salinPrompt" data-x="draf" data-u="${u.id}">Salin prompt draf</button>${u.terpotong ? `<button class="aksen" data-a="salinPrompt" data-x="lanjutan" data-u="${u.id}">Salin prompt lanjutan</button>` : ''}${perlu ? `<button data-a="salinPrompt" data-x="perbaikan" data-u="${u.id}">Salin prompt perbaikan (${perlu} temuan)</button>` : ''}${rencana ? `<button data-a="salinPrompt" data-x="realisasi" data-u="${u.id}">Salin prompt realisasi</button>` : ''}</div>
+        ${u.outline ? `<details style="margin-top:8px"><summary>Outline bagian ini</summary><textarea data-p="unit.${i}.outline" style="min-height:70px">${esc(u.outline)}</textarea></details>` : ''}
+        ${u.terpotong ? '<div class="spanduk peringatan">Jawaban terakhir tampaknya terpotong (penanda ===SELESAI=== tidak ada). Salin prompt lanjutan, lalu tempel hasilnya dengan tombol "Sambungkan sebagai lanjutan".</div>' : ''}</div>
+        <div class="kartu"><label>Tempel jawaban Claude</label><textarea data-ui="tempel.${u.id}" style="min-height:90px" placeholder="Tempel seluruh jawaban (penanda ===MULAI=== / ===SELESAI=== akan dibersihkan otomatis).">${esc((S.ui.tempel || {})[u.id] || '')}</textarea>
+          <div class="baris" style="margin-top:6px"><button class="utama" data-a="terimaJawaban" data-x="${u.id}">Terima sebagai draf</button><button data-a="terimaJawaban" data-x="${u.id}" data-lanjut="1">Sambungkan sebagai lanjutan</button><span class="kecil">Draf lama otomatis masuk riwayat.</span></div></div>
+        <div class="kartu"><div class="baris" style="justify-content:space-between"><label style="margin:0">Draf (bisa disunting langsung, atau tempel hasil final = mode cepat)</label><div class="baris"><button class="kecil" data-a="togglePratinjau">${S.ui.pratinjau ? 'Sunting' : 'Pratinjau'}</button><button class="kecil" data-a="periksaUnit" data-x="${u.id}">Periksa</button></div></div>
+          ${S.ui.pratinjau ? `<div class="pratinjau">${S.mdHtml(u.draf, p) || '<p class="kosong">Kosong.</p>'}</div>` : `<textarea class="teks" data-p="unit.${i}.draf" style="min-height:360px">${esc(u.draf)}</textarea>`}
+          ${(u.riwayat || []).length ? `<details style="margin-top:6px"><summary class="kecil">Riwayat (${u.riwayat.length})</summary>${u.riwayat.map((r, j) => `<div class="baris kecil" style="margin:4px 0">${esc(r.tanggal)} • ${U.kata(r.draf)} kata <button class="kecil" data-a="pulihVersi" data-x="${u.id}" data-i="${j}">Pulihkan</button></div>`).join('')}</details>` : ''}</div>
+        <div class="kartu"><h3>Temuan ${S.lencanaTemuan(u.temuan)}</h3><div class="kecil">Semua temuan hanya peringatan. "Catat dan lanjut" untuk melewati; tahap tidak pernah dikunci.</div>${S.htmlTemuan(u.temuan, { lewati: true })}</div></div></div>`;
+  };
+  A.pilihUnit = (el) => { const p = S.p(); S.ui.unit = S.ui.unit || {}; S.ui.unit[p.id] = el.dataset.x; if (S.rute[2] !== 'naskah') S.ke(`#/proyek/${p.id}/naskah`); else S.render(); };
+  A.togglePratinjau = () => { S.ui.pratinjau = !S.ui.pratinjau; S.render(); };
+  A.terimaJawaban = (el) => {
+    const p = S.p(); const u = p.unit.find((x) => x.id === el.dataset.x); const mentah = (S.ui.tempel || {})[u.id] || '';
+    if (!mentah.trim()) { S.toast('Kotak tempel masih kosong.', true); return; }
+    const r = U.bacaJawaban(mentah);
+    if (el.dataset.lanjut && u.draf) u.draf = U.sambung(u.draf, r.teks);
+    else { if (u.draf) { u.riwayat = [{ tanggal: new Date().toLocaleString('id-ID'), draf: u.draf }].concat(u.riwayat || []).slice(0, 6); } u.draf = r.teks; }
+    u.terpotong = r.terpotong; u.status = 'draf'; S.ui.tempel[u.id] = '';
+    MAS.proyek.periksaUnit(p, u, S.bank); S.simpanP(p);
+    S.toast(r.terpotong ? 'Diterima, tetapi tampak terpotong. Prompt lanjutan tersedia.' : `Diterima. ${U.hitungTemuan(u.temuan).merah} temuan merah.`); S.render();
+  };
+  A.periksaUnit = (el) => { const p = S.p(); const u = p.unit.find((x) => x.id === el.dataset.x); MAS.proyek.periksaUnit(p, u, S.bank); if (u.status === 'kosong' && u.draf) u.status = 'draf'; S.simpanP(p); S.render(); };
+  A.pulihVersi = (el) => { const p = S.p(); const u = p.unit.find((x) => x.id === el.dataset.x); const v = u.riwayat[Number(el.dataset.i)]; u.riwayat.splice(Number(el.dataset.i), 1); u.riwayat.unshift({ tanggal: new Date().toLocaleString('id-ID'), draf: u.draf }); u.draf = v.draf; S.simpanP(p); S.render(); };
+  A.lewati = (el) => {
+    const p = S.p(); if (!p) return; const id = el.dataset.x; p.dilewati = p.dilewati || [];
+    const ada = p.dilewati.find((d) => d.id === id);
+    if (ada) p.dilewati = p.dilewati.filter((d) => d.id !== id); else { const alasan = prompt('Catatan singkat (opsional):', '') ; p.dilewati.push({ id, alasan: alasan || '', tanggal: U.tanggal() }); }
+    p.unit.forEach((u) => (u.temuan || []).forEach((t) => { t.dilewati = p.dilewati.some((d) => d.id === t.id); }));
+    S.simpanP(p); S.render();
+  };
+
+  // ------------------------------------------------------------------
+  // TEMUAN GLOBAL
+  // ------------------------------------------------------------------
+  T.temuan = (p) => {
+    p.unit.forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); });
+    const g = MAS.proyek.cekGlobal(p, S.bank); S.simpanP(p);
+    return `<div class="kartu"><h3>Pemeriksaan seluruh proyek ${S.lencanaTemuan(g.temuan)}</h3><p class="kecil">Ringkasan sebelum ekspor. Tidak mengunci ekspor. ${g.dipakai.length} referensi terpakai di naskah.</p>${S.htmlTemuan(g.temuan, { lewati: true })}</div>`;
+  };
+
+  // ------------------------------------------------------------------
+  // OUTPUT
+  // ------------------------------------------------------------------
+  T.output = (p) => {
+    const laporan = p.jenis === 'riset' || p.jenis === 'pkm'; const cv = p.cover = p.cover || {};
+    const g = MAS.proyek.cekGlobal(p, S.bank); const h = U.hitungTemuan(g.temuan);
+    const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {};
+    const sampul = p.jenis === 'buku' || laporan;
+    let html = `<div class="kartu"><h3>Ekspor dokumen utama</h3><p class="kecil">${h.merah} temuan merah, ${h.kuning} kuning (lihat tab Temuan). Ekspor tetap bisa dilakukan.</p><div class="baris">${p.jenis === 'artikel' || p.jenis === 'artikel-pkm' ? `<label class="baris" style="font-weight:400;margin:0"><input type="checkbox" data-ui="anonim" ${S.ui.anonim ? 'checked' : ''}> Naskah anonim (tanpa nama penulis)</label>` : ''}<button class="utama" data-a="eksporUtama">Unduh .docx</button><button data-a="eksporMd">Unduh .md</button></div></div>`;
+    if (sampul) html += `<div class="kartu"><h3>Sampul</h3><div class="kisi k2"><div>
+        <label>Logo yang dipakai</label><div>${S.bank.logo.map((l) => `<span class="chip ${(cv.logo || []).includes(l.id) ? 'pilih' : ''}" data-a="chipLogo" data-x="${l.id}">${esc(l.nama)}</span>`).join('') || '<span class="kecil">Unggah di <a href="#/bank/logo">Bank Logo</a>.</span>'}</div>
+        <div class="kisi k2" style="margin-top:8px"><div><label>Gaya</label><select data-p="cover.gaya" data-render="1"><option value="">ikuti templat (${esc((t.cover || {}).gaya || 'logo-tengah')})</option><option value="foto-penuh" ${cv.gaya === 'foto-penuh' ? 'selected' : ''}>Foto penuh + lapisan warna</option><option value="logo-tengah" ${cv.gaya === 'logo-tengah' ? 'selected' : ''}>Putih, logo di tengah (format kampus)</option></select></div><div><label>Warna utama</label><input type="text" data-p="cover.warna" value="${esc(cv.warna || (t.cover || {}).warna || '#1f4e79')}"></div></div>
+        <div class="baris" style="margin-top:8px"><button data-a="unggahLatar">Unggah gambar latar</button><button data-a="salinPrompt" data-x="gambar" data-dok="${p.jenis === 'buku' ? 'buku' : 'laporan riset'}">Salin prompt gambar AI</button>${cv.gambar ? '<button class="kecil bahaya" data-a="hapusLatar">Hapus gambar</button>' : ''}</div>
+        <label style="margin-top:8px">Gaya gambar AI (opsional)</label><input type="text" data-p="cover.gayaGambar" value="${esc(cv.gayaGambar || '')}" placeholder="mis. foto udara pelabuhan, senja, realistis">
+        ${cv.peringatanResolusi ? `<div class="spanduk peringatan">${esc(cv.peringatanResolusi)}</div>` : ''}
+        <p class="kecil">Gambar AI hanya untuk latar ilustratif. Untuk foto kegiatan/lokasi, pakai foto asli.</p></div>
+        <div><button class="kecil" data-a="pratinjauSampul">Pratinjau sampul</button><div id="pratSampul" style="margin-top:6px"></div></div></div></div>`;
+    if (laporan) html += T.outputLaporan(p);
+    html += T.turunanHKI(p);
+    return html;
+  };
+  A.chipLogo = (el) => { const p = S.p(); const c = p.cover; c.logo = (c.logo || []).includes(el.dataset.x) ? c.logo.filter((x) => x !== el.dataset.x) : (c.logo || []).concat(el.dataset.x); S.simpanP(p); S.render(); };
+  A.unggahLatar = async () => {
+    const p = S.p(); const [f] = await S.pilihBerkas('image/*'); if (!f) return; const url = await S.bacaBerkas(f, 'url'); const uk = await S.ukuranGambar(url);
+    const k = MAS.ekspor.kertas((MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}).format ? MAS.proyek.templat(S.bank.templat, p.kartu.target).format.kertas : 'A4'); const perlu = Math.round(k.w / 2.54 * 150);
+    p.cover.peringatanResolusi = uk.w < perlu ? `Lebar gambar ${uk.w} px; untuk cetak yang tajam disarankan minimal ${perlu} px (150 dpi). Gambar mungkin tampak pecah saat dicetak.` : '';
+    p.cover.gambar = (await S.kecilkanGambar(url, 2600)).data; S.simpanP(p); S.render();
+  };
+  A.hapusLatar = () => { const p = S.p(); p.cover.gambar = null; p.cover.peringatanResolusi = ''; S.simpanP(p); S.render(); };
+  S.latarProyek = async (p, kertas, gaya, warna) => { const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const tc = t.cover || {}; const g = gaya || p.cover.gaya || tc.gaya || 'logo-tengah'; if (g === 'logo-tengah' && !gaya) return null; return MAS.ekspor.latar({ kertas: kertas || (t.format || {}).kertas || 'A4', warna: warna || p.cover.warna || tc.warna || '#1f4e79', gaya: g === 'pb' ? 'pb' : 'foto-penuh', gambar: p.cover.gambar || null, aksen: tc.aksen }); };
+  A.pratinjauSampul = async () => {
+    const p = S.p(); const lat = await S.latarProyek(p); const el = $('#pratSampul');
+    if (!lat) { el.innerHTML = '<div class="spanduk info">Gaya putih dengan logo di tengah: sampul dibuat dari teks dan logo tanpa gambar latar.</div>'; return; }
+    const c = document.createElement('canvas'); const im = await MAS.ekspor.muatGambar(lat); c.width = im.width; c.height = im.height; const g = c.getContext('2d'); g.drawImage(im, 0, 0);
+    g.fillStyle = '#fff'; g.font = `700 ${Math.round(c.width / 16)}px Lato, Arial`; g.fillText(p.jenis === 'buku' ? '' : 'LAPORAN AKHIR', c.width * 0.08, c.height * 0.2);
+    g.font = `700 ${Math.round(c.width / 28)}px Lato, Arial`; const kata = (p.judul || '').toUpperCase().split(' '); let b = '', y = c.height * 0.27; kata.forEach((w) => { if (g.measureText(b + ' ' + w).width > c.width * 0.84) { g.fillText(b, c.width * 0.08, y); y += c.width / 22; b = w; } else b = b ? b + ' ' + w : w; }); g.fillText(b, c.width * 0.08, y);
+    el.innerHTML = ''; c.className = 'prev'; c.style.maxHeight = '420px'; el.appendChild(c); const k = document.createElement('div'); k.className = 'kecil'; k.textContent = 'Pratinjau perkiraan. Di Word, teks dan logo adalah elemen asli yang bisa disunting.'; el.appendChild(k);
+  };
+  A.eksporUtama = async () => {
+    const p = S.p(); let doc; const lat = await S.latarProyek(p);
+    if (p.jenis === 'artikel' || p.jenis === 'artikel-pkm') doc = MAS.ekspor.artikel(p, S.bank, { anonim: S.ui.anonim });
+    else if (p.jenis === 'buku') doc = MAS.ekspor.buku(p, S.bank, { latar: p.cover.gambar ? lat : null });
+    else doc = MAS.ekspor.laporan(p, S.bank, { latar: lat });
+    MAS.ekspor.unduh(await MAS.ekspor.blob(doc), U.namaBerkas(p.judul || 'naskah') + '.docx'); S.toast('Saat dibuka di Word, pilih "Ya" untuk memperbarui daftar isi.');
+  };
+  A.eksporMd = () => { const p = S.p(); S.unduhTeks(`# ${p.judul}\n\n` + MAS.proyek.teksSemua(p), U.namaBerkas(p.judul) + '.md', 'text/markdown;charset=utf-8'); };
+
+  // Laporan: ringkasan eksekutif & policy brief
+  T.outputLaporan = (p) => {
+    const nilai = p.registri.nilai;
+    const lintRE = p.ringkasanEksekutif ? MAS.lint(p.ringkasanEksekutif, { bahasa: 'id', jenis: 'ringkasan', tahap: p.tahap }, S.bank.aturan).concat(MAS.registri.cekKlaim(p.ringkasanEksekutif, p.registri)) : [];
+    return `<div class="kartu"><h3>Ringkasan eksekutif</h3><div class="baris"><button data-a="salinPrompt" data-x="ringkasan">Salin prompt</button><button class="utama" data-a="eksporRingkasan">Unduh .docx</button>${S.lencanaTemuan(lintRE)}</div><textarea class="teks" data-ui="tempelRE" placeholder="Tempel jawaban Claude di sini lalu tekan Terima" style="margin-top:8px;min-height:70px">${esc(S.ui.tempelRE || '')}</textarea><button class="kecil" data-a="terimaRE" style="margin-top:4px">Terima</button><textarea class="teks" data-p="ringkasanEksekutif" style="margin-top:8px;min-height:160px">${esc(p.ringkasanEksekutif || '')}</textarea>${lintRE.length ? `<details><summary class="kecil">Temuan</summary>${S.htmlTemuan(lintRE)}</details>` : ''}</div>
+      <div class="kartu"><h3>Policy brief (satu riset, banyak audiens)</h3><p class="kecil">Inti sama, bagian "Rekomendasi" dan "Apa artinya bagi..." menyesuaikan audiens. Kartu angka ditarik dari registri nilai kunci.</p><button class="utama" data-a="tambahVersiPB">+ Versi audiens</button>
+      ${p.versiPB.map((v, i) => { const lt = v.teks ? MAS.lint(v.teks, { bahasa: 'id', jenis: 'policybrief' }, S.bank.aturan).concat(MAS.registri.cekKlaim(v.teks, p.registri)) : []; if (v.teks && !/batas klaim/i.test(v.teks)) lt.push({ tingkat: 'kuning', kode: 'batas-klaim', pesan: 'Bagian "Batas Klaim" belum ada.' }); return `<details style="margin-top:10px" ${S.ui.pbBuka === v.id ? 'open' : ''}><summary>${esc(v.audiens || 'Versi ' + (i + 1))} ${S.lencanaTemuan(lt)}</summary>
+        <div class="kisi k3" style="margin-top:6px"><div><label>Audiens</label><input type="text" data-p="versiPB.${i}.audiens" value="${esc(v.audiens || '')}"></div><div><label>Subjudul</label><input type="text" data-p="versiPB.${i}.subjudul" value="${esc(v.subjudul || '')}"></div><div><label>Tagline sampul</label><input type="text" data-p="versiPB.${i}.tagline" value="${esc(v.tagline || '')}"></div></div>
+        <label style="margin-top:6px">Kartu angka (maks. 3, dari nilai kunci)</label><div>${nilai.map((n) => `<span class="chip ${(v.kartu || []).includes(n.id) ? 'pilih' : ''}" data-a="chipKartu" data-v="${v.id}" data-x="${n.id}">${esc(n.nilai)} • ${esc(n.label)}</span>`).join('') || '<span class="kecil">Tambahkan nilai kunci di tab Registri.</span>'}</div>
+        <div class="baris" style="margin-top:8px"><button data-a="salinPrompt" data-x="pb" data-v="${v.id}">Salin prompt</button><button class="utama" data-a="eksporPB" data-v="${v.id}">Unduh .docx</button><button class="kecil bahaya" data-a="hapusVersiPB" data-v="${v.id}">Hapus versi</button></div>
+        <textarea data-ui="tempelPB.${v.id}" placeholder="Tempel jawaban Claude lalu tekan Terima" style="margin-top:8px;min-height:60px">${esc((S.ui.tempelPB || {})[v.id] || '')}</textarea><button class="kecil" data-a="terimaPB" data-v="${v.id}" style="margin-top:4px">Terima</button>
+        <textarea class="teks" data-p="versiPB.${i}.teks" style="margin-top:8px;min-height:200px">${esc(v.teks || '')}</textarea>${lt.length ? S.htmlTemuan(lt) : ''}</details>`; }).join('')}</div>`;
+  };
+  A.terimaRE = () => { const p = S.p(); const t = U.bacaJawaban(S.ui.tempelRE || '').teks; if (!t) return; p.ringkasanEksekutif = t; S.ui.tempelRE = ''; S.simpanP(p); S.render(); };
+  A.eksporRingkasan = async () => { const p = S.p(); const lat = await S.latarProyek(p, 'A4', 'pb', '#2f5d86'); const doc = MAS.ekspor.generik(p, S.bank, 'Ringkasan Eksekutif', p.ringkasanEksekutif || '', { templat: 're-standar', latar: lat, kaki: [p.kartu.pemberiDana, p.kartu.pelaksana].filter(Boolean).join('\n') }); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Ringkasan Eksekutif ' + U.namaBerkas(p.judul).slice(0, 60) + '.docx'); };
+  A.tambahVersiPB = () => { const p = S.p(); const v = { id: U.id('pb'), audiens: prompt('Audiens versi ini (mis. Pemerintah Provinsi Kalimantan Timur):', '') || 'Audiens', templat: 'pb-standar', kartu: p.registri.nilai.slice(0, 3).map((n) => n.id), teks: '' }; p.versiPB.push(v); S.ui.pbBuka = v.id; S.simpanP(p); S.render(); };
+  A.hapusVersiPB = (el) => { const p = S.p(); if (!confirm('Hapus versi ini?')) return; p.versiPB = p.versiPB.filter((v) => v.id !== el.dataset.v); S.simpanP(p); S.render(); };
+  A.chipKartu = (el) => { const p = S.p(); const v = p.versiPB.find((x) => x.id === el.dataset.v); const id = el.dataset.x; v.kartu = (v.kartu || []).includes(id) ? v.kartu.filter((x) => x !== id) : (v.kartu || []).concat(id).slice(-3); S.ui.pbBuka = v.id; S.simpanP(p); S.render(); };
+  A.terimaPB = (el) => { const p = S.p(); const v = p.versiPB.find((x) => x.id === el.dataset.v); const t = U.bacaJawaban((S.ui.tempelPB || {})[v.id] || '').teks; if (!t) return; v.teks = t; S.ui.tempelPB[v.id] = ''; S.ui.pbBuka = v.id; S.simpanP(p); S.render(); };
+  A.eksporPB = async (el) => { const p = S.p(); const v = p.versiPB.find((x) => x.id === el.dataset.v); const t = MAS.proyek.templat(S.bank.templat, v.templat || 'pb-standar') || {}; const lat = await MAS.ekspor.latar({ kertas: (t.format || {}).kertas || 'F4', warna: (t.cover || {}).warna || '#2f5d86', gaya: 'pb', gambar: p.cover.gambar || null }); const doc = MAS.ekspor.policyBrief(p, S.bank, v, { latar: lat }); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), `Policy Brief ${U.namaBerkas(v.audiens)}.docx`); };
+
+  // Turunan, poster, HKI
+  T.turunanHKI = (p) => {
+    const hk = p.hki = p.hki || { jenis: 'Poster', judul: p.judul, pencipta: (p.kartu.tim || []).slice(), pemegang: (p.kartu.tim || []).slice(0, 1), sinopsis: '' };
+    const lapor = p.jenis === 'riset' || p.jenis === 'pkm';
+    return `${lapor ? `<div class="kartu"><h3>Turunan: laporan menjadi artikel</h3><p class="kecil">Membuat proyek artikel baru yang membawa registri angka, kumpulan referensi, tim, dan ringkasan laporan. Ideasi artikel akan memakai titik awal "laporan" dengan pemeriksaan HARKing. Ucapan terima kasih pemberi dana disiapkan otomatis.</p><div class="baris"><button class="utama" data-a="buatTurunan" data-x="artikel">Buat artikel Scopus</button>${p.jenis === 'pkm' ? '<button class="utama" data-a="buatTurunan" data-x="artikel-pkm">Buat artikel PKM</button>' : ''}</div></div>` : ''}
+      <div class="kartu"><h3>Poster ilmiah & infografis</h3><div class="baris"><button data-a="salinPrompt" data-x="poster">Salin prompt teks poster</button><button class="utama" data-a="renderPoster" data-x="poster">Render poster (A3, PNG)</button><button data-a="renderPoster" data-x="info">Render infografis (1080×1350)</button></div>
+        <textarea data-p="poster" style="margin-top:8px;min-height:130px" placeholder="Tempel teks poster (bagian ## Judul, ## Latar, ## Metode, ## Temuan, ## Rekomendasi, ## Kontak)">${esc(p.poster || '')}</textarea><div id="pratPoster"></div></div>
+      <div class="kartu"><h3>Modul / buku saku (dari teks)</h3><p class="kecil">Tempel teks modul (markdown ringan), unduh sebagai .docx A5.</p><textarea data-p="modul" style="min-height:90px">${esc(p.modul || '')}</textarea><button style="margin-top:6px" data-a="eksporModul">Unduh modul .docx (A5)</button></div>
+      <div class="kartu"><h3>Paket pendaftaran hak cipta (HKI)</h3><div class="kisi k3"><div><label>Jenis ciptaan</label><select data-p="hki.jenis">${['Poster', 'Model kanvas (BMC)', 'Infografis', 'Modul / buku saku', 'Program komputer', 'Karya tulis', 'Buku'].map((j) => `<option ${hk.jenis === j ? 'selected' : ''}>${j}</option>`).join('')}</select></div><div style="grid-column:span 2"><label>Judul ciptaan</label><input type="text" data-p="hki.judul" value="${esc(hk.judul || '')}"></div></div>
+        <label style="margin-top:8px">Pencipta</label><div>${S.bank.tim.map((t) => `<span class="chip ${hk.pencipta.includes(t.id) ? 'pilih' : ''}" data-a="chipHKI" data-k="pencipta" data-x="${t.id}">${esc(t.nama)}</span>`).join('')}</div>${hk.pencipta.length > 3 ? '<div class="spanduk peringatan">Lebih dari 3 pencipta: sertifikat memuat maksimal 3 nama dan ada biaya tambahan per pencipta (menurut formulir pendaftaran Bapak).</div>' : ''}
+        <label style="margin-top:8px">Pemegang hak cipta</label><div>${S.bank.tim.filter((t) => hk.pencipta.includes(t.id)).map((t) => `<span class="chip ${hk.pemegang.includes(t.id) ? 'pilih' : ''}" data-a="chipHKI" data-k="pemegang" data-x="${t.id}">${esc(t.nama)}</span>`).join('')}</div>
+        <div class="baris" style="margin-top:8px"><button data-a="salinPrompt" data-x="sinopsis">Salin prompt sinopsis</button></div><textarea class="teks" data-p="hki.sinopsis" style="margin-top:6px;min-height:100px" placeholder="Sinopsis/deskripsi ciptaan">${esc(hk.sinopsis || '')}</textarea>
+        <div class="baris" style="margin-top:6px"><button class="utama" data-a="eksporHKI">Unduh formulir + surat pernyataan (.docx)</button><span class="kecil">NIK diisi saat pendaftaran. Tanda tangan dan meterai manual.</span></div></div>`;
+  };
+  A.chipHKI = (el) => { const p = S.p(); const k = el.dataset.k; const a = p.hki[k]; p.hki[k] = a.includes(el.dataset.x) ? a.filter((x) => x !== el.dataset.x) : a.concat(el.dataset.x); S.simpanP(p); S.render(); };
+  A.eksporHKI = async () => { const p = S.p(); const doc = MAS.ekspor.hki(p, S.bank, p.hki); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Paket HKI ' + U.namaBerkas(p.hki.judul || p.judul).slice(0, 60) + '.docx'); };
+  A.eksporModul = async () => { const p = S.p(); const doc = MAS.ekspor.generik(p, S.bank, 'Modul', p.modul || '', { format: { kertas: 'A5', margin: [2, 1.8, 2, 2], font: 'Cambria', ukuran: 10.5, spasi: 1.15 } }); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Modul ' + U.namaBerkas(p.judul).slice(0, 60) + '.docx'); };
+  A.renderPoster = async (el) => {
+    const p = S.p(); const info = el.dataset.x === 'info'; const teks = U.bacaJawaban(p.poster || '').teks;
+    const url = await MAS.ekspor.poster(p, S.bank, teks, info ? { w: 1080, h: 1350 } : {});
+    const box = $('#pratPoster'); box.innerHTML = `<img class="prev" src="${url}" style="max-height:480px;margin-top:8px"><div class="baris" style="margin-top:6px"><a class="tombol utama" download="${esc((info ? 'Infografis ' : 'Poster ') + U.namaBerkas(p.judul).slice(0, 60))}.png" href="${url}">Unduh PNG</a>${MAS.ekspor.posterTerlaluPanjang ? '<span class="spanduk peringatan">Teks melebihi ruang poster; ringkas teks atau pakai format A3.</span>' : ''}</div>`;
+  };
+  A.buatTurunan = async (el) => {
+    const s = S.p(); const jenis = el.dataset.x;
+    const tplJ = S.bank.templat.find((t) => t.jenis === (jenis === 'artikel-pkm' ? 'jurnal-pkm' : 'jurnal'));
+    const kartu = Object.assign(U.salin(s.kartu), { target: tplJ ? tplJ.id : '', targetNama: tplJ ? tplJ.nama : '', bahasa: 'en', titikAwal: 'laporan', metode: jenis === 'artikel-pkm' ? 'pkm' : s.kartu.metode });
+    const p = MAS.proyek.baru(jenis, kartu, 'Artikel turunan: ' + (s.judul || ''));
+    p.registri = U.salin(s.registri); p.pustaka = s.pustaka.slice(); p.sciteJudul = s.sciteJudul;
+    p.turunan = { dari: s.id, dariJudul: s.judul, ringkasanSumber: MAS.proyek.ringkasSumber(s, 9000) };
+    p.unit = MAS.proyek.bentukUnit(p, S.bank.templat);
+    const dek = p.unit.find((u) => u.kunci === 'deklarasi'); if (dek) dek.outline = `Funding: sebutkan pemberi dana "${s.kartu.pemberiDana || '[pemberi dana]'}"${s.kartu.nomorKontrak ? ' dengan nomor kontrak ' + s.kartu.nomorKontrak : ' [PERLU DATA: nomor kontrak]'}.\nSepakati urutan penulis dengan tim: ${S.bank.tim.filter((t) => (s.kartu.tim || []).includes(t.id)).map((t) => t.nama).join(', ')}.`;
+    S.proyek.push(p); await St.simpanProyek(p); S.toast('Proyek artikel turunan dibuat. Mulai dari Ideasi.'); S.ke(`#/proyek/${p.id}/ideasi`);
+  };
+
+  // ------------------------------------------------------------------
+  // KEUANGAN: RAB & SPJ
+  // ------------------------------------------------------------------
+  T.keuangan = (p) => {
+    const k = p.keuangan; const sk = S.bank.skema.find((x) => (x.id || x.nama) === k.skema) || S.bank.skema[0]; k.standarBiaya = S.bank.standar;
+    const kat = (sk.kategori || []).map((x) => x.nama); const cekR = MAS.keuangan.cekRAB(k, sk); const cekS = MAS.keuangan.cekSPJ(k, S.bank.pajak);
+    const tot = MAS.keuangan.totalRAB(k.rab); const per = MAS.keuangan.perKategori(k.rab); const rek = MAS.keuangan.rekapPos(k);
+    const ui = S.ui.imporSPJ && S.ui.imporSPJ.proyek === p.id ? S.ui.imporSPJ : null;
+    const namaTim = S.bank.tim.filter((t) => (p.kartu.tim || []).includes(t.id)).map((t) => t.nama);
+    return `<div class="kartu"><div class="kisi k4"><div><label>Skema</label><select data-p="keuangan.skema" data-render="1">${S.bank.skema.map((x) => `<option value="${esc(x.id || x.nama)}" ${(x.id || x.nama) === k.skema ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select></div><div><label>Periode mulai</label><input type="date" data-p="keuangan.periode.mulai" value="${esc(k.periode.mulai)}"></div><div><label>Periode selesai</label><input type="date" data-p="keuangan.periode.selesai" value="${esc(k.periode.selesai)}"></div><div><label>Total RAB</label><div class="skor">${U.rupiah(tot)}</div></div></div><div class="kecil">Batas persentase skema dan standar biaya diatur di <a href="#/bank/biaya">Bank Harga, Biaya & Pajak</a>.</div></div>
+      <div class="kartu"><h3>RAB</h3><div class="baris"><button data-a="tambahRAB">+ Item</button><button data-a="salinPrompt" data-x="harga">Salin prompt cari harga (item dicentang)</button><button class="utama" data-a="eksporRAB">Unduh RAB .xlsx</button></div>
+        <div style="overflow:auto;margin-top:8px"><table class="data"><tr><th></th><th>Kategori</th><th>Uraian</th><th>Spesifikasi</th><th>Satuan</th><th>Vol</th><th>Harga</th><th>Jumlah</th><th>Sumber / tautan</th><th>Tgl akses</th><th></th></tr>
+        ${k.rab.map((x, i) => `<tr><td><input type="checkbox" data-p="keuangan.rab.${i}.pilih" ${x.pilih ? 'checked' : ''}></td><td><select data-p="keuangan.rab.${i}.kategori" data-render="1">${kat.map((c) => `<option ${x.kategori === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td><td><input type="text" data-p="keuangan.rab.${i}.uraian" value="${esc(x.uraian || '')}"></td><td><input type="text" data-p="keuangan.rab.${i}.spesifikasi" value="${esc(x.spesifikasi || '')}"></td><td><input type="text" data-p="keuangan.rab.${i}.satuan" value="${esc(x.satuan || '')}" style="width:70px"></td><td><input type="number" data-p="keuangan.rab.${i}.volume" value="${x.volume || ''}" style="width:70px" data-render="1"></td><td><input type="number" data-p="keuangan.rab.${i}.harga" value="${x.harga || ''}" style="width:110px" data-render="1"></td><td style="white-space:nowrap">${U.rupiah(MAS.keuangan.jumlahItem(x))}</td><td><input type="text" data-p="keuangan.rab.${i}.sumber" value="${esc(x.sumber || '')}" placeholder="sumber"><input type="url" data-p="keuangan.rab.${i}.tautan" value="${esc(x.tautan || '')}" placeholder="tautan"></td><td><input type="date" data-p="keuangan.rab.${i}.tanggal" value="${esc(x.tanggal || '')}"></td><td><button class="kecil bahaya" data-a="hapusRAB" data-i="${i}">×</button></td></tr>`).join('')}</table></div>
+        <div class="kisi k2" style="margin-top:10px"><div><label>Tempel hasil pencarian harga dari Claude</label><textarea data-ui="tempelHarga" style="min-height:70px">${esc(S.ui.tempelHarga || '')}</textarea><button class="kecil" data-a="terimaHarga" style="margin-top:4px">Terapkan ke RAB & simpan ke Bank Harga</button></div>
+        <div><label>Rekap per kategori</label><table class="data">${Object.entries(per).map(([c, v]) => { const b = (sk.kategori || []).find((x) => x.nama === c); return `<tr><td>${esc(c)}</td><td>${U.rupiah(v)}</td><td>${tot ? (v / tot * 100).toFixed(1).replace('.', ',') + '%' : ''}${b && b.maks ? ' / maks ' + b.maks + '%' : ''}</td></tr>`; }).join('')}</table></div></div>
+        <h3 style="margin-top:10px">Temuan RAB ${S.lencanaTemuan(cekR)}</h3>${S.htmlTemuan(cekR)}</div>
+      <div class="kartu"><h3>SPJ (pertanggungjawaban)</h3><p class="kecil">Masukkan pengeluaran nyata. Transaksi dipetakan ke pos RAB (induk); rincian SPJ boleh lebih spesifik daripada RAB. Kamus pemetaan belajar dari pilihan Bapak.</p>
+        <div class="baris"><button data-a="imporSPJ">Impor XLSX/CSV</button><button data-a="imporSPJDocx">Impor tabel dari .docx</button><button data-a="salinPrompt" data-x="nota">Salin prompt baca nota (foto)</button><button data-a="tambahSPJ">+ Transaksi</button><button class="utama" data-a="eksporSPJ">Unduh SPJ .xlsx</button><button data-a="eksporKuitansi">Unduh kuitansi honor .docx</button></div>
+        ${ui ? `<div class="kartu" style="margin-top:8px;background:#faf8f3"><h3>Pemetaan kolom</h3><div class="kisi k4">${MAS.keuangan.FIELD_SPJ.map((f) => `<div><label>${f}</label><select data-ui="imporSPJ.peta.${f}"><option value="">-</option>${ui.kepala.map((h, j) => `<option value="${j}" ${String(ui.peta[f]) === String(j) ? 'selected' : ''}>${esc(h || 'kolom ' + (j + 1))}</option>`).join('')}</select></div>`).join('')}</div><div class="baris" style="margin-top:8px"><button class="utama" data-a="terapkanImporSPJ">Impor ${ui.baris.length} baris</button><button data-a="batalImporSPJ">Batal</button><span class="kecil">Pemetaan disimpan untuk sumber berikutnya.</span></div></div>` : ''}
+        <div style="margin-top:8px"><label>Tempel hasil baca nota dari Claude</label><textarea data-ui="tempelNota" style="min-height:60px">${esc(S.ui.tempelNota || '')}</textarea><button class="kecil" data-a="terimaNota" style="margin-top:4px">Tambahkan transaksi</button></div>
+        <div style="overflow:auto;margin-top:8px"><table class="data"><tr><th>Tanggal</th><th>No. bukti</th><th>Uraian</th><th>Vol</th><th>Harga</th><th>Jumlah</th><th>Vendor/penerima</th><th>Pos RAB</th><th>Peneliti</th><th>Pajak</th><th></th></tr>
+        ${k.spj.map((x, i) => { const saran = x.pos ? '' : MAS.keuangan.saranPos(k, x.uraian); return `<tr><td><input type="text" data-p="keuangan.spj.${i}.tanggal" value="${esc(x.tanggal || '')}" style="width:100px"></td><td><input type="text" data-p="keuangan.spj.${i}.noBukti" value="${esc(x.noBukti || '')}" style="width:80px"></td><td><input type="text" data-p="keuangan.spj.${i}.uraian" value="${esc(x.uraian || '')}"></td><td><input type="number" data-p="keuangan.spj.${i}.volume" value="${x.volume || ''}" style="width:60px"></td><td><input type="number" data-p="keuangan.spj.${i}.harga" value="${x.harga || ''}" style="width:100px"></td><td><input type="number" data-p="keuangan.spj.${i}.jumlah" value="${x.jumlah || ''}" style="width:110px"></td><td><input type="text" data-p="keuangan.spj.${i}.vendor" value="${esc(x.vendor || '')}"></td><td><select data-ganti="posSPJ" data-i="${i}"><option value="">${saran ? 'saran: ' + esc(saran) : '-'}</option>${kat.map((c) => `<option ${x.pos === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>${saran ? `<button class="kecil" data-a="pakaiSaran" data-i="${i}" data-x="${esc(saran)}">✓</button>` : ''}</td><td><select data-p="keuangan.spj.${i}.peneliti"><option value="">-</option>${namaTim.map((n) => `<option ${x.peneliti === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></td><td><select data-p="keuangan.spj.${i}.pajak">${S.bank.pajak.map((t) => `<option value="${esc(t.kode)}" ${x.pajak === t.kode ? 'selected' : ''}>${esc(t.kode)}</option>`).join('')}</select></td><td><button class="kecil bahaya" data-a="hapusSPJ" data-i="${i}">×</button></td></tr>`; }).join('')}</table></div>
+        <div class="kisi k2" style="margin-top:10px"><div><h3>Realisasi per pos</h3><table class="data"><tr><th>Pos</th><th>Anggaran</th><th>Realisasi</th><th>Sisa</th></tr>${rek.map((r) => `<tr><td>${esc(r.pos)}</td><td>${U.rupiah(r.anggaran)}</td><td>${U.rupiah(r.realisasi)}</td><td style="color:${r.sisa < 0 ? 'var(--merah)' : 'inherit'}">${U.rupiah(r.sisa)}</td></tr>`).join('')}</table></div>
+        <div><h3>Per peneliti</h3><table class="data"><tr><th>Peneliti</th><th>Transaksi</th><th>Jumlah</th><th>Potongan pajak</th></tr>${MAS.keuangan.rekapPeneliti(k, S.bank.pajak).map((r) => `<tr><td>${esc(r.peneliti)}</td><td>${r.transaksi}</td><td>${U.rupiah(r.jumlah)}</td><td>${U.rupiah(r.potongan)}</td></tr>`).join('')}</table></div></div>
+        <h3 style="margin-top:10px">Temuan SPJ ${S.lencanaTemuan(cekS)}</h3>${S.htmlTemuan(cekS)}</div>`;
+  };
+  A.tambahRAB = () => { const p = S.p(); const sk = S.bank.skema.find((x) => (x.id || x.nama) === p.keuangan.skema) || S.bank.skema[0]; p.keuangan.rab.push({ id: U.id('rab'), kategori: (sk.kategori[0] || {}).nama || '', uraian: '', volume: 1, harga: 0 }); S.simpanP(p); S.render(); };
+  A.hapusRAB = (el) => { const p = S.p(); p.keuangan.rab.splice(Number(el.dataset.i), 1); S.simpanP(p); S.render(); };
+  A.terimaHarga = async () => {
+    const p = S.p(); const h = MAS.keuangan.uraiHarga(S.ui.tempelHarga || ''); if (!h.length) { S.toast('Tidak ada baris harga yang terbaca.', true); return; }
+    h.forEach((x) => S.bank.harga.push(x)); await St.simpanBank(S.bank, 'harga');
+    let n = 0; p.keuangan.rab.forEach((r) => { const c = h.filter((x) => U.normal(x.uraian) === U.normal(r.uraian) || U.normal(x.uraian).includes(U.normal(r.uraian))); if (c.length && r.uraian) { const m = c.sort((a, b) => a.harga - b.harga)[Math.floor((c.length - 1) / 2)]; Object.assign(r, { harga: m.harga, sumber: m.sumber, tautan: m.tautan, tanggal: m.tanggal, satuan: r.satuan || m.satuan, pilih: false }); n++; } });
+    S.ui.tempelHarga = ''; S.simpanP(p); S.toast(`${h.length} harga disimpan ke Bank Harga; ${n} item RAB diisi (nilai tengah bila ada beberapa sumber).`); S.render();
+  };
+  A.eksporRAB = () => { const p = S.p(); MAS.ekspor.unduh(new Blob([MAS.ekspor.xlsxRAB(p)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'RAB ' + U.namaBerkas(p.judul).slice(0, 60) + '.xlsx'); };
+  A.eksporSPJ = () => { const p = S.p(); MAS.ekspor.unduh(new Blob([MAS.ekspor.xlsxSPJ(p, S.bank.pajak)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'SPJ ' + U.namaBerkas(p.judul).slice(0, 60) + '.xlsx'); };
+  A.eksporKuitansi = async () => { const p = S.p(); const h = p.keuangan.spj.filter((x) => /honor/i.test((x.pos || '') + ' ' + x.uraian)); MAS.ekspor.unduh(await MAS.ekspor.blob(MAS.ekspor.kuitansi(p, h, S.bank.pajak)), 'Kuitansi honor ' + U.namaBerkas(p.judul).slice(0, 50) + '.docx'); };
+  A.tambahSPJ = () => { const p = S.p(); p.keuangan.spj.push({ id: U.id('trx'), tanggal: U.tanggal(), noBukti: '', uraian: '', volume: 1, harga: 0, jumlah: 0, vendor: '', pos: '', peneliti: '', pajak: '-' }); S.simpanP(p); S.render(); };
+  A.hapusSPJ = (el) => { const p = S.p(); p.keuangan.spj.splice(Number(el.dataset.i), 1); S.simpanP(p); S.render(); };
+  A.posSPJ = (el) => { const p = S.p(); const x = p.keuangan.spj[Number(el.dataset.i)]; x.pos = el.value; if (x.pos) MAS.keuangan.belajar(p.keuangan, x.uraian, x.pos); S.simpanP(p); S.render(); };
+  A.pakaiSaran = (el) => { const p = S.p(); const x = p.keuangan.spj[Number(el.dataset.i)]; x.pos = el.dataset.x; MAS.keuangan.belajar(p.keuangan, x.uraian, x.pos); S.simpanP(p); S.render(); };
+  A.terimaNota = () => { const p = S.p(); const t = MAS.keuangan.uraiNota(S.ui.tempelNota || ''); if (!t.length) { S.toast('Tidak ada baris nota yang terbaca.', true); return; } t.forEach((x) => { x.pos = MAS.keuangan.saranPos(p.keuangan, x.uraian) ? '' : ''; }); p.keuangan.spj.push(...t); S.ui.tempelNota = ''; S.simpanP(p); S.toast(`${t.length} transaksi ditambahkan. Periksa kolom Pos RAB.`); S.render(); };
+  const siapkanImpor = (p, baris, sumber) => { const kepala = (baris[0] || []).map(String); const peta = S.bank.peta[sumber] || MAS.keuangan.tebakPeta(kepala); S.ui.imporSPJ = { proyek: p.id, kepala, baris: baris.slice(1), peta, sumber }; S.render(); };
+  A.imporSPJ = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.xlsx,.xls,.csv'); if (!f) return; const buf = new Uint8Array(await S.bacaBerkas(f)); let h = MAS.registri.dariLembar(buf); if (h.lembar.length > 1) { const nm = prompt('Lembar mana? ' + h.lembar.join(', '), h.lembar[0]); if (!nm) return; h = MAS.registri.dariLembar(buf, nm); } siapkanImpor(p, h.baris, (h.baris[0] || []).join('|').slice(0, 120)); };
+  A.imporSPJDocx = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.docx'); if (!f) return; const d = await U.bacaDocx(await S.bacaBerkas(f)); const tb = d.blok.filter((b) => b.t === 'tabel').sort((a, b) => b.baris.length - a.baris.length)[0]; if (!tb) { S.toast('Tidak ada tabel di dokumen.', true); return; } siapkanImpor(p, tb.baris, (tb.baris[0] || []).join('|').slice(0, 120)); };
+  A.terapkanImporSPJ = async () => { const p = S.p(); const u = S.ui.imporSPJ; const peta = {}; Object.entries(u.peta).forEach(([k, v]) => { if (v !== '' && v != null) peta[k] = Number(v); }); const t = MAS.keuangan.imporBaris(u.baris, peta); p.keuangan.spj.push(...t); S.bank.peta[u.sumber] = peta; await St.simpanBank(S.bank, 'peta'); S.ui.imporSPJ = null; S.simpanP(p); S.toast(`${t.length} transaksi diimpor.`); S.render(); };
+  A.batalImporSPJ = () => { S.ui.imporSPJ = null; S.render(); };
+
+  // ------------------------------------------------------------------
+  // REVIEW ARTIKEL
+  // ------------------------------------------------------------------
+  S.view.reviewBaru = () => {
+    const u = S.ui.rev = S.ui.rev || { profil: 'rev-f1000', mode: 'orang', kebijakanAI: 'periksa' };
+    const prof = S.bank.templat.filter((t) => t.jenis === 'review');
+    return `<h1>Review artikel</h1><div class="tab">${Object.entries(D.JENIS_PROYEK).map(([k, v]) => `<a href="#/baru/${k}" class="${k === 'review' ? 'aktif' : ''}">${v.nama}</a>`).join('')}</div>
+      <div class="kartu"><div class="kisi k2"><div><label>Judul / ID naskah</label><input type="text" data-ui="rev.judul" value="${esc(u.judul || '')}"></div><div><label>Profil reviewer</label><select data-ui="rev.profil">${prof.map((t) => `<option value="${t.id}" ${u.profil === t.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select><div class="kecil">Tambah guideline reviewer di Bank Templat (jenis: review).</div></div>
+      <div><label>Jenis review</label><select data-ui="rev.mode"><option value="orang">Naskah orang lain (undangan jurnal)</option><option value="sendiri" ${u.mode === 'sendiri' ? 'selected' : ''}>Naskah sendiri sebelum submit</option></select></div>
+      <div><label>Kebijakan AI jurnal untuk reviewer</label><select data-ui="rev.kebijakanAI"><option value="periksa">Belum dicek</option><option value="boleh" ${u.kebijakanAI === 'boleh' ? 'selected' : ''}>Mengizinkan</option><option value="tidak" ${u.kebijakanAI === 'tidak' ? 'selected' : ''}>Melarang mengunggah naskah ke AI</option></select></div></div>
+      <div class="baris" style="margin-top:12px"><button class="utama" data-a="buatReview">Buat proyek review</button></div></div>`;
+  };
+  A.buatReview = async () => { const u = S.ui.rev; const p = MAS.proyek.baru('review', { target: u.profil, bahasa: 'en' }, u.judul || 'Review'); p.review = { profil: u.profil, mode: u.mode, kebijakanAI: u.mode === 'sendiri' ? 'boleh' : u.kebijakanAI, naskah: '', catatan: '', jawaban: '', perKriteria: {}, mayor: '', minor: '', rekomendasi: '', laporan: '' }; S.proyek.push(p); await St.simpanProyek(p); S.ui.rev = null; S.ke(`#/proyek/${p.id}`); };
+  S.reviewView = (p) => {
+    const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil) || { aturan: { kriteria: [], rekomendasi: [] }, nama: '-' };
+    const ai = r.kebijakanAI === 'boleh' || r.mode === 'sendiri'; const dilarang = r.kebijakanAI === 'tidak' && r.mode !== 'sendiri';
+    const prom = ai ? MAS.prompt.review(p, prof, { naskah: r.naskah ? r.naskah.slice(0, 60000) : '', catatan: r.catatan }) : '';
+    return `<div class="baris" style="justify-content:space-between"><div><input type="text" data-p="judul" value="${esc(p.judul)}" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent"><div class="kecil">Review • ${esc(prof.nama)} • ${r.mode === 'sendiri' ? 'naskah sendiri' : 'naskah orang lain'}</div></div><button class="kecil bahaya" data-a="hapusProyek">Hapus</button></div>
+      <div class="kartu"><div class="kisi k3"><div><label>Kebijakan AI jurnal</label><select data-p="review.kebijakanAI" data-render="1"><option value="periksa">Belum dicek</option><option value="boleh" ${r.kebijakanAI === 'boleh' ? 'selected' : ''}>Mengizinkan</option><option value="tidak" ${r.kebijakanAI === 'tidak' ? 'selected' : ''}>Melarang</option></select></div><div><label>Rekomendasi</label><select data-p="review.rekomendasi"><option value="">-</option>${(prof.aturan.rekomendasi || []).map((x) => `<option ${r.rekomendasi === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+        ${dilarang ? '<div class="spanduk galat">Jurnal ini melarang mengunggah naskah ke alat AI. Gunakan rubrik di bawah sebagai lembar kerja Bapak sendiri; dashboard hanya merapikan laporan (tanpa AI).</div>' : r.kebijakanAI === 'periksa' && r.mode !== 'sendiri' ? '<div class="spanduk peringatan">Kebijakan AI jurnal belum dicek. Naskah yang direview bersifat rahasia; jangan tempel ke Claude sebelum memastikan jurnal mengizinkan.</div>' : ''}</div>
+      ${ai && !dilarang ? `<div class="kisi k2"><div class="kartu"><h3>Naskah</h3><button class="kecil" data-a="reviewDocx">Buka .docx</button><textarea data-p="review.naskah" style="min-height:180px;margin-top:6px" placeholder="Tempel naskah atau ringkasannya">${esc(r.naskah || '')}</textarea><label style="margin-top:6px">Catatan awal Bapak</label><textarea data-p="review.catatan" style="min-height:70px">${esc(r.catatan || '')}</textarea></div>
+        <div class="kartu"><h3>Prompt review</h3><div class="prompt">${esc(prom.slice(0, 2500))}${prom.length > 2500 ? '\n… (naskah lengkap ikut tersalin)' : ''}</div><button class="utama" data-a="salinReview" style="margin-top:6px">Salin prompt</button><label style="margin-top:8px">Tempel jawaban Claude</label><textarea data-p="review.jawaban" style="min-height:120px">${esc(r.jawaban || '')}</textarea><button class="kecil" data-a="terimaReview" style="margin-top:4px">Masukkan ke laporan</button></div></div>` : ''}
+      <div class="kartu"><h3>Rubrik ${esc(prof.nama)}</h3>${(prof.aturan.kriteria || []).map((k, i) => `<label style="margin-top:8px">${i + 1}. ${esc(k)}</label><textarea class="teks" data-p="review.perKriteria.k${i}" style="min-height:60px">${esc((r.perKriteria || {})['k' + i] || '')}</textarea>`).join('')}
+        <div class="kisi k2" style="margin-top:8px"><div><label>Major comments</label><textarea class="teks" data-p="review.mayor">${esc(r.mayor || '')}</textarea></div><div><label>Minor comments</label><textarea class="teks" data-p="review.minor">${esc(r.minor || '')}</textarea></div></div>
+        <div class="baris" style="margin-top:8px"><button class="utama" data-a="susunReview">Susun laporan</button></div></div>
+      <div class="kartu"><h3>Laporan review</h3><textarea class="teks" data-p="review.laporan" style="min-height:240px">${esc(r.laporan || '')}</textarea><div class="baris" style="margin-top:6px"><button data-a="unduhReview" data-x="txt">Unduh .txt (siap tempel ke sistem jurnal)</button><button data-a="unduhReview" data-x="docx">Unduh .docx</button></div>${r.laporan ? S.htmlTemuan(MAS.lint(r.laporan, { bahasa: 'en', jenis: 'review', cekAkronim: false }, S.bank.aturan)) : ''}</div>`;
+  };
+  A.salinReview = () => { const p = S.p(); const prof = MAS.proyek.templat(S.bank.templat, p.review.profil); S.salin(MAS.prompt.review(p, prof, { naskah: p.review.naskah, catatan: p.review.catatan })); };
+  A.reviewDocx = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.docx'); if (!f) return; const d = await U.bacaDocx(await S.bacaBerkas(f)); p.review.naskah = U.blokKeTeks(d.blok); S.simpanP(p); S.render(); };
+  A.terimaReview = () => {
+    const p = S.p(); const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil); const t = U.bacaJawaban(r.jawaban).teks; const bag = {}; let kini = '';
+    t.split('\n').forEach((b) => { const m = b.match(/^##\s+(.+)$/); if (m) { kini = m[1].trim(); bag[kini] = []; } else if (kini) bag[kini].push(b); });
+    (prof.aturan.kriteria || []).forEach((k, i) => { const key = Object.keys(bag).find((x) => /criterion\s*\d+/i.test(x) ? Number(x.match(/\d+/)[0]) === i + 1 : U.normal(k).startsWith(U.normal(x).slice(0, 12))); if (key) r.perKriteria['k' + i] = bag[key].join('\n').trim(); });
+    const cari = (re) => { const k = Object.keys(bag).find((x) => re.test(x)); return k ? bag[k].join('\n').trim() : ''; };
+    r.mayor = cari(/major/i) || r.mayor; r.minor = cari(/minor/i) || r.minor; const rek = cari(/recommendation/i); const cocok = (prof.aturan.rekomendasi || []).find((x) => rek.toLowerCase().includes(x.toLowerCase())); if (cocok) r.rekomendasi = cocok;
+    r.ringkas = cari(/summary/i); A.susunReview();
+  };
+  A.susunReview = () => {
+    const p = S.p(); const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil);
+    const out = []; if (r.ringkas) out.push('Summary\n' + r.ringkas);
+    (prof.aturan.kriteria || []).forEach((k, i) => { const v = (r.perKriteria || {})['k' + i]; if (v) out.push(`${k}\n${v}`); });
+    if (r.mayor) out.push('Major comments\n' + r.mayor); if (r.minor) out.push('Minor comments\n' + r.minor); if (r.rekomendasi) out.push('Recommendation: ' + r.rekomendasi);
+    r.laporan = out.join('\n\n'); S.simpanP(p); S.render();
+  };
+  A.unduhReview = async (el) => { const p = S.p(); if (el.dataset.x === 'txt') return S.unduhTeks(p.review.laporan || '', 'Review ' + U.namaBerkas(p.judul) + '.txt'); const doc = MAS.ekspor.generik(p, S.bank, 'Reviewer Report', (p.review.laporan || '').replace(/^(Summary|Major comments|Minor comments)$/gm, '## $1'), { format: { kertas: 'A4', font: 'Times New Roman', ukuran: 12, spasi: 1.5, margin: [2.54, 2.54, 2.54, 2.54] } }); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Review ' + U.namaBerkas(p.judul) + '.docx'); };
+})(window);

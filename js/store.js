@@ -1,0 +1,89 @@
+/* ==========================================================================
+   MRK ACADEMIC STUDIO: PENYIMPANAN LOKAL (IndexedDB) + CADANGAN JSON
+   Semua isi kerja tersimpan di browser perangkat ini, bukan di GitHub.
+   ========================================================================== */
+(function (root) {
+  'use strict';
+  const NAMA_DB = 'mrk_academic_studio';
+  const S = { db: null, mode: 'idb' };
+  const BANK_KUNCI = ['pustaka', 'templat', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang'];
+
+  S.buka = () => new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(NAMA_DB, 1);
+      req.onupgradeneeded = () => { const db = req.result; ['proyek'].forEach((n) => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n, { keyPath: 'id' }); }); ['bank', 'setelan'].forEach((n) => { if (!db.objectStoreNames.contains(n)) db.createObjectStore(n); }); };
+      req.onsuccess = () => { S.db = req.result; resolve(S); };
+      req.onerror = () => { S.mode = 'ls'; resolve(S); };
+    } catch (e) { S.mode = 'ls'; resolve(S); }
+  });
+  const tx = (nama, mode, fn) => new Promise((resolve, reject) => { const t = S.db.transaction(nama, mode); const r = fn(t.objectStore(nama)); t.oncomplete = () => resolve(r && r.result); t.onerror = () => reject(t.error); t.onabort = () => reject(t.error); });
+  const getAll = (nama) => new Promise((resolve, reject) => { const r = S.db.transaction(nama).objectStore(nama).getAll(); r.onsuccess = () => resolve(r.result || []); r.onerror = () => reject(r.error); });
+  const get = (nama, k) => new Promise((resolve) => { const r = S.db.transaction(nama).objectStore(nama).get(k); r.onsuccess = () => resolve(r.result); r.onerror = () => resolve(undefined); });
+  const salin = (o) => JSON.parse(JSON.stringify(o));
+
+  S.semuaProyek = async () => S.mode === 'ls' ? Object.keys(localStorage).filter((k) => k.startsWith('mas_p_')).map((k) => JSON.parse(localStorage.getItem(k))) : getAll('proyek');
+  S.simpanProyek = async (p) => { p.diubah = new Date().toISOString(); if (S.mode === 'ls') localStorage.setItem('mas_p_' + p.id, JSON.stringify(p)); else await tx('proyek', 'readwrite', (s) => s.put(salin(p))); await S.catatPerubahan(); };
+  S.hapusProyek = async (id) => { if (S.mode === 'ls') localStorage.removeItem('mas_p_' + id); else await tx('proyek', 'readwrite', (s) => s.delete(id)); };
+  S.ambil = async (toko, k, bawaan) => { let v; if (S.mode === 'ls') { const x = localStorage.getItem(`mas_${toko}_${k}`); v = x == null ? undefined : JSON.parse(x); } else v = await get(toko, k); return v === undefined ? bawaan : v; };
+  S.simpan = async (toko, k, v) => { if (S.mode === 'ls') localStorage.setItem(`mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => s.put(salin(v), k)); if (toko === 'bank') await S.catatPerubahan(); };
+
+  // Bank: muat semua sekaligus, isi bawaan bila kosong
+  S.muatBank = async () => {
+    const D = root.MAS_DATA; const b = {};
+    for (const k of BANK_KUNCI) b[k] = await S.ambil('bank', k, undefined);
+    if (!b.pustaka) b.pustaka = [];
+    if (!b.templat) b.templat = salin(D.TEMPLAT);
+    else D.TEMPLAT.forEach((t) => { if (!b.templat.some((x) => x.id === t.id)) b.templat.push(salin(t)); });
+    if (!b.tim) b.tim = [];
+    if (!b.aturan) b.aturan = {};
+    if (!b.harga) b.harga = [];
+    if (!b.logo) b.logo = [];
+    if (!b.pajak) b.pajak = salin(D.PAJAK);
+    if (!b.skema) b.skema = salin(D.SKEMA);
+    if (!b.standar) b.standar = [];
+    if (!b.peta) b.peta = {};
+    if (!b.aturanPelajaran) b.aturanPelajaran = [];
+    if (!b.bidang) b.bidang = D.BIDANG.slice();
+    return b;
+  };
+  S.simpanBank = async (bank, kunci) => { for (const k of (kunci ? [].concat(kunci) : BANK_KUNCI)) await S.simpan('bank', k, bank[k]); };
+
+  // Pengingat cadangan
+  S.catatPerubahan = async () => { const n = (await S.ambil('setelan', 'perubahanSejakCadangan', 0)) + 1; if (S.mode === 'ls') localStorage.setItem('mas_setelan_perubahanSejakCadangan', JSON.stringify(n)); else await tx('setelan', 'readwrite', (s) => s.put(n, 'perubahanSejakCadangan')); };
+  S.perluCadangan = async () => { const n = await S.ambil('setelan', 'perubahanSejakCadangan', 0); const t = await S.ambil('setelan', 'cadanganTerakhir', null); const hari = t ? (Date.now() - Date.parse(t)) / 864e5 : 999; return { perubahan: n, hari: Math.floor(hari), perlu: n >= 40 || (n > 0 && hari >= 3), terakhir: t }; };
+
+  // Cadangan: denganGambar=false membuang data gambar (dataURL) agar file ringan
+  S.buatCadangan = async (denganGambar) => {
+    const proyek = await S.semuaProyek(); const bank = await S.muatBank(); const setelan = {};
+    const out = { aplikasi: 'MRK Academic Studio', versi: root.MAS_DATA.VERSI, dibuat: new Date().toISOString(), denganGambar: !!denganGambar, proyek, bank, setelan };
+    if (!denganGambar) {
+      out.proyek = salin(proyek).map((p) => { (p.registri.gambar || []).forEach((g) => { if (g.data) { g.data = null; g.gambarDibuang = true; } }); if (p.cover) { delete p.cover.latar; } return p; });
+      out.bank = salin(bank); (out.bank.logo || []).forEach((l) => { l.data = null; l.gambarDibuang = true; });
+    }
+    await S.simpan('setelan', 'cadanganTerakhir', new Date().toISOString());
+    if (S.mode === 'ls') localStorage.setItem('mas_setelan_perubahanSejakCadangan', '0'); else await tx('setelan', 'readwrite', (s) => s.put(0, 'perubahanSejakCadangan'));
+    return out;
+  };
+  // Pulihkan: gabung (bukan hapus); kembalikan peringatan bila cadangan lebih lama
+  S.pulihkan = async (data) => {
+    if (!data || data.aplikasi !== 'MRK Academic Studio') throw new Error('Berkas bukan cadangan MRK Academic Studio.');
+    const lama = await S.semuaProyek(); const peringatan = []; let n = 0;
+    for (const p of data.proyek || []) {
+      const ada = lama.find((x) => x.id === p.id);
+      if (ada && Date.parse(ada.diubah) > Date.parse(p.diubah)) { peringatan.push(`"${p.judul || p.id}" di perangkat ini lebih baru; versi cadangan dilewati.`); continue; }
+      if (ada && p.registri) (p.registri.gambar || []).forEach((g) => { if (!g.data) { const ga = (ada.registri.gambar || []).find((x) => x.id === g.id); if (ga && ga.data) g.data = ga.data; } });
+      const d = p.diubah; await S.simpanProyek(p); p.diubah = d; n++;
+    }
+    const bank = await S.muatBank(); const b = data.bank || {};
+    if (b.pustaka) MAS.pustaka.gabung(bank.pustaka, b.pustaka);
+    ['templat', 'tim', 'harga', 'logo', 'skema', 'standar'].forEach((k) => { (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
+    ['aturan', 'peta'].forEach((k) => { if (b[k]) bank[k] = Object.assign({}, bank[k], b[k]); });
+    if (b.pajak) bank.pajak = b.pajak; if (b.bidang) bank.bidang = [...new Set([...bank.bidang, ...b.bidang])];
+    if (b.aturanPelajaran) b.aturanPelajaran.forEach((r) => { if (!bank.aturanPelajaran.some((x) => x.dari === r.dari && x.ke === r.ke)) bank.aturanPelajaran.push(r); });
+    await S.simpanBank(bank);
+    return { proyek: n, peringatan };
+  };
+
+  const MAS = root.MAS;
+  root.MASStore = S;
+})(window);

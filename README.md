@@ -1,0 +1,47 @@
+# MRK Academic Studio (v1.0)
+
+Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
+
+Semua pemeriksaan hanya **peringatan**. Tidak ada tahap yang dikunci; setiap temuan bisa "dicatat dan dilewati".
+
+## Menu
+
+| Menu | Isi |
+|---|---|
+| Artikel Scopus / Artikel PKM | Kartu proyek, ideasi (lima aspek kebaruan, cegah HARKing), referensi, registri, outline, naskah per bagian, ekspor sesuai profil jurnal |
+| Buku Akademik | Pengaturan bab/kata di awal, struktur bab dari Claude, ekspor format StarDigital (15,5 x 23 cm) |
+| Laporan Riset / Laporan PKM | Tahap proposal → pendahuluan → kemajuan → akhir, sampul hibrida, pengesahan, ringkasan eksekutif, policy brief multi-audiens, RAB & SPJ |
+| Turunan | Laporan → artikel Scopus/PKM, poster & infografis PNG, modul A5, paket HKI (formulir + surat pernyataan) |
+| Review Artikel | Rubrik per profil reviewer (F1000, umum), penanda kebijakan AI jurnal, laporan .txt/.docx |
+| SCRIBO | Proofreading berbasis aturan (tanpa AI), belajar dari tracked changes editor |
+| Bank | Pustaka Referensi (impor Scite, satukan per DOI, perbaiki akhiran a/b), Templat, Profil Tim, Logo, Aturan, Harga/Biaya/Pajak |
+| Cadangan | Cadangkan/pulihkan .json (dengan atau tanpa gambar) |
+
+## Berkas
+
+| Berkas | Fungsi |
+|---|---|
+| `index.html`, `css/studio.css` | Halaman dan tampilan |
+| `js/kunci.js`, `alat/ganti-sandi.html` | Gerbang kata sandi (sama dengan Novela Studio) dan alat ganti sandi |
+| `js/data/profil.js` | Bidang, metode (kerangka bagian + ambang uji), templat bawaan, aturan lint, skema RAB, profil pajak |
+| `js/mesin/*.js` | Mesin tanpa AI: lint, pustaka, registri & cek klaim statistik, prompt, proyek, keuangan, ekspor |
+| `js/store.js` | Penyimpanan IndexedDB di browser + cadangan |
+| `js/app.js`, `js/app-proyek.js` | Antarmuka |
+| `js/vendor/` | JSZip, docx, SheetJS (lisensi disertakan) |
+| `panduan/MODE_DASHBOARD.md` | Teks yang perlu ditambahkan ke instruksi tiap Project Claude |
+| `tests/` | Uji otomatis (tidak wajib) |
+
+## Memasang
+
+1. GitHub Pages aktif dari branch `main` (folder root). Alamat: `https://mrk29-feb.github.io/mrk-academic-studio/`.
+2. Tambahkan teks di `panduan/MODE_DASHBOARD.md` ke instruksi ketiga Project Claude.
+3. Isi Profil Tim dan Logo, lalu cadangkan.
+
+Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.html`, lalu ganti baris `GARAM` dan `HASH` di `js/kunci.js`. Gerbang ini hanya menghalangi pengunjung iseng; kode tetap publik. Isi kerja (naskah, tim, pustaka, templat) tersimpan di browser Bapak, bukan di repo.
+
+## Uji
+
+```
+node tests/uji_ekspor.js                                   # butuh paket docx (npm)
+python3 -m http.server 8765 & python3 tests/browser_smoke.py   # alur penuh di browser (Playwright)
+```
