@@ -6,7 +6,7 @@
   'use strict';
   const NAMA_DB = 'mrk_academic_studio';
   const S = { db: null, mode: 'idb' };
-  const BANK_KUNCI = ['pustaka', 'templat', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang'];
+  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang'];
 
   S.buka = () => new Promise((resolve) => {
     try {
@@ -33,7 +33,8 @@
     for (const k of BANK_KUNCI) b[k] = await S.ambil('bank', k, undefined);
     if (!b.pustaka) b.pustaka = [];
     if (!b.templat) b.templat = salin(D.TEMPLAT);
-    else D.TEMPLAT.forEach((t) => { if (!b.templat.some((x) => x.id === t.id)) b.templat.push(salin(t)); });
+    else D.TEMPLAT.forEach((t) => { if (!b.templat.some((x) => x.id === t.id) && !(b.templatDihapus || []).includes(t.id)) b.templat.push(salin(t)); });
+    if (!b.templatDihapus) b.templatDihapus = [];
     if (!b.tim) b.tim = [];
     if (!b.aturan) b.aturan = {};
     if (!b.harga) b.harga = [];
@@ -78,6 +79,7 @@
     if (b.pustaka) MAS.pustaka.gabung(bank.pustaka, b.pustaka);
     ['templat', 'tim', 'harga', 'logo', 'skema', 'standar'].forEach((k) => { (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
     ['aturan', 'peta'].forEach((k) => { if (b[k]) bank[k] = Object.assign({}, bank[k], b[k]); });
+    if (b.templatDihapus) { bank.templatDihapus = [...new Set([...(bank.templatDihapus || []), ...b.templatDihapus])]; bank.templat = bank.templat.filter((t) => !bank.templatDihapus.includes(t.id)); }
     if (b.pajak) bank.pajak = b.pajak; if (b.bidang) bank.bidang = [...new Set([...bank.bidang, ...b.bidang])];
     if (b.aturanPelajaran) b.aturanPelajaran.forEach((r) => { if (!bank.aturanPelajaran.some((x) => x.dari === r.dari && x.ke === r.ke)) bank.aturanPelajaran.push(r); });
     await S.simpanBank(bank);

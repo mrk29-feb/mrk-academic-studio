@@ -417,7 +417,7 @@
         <div class="baris" style="margin-top:8px"><button class="utama" data-a="susunReview">Susun laporan</button></div></div>
       <div class="kartu"><h3>Laporan review</h3><textarea class="teks" data-p="review.laporan" style="min-height:240px">${esc(r.laporan || '')}</textarea><div class="baris" style="margin-top:6px"><button data-a="unduhReview" data-x="txt">Unduh .txt (siap tempel ke sistem jurnal)</button><button data-a="unduhReview" data-x="docx">Unduh .docx</button></div>${r.laporan ? S.htmlTemuan(MAS.lint(r.laporan, { bahasa: 'en', jenis: 'review', cekAkronim: false }, S.bank.aturan)) : ''}</div>`;
   };
-  A.salinReview = () => { const p = S.p(); const prof = MAS.proyek.templat(S.bank.templat, p.review.profil); S.salin(MAS.prompt.review(p, prof, { naskah: p.review.naskah, catatan: p.review.catatan })); };
+  A.salinReview = () => { const p = S.p(); const prof = MAS.proyek.templat(S.bank.templat, p.review.profil) || { nama: '-', aturan: { kriteria: [], rekomendasi: [] } }; S.salin(MAS.prompt.review(p, prof, { naskah: p.review.naskah, catatan: p.review.catatan })); };
   A.reviewDocx = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.docx'); if (!f) return; const d = await U.bacaDocx(await S.bacaBerkas(f)); p.review.naskah = U.blokKeTeks(d.blok); S.simpanP(p); S.render(); };
   A.terimaReview = () => {
     const p = S.p(); const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil); const t = U.bacaJawaban(r.jawaban).teks; const bag = {}; let kini = '';

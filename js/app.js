@@ -185,18 +185,31 @@
     const sel = S.ui.templatPilih && S.bank.templat.find((t) => t.id === S.ui.templatPilih);
     const grup = {}; S.bank.templat.forEach((t) => (grup[t.jenis] = grup[t.jenis] || []).push(t));
     return `<h1>Bank Templat</h1><p class="kecil">Tingkat kepercayaan sumber: author guideline &gt; templat resmi &gt; contoh terbit. Profil jurnal mewarisi profil penerbitnya.</p>
-      <div class="kartu baris"><button class="utama" data-a="templatDocx">Unggah templat .docx</button><button data-a="templatPrompt">Salin prompt "Ekstrak Profil" (guideline PDF/web)</button><button data-a="templatJSON">Tempel JSON profil dari Claude</button></div>
+      <div class="kartu baris"><button class="utama" data-a="templatDocx">Unggah templat .docx</button><button data-a="templatPrompt">Salin prompt "Ekstrak Profil" (guideline PDF/web)</button><button data-a="templatJSON">Tempel JSON profil dari Claude</button>${S.bank.templatDihapus.length ? `<button data-a="pulihkanBawaan">Pulihkan templat bawaan (${S.bank.templatDihapus.length})</button>` : ''}</div>
       <div class="dua"><div class="kartu daftar-unit">${Object.entries(grup).map(([j, arr]) => `<div class="kecil" style="margin-top:6px;font-weight:600">${esc(j)}</div>` + arr.map((t) => `<a href="#" data-a="pilihTemplat" data-x="${t.id}" class="${sel && sel.id === t.id ? 'aktif' : ''} ${t.induk ? 'l2' : ''}"><span>${esc(t.nama)}</span><span class="lencana">${t.sumber === 'guideline' ? 'G' : t.sumber === 'templat' ? 'T' : 'C'}</span></a>`).join('')).join('')}</div>
       <div>${sel ? `<div class="kartu"><h2>${esc(sel.nama)}</h2><div class="kecil">${esc(sel.penerbit || '')} • sumber: ${esc(NAMA_SUMBER[sel.sumber] || sel.sumber)}${sel.induk ? ' • mewarisi ' + esc((S.bank.templat.find((x) => x.id === sel.induk) || {}).nama || sel.induk) : ''}</div>${sel.catatan ? `<p>${esc(sel.catatan)}</p>` : ''}
         <div class="kisi k3"><div><label>Nama</label><input type="text" data-bk="templat.${S.bank.templat.indexOf(sel)}.nama" value="${esc(sel.nama)}"></div><div><label>Sumber</label><select data-bk="templat.${S.bank.templat.indexOf(sel)}.sumber">${Object.keys(NAMA_SUMBER).map((k) => `<option value="${k}" ${sel.sumber === k ? 'selected' : ''}>${NAMA_SUMBER[k]}</option>`).join('')}</select></div><div><label>Induk (penerbit)</label><select data-bk="templat.${S.bank.templat.indexOf(sel)}.induk"><option value="">(tidak ada)</option>${S.bank.templat.filter((x) => x.jenis === sel.jenis && x.id !== sel.id && !x.induk).map((x) => `<option value="${x.id}" ${sel.induk === x.id ? 'selected' : ''}>${esc(x.nama)}</option>`).join('')}</select></div></div>
         <label style="margin-top:10px">Profil (JSON: aturan, format, cover)</label><textarea id="jsonTemplat" style="min-height:340px">${esc(JSON.stringify({ aturan: sel.aturan, format: sel.format, cover: sel.cover }, null, 2))}</textarea>
-        <div class="baris" style="margin-top:8px"><button class="utama" data-a="simpanJSONTemplat" data-x="${sel.id}">Simpan profil</button><button data-a="duplikatTemplat" data-x="${sel.id}">Duplikat</button>${sel.bawaan ? '' : `<button class="bahaya" data-a="hapusTemplat" data-x="${sel.id}">Hapus</button>`}</div>
+        <div class="baris" style="margin-top:8px"><button class="utama" data-a="simpanJSONTemplat" data-x="${sel.id}">Simpan profil</button><button data-a="duplikatTemplat" data-x="${sel.id}">Duplikat</button><button class="bahaya" data-a="hapusTemplat" data-x="${sel.id}">Hapus</button></div>
         <details style="margin-top:10px"><summary>Profil efektif (setelah pewarisan)</summary><pre class="prompt">${esc(JSON.stringify(MAS.proyek.templat(S.bank.templat, sel.id), null, 2))}</pre></details></div>` : '<div class="kartu kosong">Pilih templat di kiri.</div>'}</div></div>`;
   };
   A.pilihTemplat = (el) => { S.ui.templatPilih = el.dataset.x; S.render(); };
   A.simpanJSONTemplat = async (el) => { const t = S.bank.templat.find((x) => x.id === el.dataset.x); let j; try { j = JSON.parse($('#jsonTemplat').value); } catch (e) { S.toast('JSON tidak valid: ' + e.message, true); return; } Object.assign(t, j); await St.simpanBank(S.bank, 'templat'); S.toast('Profil disimpan.'); };
   A.duplikatTemplat = async (el) => { const t = U.salin(S.bank.templat.find((x) => x.id === el.dataset.x)); t.id = U.id('tpl'); t.nama += ' (salinan)'; t.bawaan = false; S.bank.templat.push(t); await St.simpanBank(S.bank, 'templat'); S.ui.templatPilih = t.id; S.render(); };
-  A.hapusTemplat = async (el) => { if (!confirm('Hapus templat ini?')) return; S.bank.templat = S.bank.templat.filter((x) => x.id !== el.dataset.x); await St.simpanBank(S.bank, 'templat'); S.ui.templatPilih = null; S.render(); };
+  A.hapusTemplat = async (el) => {
+    const id = el.dataset.x; const t = S.bank.templat.find((x) => x.id === id); if (!t) return;
+    const anak = S.bank.templat.filter((x) => x.induk === id); const dipakai = S.proyek.filter((p) => p.kartu.target === id || (p.review && p.review.profil === id));
+    let pesan = `Hapus templat "${t.nama}"?`;
+    if (anak.length) pesan += `\n\n${anak.length} templat jurnal mewarisi templat ini dan akan kehilangan aturan induknya.`;
+    if (dipakai.length) pesan += `\n\nDipakai oleh ${dipakai.length} proyek: ${dipakai.map((p) => p.judul || '(tanpa judul)').join(', ')}. Ganti templatnya di Kartu proyek setelah ini.`;
+    if (t.bawaan) pesan += '\n\nIni templat bawaan. Bisa dipulihkan dari menu Templat > "Pulihkan templat bawaan".';
+    if (!confirm(pesan)) return;
+    S.bank.templat = S.bank.templat.filter((x) => x.id !== id);
+    if (t.bawaan && !S.bank.templatDihapus.includes(id)) S.bank.templatDihapus.push(id);
+    anak.forEach((x) => { x.induk = null; });
+    await St.simpanBank(S.bank, ['templat', 'templatDihapus']); S.ui.templatPilih = null; S.toast('Templat dihapus.'); S.render();
+  };
+  A.pulihkanBawaan = async () => { const n = S.bank.templatDihapus.length; if (!n) { S.toast('Tidak ada templat bawaan yang dihapus.'); return; } S.bank.templatDihapus = []; await St.simpanBank(S.bank, 'templatDihapus'); S.bank = await St.muatBank(); S.toast(`${n} templat bawaan dipulihkan.`); S.render(); };
   A.templatPrompt = () => { const j = prompt('Jenis profil: jurnal / jurnal-pkm / laporan / pkm / buku / review', 'jurnal'); if (!j) return; S.salin(MAS.prompt.ekstrakProfil(j), 'Prompt disalin. Tempel ke Claude bersama berkas guideline.'); };
   A.templatJSON = async () => {
     const t = prompt('Tempel jawaban JSON dari Claude:'); if (!t) return;
