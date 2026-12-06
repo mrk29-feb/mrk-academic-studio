@@ -289,12 +289,19 @@
 
     // ---------------- REVIEW ----------------
     {
-      id: 'rev-f1000', jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'contoh', bawaan: true,
-      catatan: 'Pertanyaan standar laporan reviewer artikel riset F1000Research. Cocokkan dengan Master Reviewer Handbook Bapak.',
-      aturan: { kebijakanAI: 'periksa', rekomendasi: ['Approved', 'Approved with Reservations', 'Not Approved'],
-        kriteria: ['Is the work clearly and accurately presented and does it cite the current literature?', 'Is the study design appropriate and is the work technically sound?',
-          'Are sufficient details of methods and analysis provided to allow replication by others?', 'If applicable, is the statistical analysis and its interpretation appropriate?',
-          'Are all the source data underlying the results available to ensure full reproducibility?', 'Are the conclusions drawn adequately supported by the results?'] },
+      id: 'rev-f1000', rev: 2, jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'guideline', bawaan: true,
+      catatan: 'Formulir Peer Review F1000Research: kuesioner 6 pertanyaan + satu kolom laporan lengkap + rekomendasi. Pedoman sikap reviewer (handbook Bapak) dimasukkan sebagai pedoman internal: dikirim ke Claude, tidak dicetak.',
+      aturan: { kebijakanAI: 'periksa', bahasaLaporan: 'en', rekomendasi: ['Approved', 'Approved with Reservations', 'Not Approved'],
+        pertanyaan: [
+          { teks: 'Is the work clearly and accurately presented and does it cite the current literature?', opsi: ['Yes', 'No', 'Partly'] },
+          { teks: 'Is the study design appropriate and is the work technically sound?', opsi: ['Yes', 'No', 'Partly'] },
+          { teks: 'Are sufficient details of methods and analysis provided to allow replication by others?', opsi: ['Yes', 'No', 'Partly'] },
+          { teks: 'If applicable, is the statistical analysis and its interpretation appropriate?', opsi: ['Yes', 'No', 'Partly', 'Not applicable', 'I cannot comment. A qualified statistician is required.'] },
+          { teks: 'Are all the source data underlying the results available to ensure full reproducibility?', opsi: ['Yes', 'No', 'Partly', 'No source data required'] },
+          { teks: 'Are the conclusions drawn adequately supported by the results?', opsi: ['Yes', 'No', 'Partly'] }
+        ],
+        instruksiLaporan: 'Please provide a full report, including a summary of the article and expanding on your answers to the questions above. In particular, if you answered "no" or "partly" to any of the questions, please give constructive and specific details as to how the authors can address any criticisms. Please indicate clearly which points must be addressed to make the article scientifically sound.',
+        kriteria: [], pedoman: [] },
       format: {}
     },
     {

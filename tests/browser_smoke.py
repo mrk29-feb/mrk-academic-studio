@@ -89,9 +89,9 @@ with sync_playwright() as pw:
     page.goto(BASE + f'#/proyek/{bid}/outline'); page.fill('[data-p="outlineJawaban"]', '===MULAI===\nBAB 1 | Fondasi Keputusan | membuka | apa itu keputusan\n- A. Konsep\n- B. Sejarah\nBAB 2 | Analitik | lanjut | bagaimana\n- A. Model\n===SELESAI==='); page.click('text=Terapkan ke bagian'); page.wait_for_timeout(500)
     cek('Fondasi Keputusan' in page.inner_text('#main'), 'struktur buku dari outline')
     # review
-    page.goto(BASE + '#/baru/review'); page.fill('[data-ui="rev.judul"]', 'F1000 X'); page.select_option('[data-ui="rev.kebijakanAI"]', 'tidak'); page.click('text=Buat proyek review'); page.wait_for_selector('text=Rubrik')
+    page.goto(BASE + '#/baru/review'); page.fill('[data-ui="rev.judul"]', 'F1000 X'); page.select_option('[data-ui="rev.kebijakanAI"]', 'tidak'); page.click('text=Buat proyek review'); page.wait_for_selector('text=Kuesioner formulir')
     cek('melarang' in page.inner_text('#main'), 'review: peringatan kebijakan AI')
-    page.fill('[data-p="review.perKriteria.k0"]', 'Clear.'); page.click('text=Susun laporan'); page.wait_for_timeout(300); cek('Clear.' in page.locator('[data-p="review.laporan"]').input_value(), 'review: susun laporan')
+    page.select_option('[data-p="review.jawabQ.q0"]', 'Partly'); page.fill('[data-p="review.perKriteria.q0"]', 'Clear.'); page.click('text=Susun laporan'); page.wait_for_timeout(300); cek('Clear.' in page.locator('[data-p="review.laporan"]').input_value(), 'review: susun laporan')
     # scribo
     page.goto(BASE + '#/scribo'); page.fill('[data-ui="scribo.teks"]', 'In today\'s world, markets react — strongly. The moderating role matters.'); page.click('text=Periksa ulang'); page.wait_for_timeout(300)
     cek('Tanda pisah' in page.inner_text('#main'), 'SCRIBO lint'); page.screenshot(path=OUT + '/scribo.png')

@@ -403,36 +403,77 @@
       <div class="baris" style="margin-top:12px"><button class="utama" data-a="buatReview">Buat proyek review</button></div></div>`;
   };
   A.buatReview = async () => { const u = S.ui.rev; const p = MAS.proyek.baru('review', { target: u.profil, bahasa: 'en' }, u.judul || 'Review'); p.review = { profil: u.profil, mode: u.mode, kebijakanAI: u.mode === 'sendiri' ? 'boleh' : u.kebijakanAI, naskah: '', catatan: '', jawaban: '', perKriteria: {}, mayor: '', minor: '', rekomendasi: '', laporan: '' }; S.proyek.push(p); await St.simpanProyek(p); S.ui.rev = null; S.ke(`#/proyek/${p.id}`); };
+  // Deteksi kasar teks berbahasa Indonesia (untuk mencegah laporan campur bahasa)
+  const KATA_ID = new Set('yang dan untuk dengan tidak ini dalam pada atau bukan harus jika serta oleh dari ke sebagai adalah membaca menilai artikel penulis hanya secara'.split(' '));
+  S.skorIndonesia = (t) => { const w = U.normal(t).split(/[^a-z]+/).filter(Boolean); if (!w.length) return 0; return w.filter((x) => KATA_ID.has(x)).length / w.length; };
+  const profilReview = (r) => MAS.proyek.templat(S.bank.templat, r.profil) || { id: '', nama: '-', aturan: { kriteria: [], pertanyaan: [], pedoman: [], rekomendasi: [] } };
   S.reviewView = (p) => {
-    const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil) || { aturan: { kriteria: [], rekomendasi: [] }, nama: '-' };
+    const r = p.review; const prof = profilReview(r); const a = prof.aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || [];
+    r.jawabQ = r.jawabQ || {}; r.perKriteria = r.perKriteria || {};
     const ai = r.kebijakanAI === 'boleh' || r.mode === 'sendiri'; const dilarang = r.kebijakanAI === 'tidak' && r.mode !== 'sendiri';
     const prom = ai ? MAS.prompt.review(p, prof, { naskah: r.naskah ? r.naskah.slice(0, 60000) : '', catatan: r.catatan }) : '';
+    const kriteriaIndo = k.length && k.filter((x) => S.skorIndonesia(x) > 0.08).length >= Math.ceil(k.length / 2);
+    const temuanLap = r.laporan ? MAS.lint(r.laporan, { bahasa: 'en', jenis: 'review', cekAkronim: false }, S.bank.aturan) : [];
+    if (r.laporan && (a.bahasaLaporan || 'en') === 'en') U.kalimat(r.laporan).filter((x) => S.skorIndonesia(x) > 0.12).slice(0, 8).forEach((x) => temuanLap.push({ tingkat: 'merah', kode: 'campur-bahasa', pesan: 'Kalimat berbahasa Indonesia di laporan berbahasa Inggris.', cuplikan: x }));
     return `<div class="baris" style="justify-content:space-between"><div><input type="text" data-p="judul" value="${esc(p.judul)}" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent"><div class="kecil">Review • ${esc(prof.nama)} • ${r.mode === 'sendiri' ? 'naskah sendiri' : 'naskah orang lain'}</div></div><button class="kecil bahaya" data-a="hapusProyek">Hapus</button></div>
-      <div class="kartu"><div class="kisi k3"><div><label>Kebijakan AI jurnal</label><select data-p="review.kebijakanAI" data-render="1"><option value="periksa">Belum dicek</option><option value="boleh" ${r.kebijakanAI === 'boleh' ? 'selected' : ''}>Mengizinkan</option><option value="tidak" ${r.kebijakanAI === 'tidak' ? 'selected' : ''}>Melarang</option></select></div><div><label>Rekomendasi</label><select data-p="review.rekomendasi"><option value="">-</option>${(prof.aturan.rekomendasi || []).map((x) => `<option ${r.rekomendasi === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
-        ${dilarang ? '<div class="spanduk galat">Jurnal ini melarang mengunggah naskah ke alat AI. Gunakan rubrik di bawah sebagai lembar kerja Bapak sendiri; dashboard hanya merapikan laporan (tanpa AI).</div>' : r.kebijakanAI === 'periksa' && r.mode !== 'sendiri' ? '<div class="spanduk peringatan">Kebijakan AI jurnal belum dicek. Naskah yang direview bersifat rahasia; jangan tempel ke Claude sebelum memastikan jurnal mengizinkan.</div>' : ''}</div>
+      <div class="kartu"><div class="kisi k3"><div><label>Profil reviewer</label><select data-p="review.profil" data-render="1">${S.bank.templat.filter((t) => t.jenis === 'review').map((t) => `<option value="${t.id}" ${r.profil === t.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div><div><label>Kebijakan AI jurnal</label><select data-p="review.kebijakanAI" data-render="1"><option value="periksa">Belum dicek</option><option value="boleh" ${r.kebijakanAI === 'boleh' ? 'selected' : ''}>Mengizinkan</option><option value="tidak" ${r.kebijakanAI === 'tidak' ? 'selected' : ''}>Melarang</option></select></div><div><label>Rekomendasi</label><select data-p="review.rekomendasi"><option value="">-</option>${(a.rekomendasi || []).map((x) => `<option ${r.rekomendasi === x ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div></div>
+        ${kriteriaIndo ? `<div class="spanduk peringatan">Kriteria profil ini tampaknya pedoman sikap reviewer (berbahasa Indonesia), bukan bagian laporan. Bila dibiarkan, judulnya ikut tercetak dan laporan menjadi campur bahasa. <button class="kecil" data-a="kriteriaKePedoman" data-x="${esc(prof.id)}">Jadikan pedoman internal (tidak dicetak)</button></div>` : ''}
+        ${(a.pedoman || []).length ? `<div class="kecil">${a.pedoman.length} pedoman internal dikirim ke Claude sebagai cara menulis, tidak dicetak di laporan.</div>` : ''}
+        ${dilarang ? '<div class="spanduk galat">Jurnal ini melarang mengunggah naskah ke alat AI. Gunakan kuesioner dan kolom di bawah sebagai lembar kerja Bapak sendiri; dashboard hanya merapikan laporan (tanpa AI).</div>' : r.kebijakanAI === 'periksa' && r.mode !== 'sendiri' ? '<div class="spanduk peringatan">Kebijakan AI jurnal belum dicek. Naskah yang direview bersifat rahasia; jangan tempel ke Claude sebelum memastikan jurnal mengizinkan.</div>' : ''}</div>
       ${ai && !dilarang ? `<div class="kisi k2"><div class="kartu"><h3>Naskah</h3><button class="kecil" data-a="reviewDocx">Buka .docx</button><textarea data-p="review.naskah" style="min-height:180px;margin-top:6px" placeholder="Tempel naskah atau ringkasannya">${esc(r.naskah || '')}</textarea><label style="margin-top:6px">Catatan awal Bapak</label><textarea data-p="review.catatan" style="min-height:70px">${esc(r.catatan || '')}</textarea></div>
         <div class="kartu"><h3>Prompt review</h3><div class="prompt">${esc(prom.slice(0, 2500))}${prom.length > 2500 ? '\n… (naskah lengkap ikut tersalin)' : ''}</div><button class="utama" data-a="salinReview" style="margin-top:6px">Salin prompt</button><label style="margin-top:8px">Tempel jawaban Claude</label><textarea data-p="review.jawaban" style="min-height:120px">${esc(r.jawaban || '')}</textarea><button class="kecil" data-a="terimaReview" style="margin-top:4px">Masukkan ke laporan</button></div></div>` : ''}
-      <div class="kartu"><h3>Rubrik ${esc(prof.nama)}</h3>${(prof.aturan.kriteria || []).map((k, i) => `<label style="margin-top:8px">${i + 1}. ${esc(k)}</label><textarea class="teks" data-p="review.perKriteria.k${i}" style="min-height:60px">${esc((r.perKriteria || {})['k' + i] || '')}</textarea>`).join('')}
-        <div class="kisi k2" style="margin-top:8px"><div><label>Major comments</label><textarea class="teks" data-p="review.mayor">${esc(r.mayor || '')}</textarea></div><div><label>Minor comments</label><textarea class="teks" data-p="review.minor">${esc(r.minor || '')}</textarea></div></div>
+      <div class="kartu"><h3>Ringkasan artikel (Summary)</h3><textarea class="teks" data-p="review.ringkas" style="min-height:90px">${esc(r.ringkas || '')}</textarea></div>
+      ${q.length ? `<div class="kartu"><h3>Kuesioner formulir</h3><p class="kecil">Pilihan ini diisi di kuesioner situs jurnal; penjelasannya masuk ke laporan lengkap.</p>${q.map((x, i) => `<div style="margin-top:10px"><label>${i + 1}. ${esc(x.teks)}</label><div class="baris"><select data-p="review.jawabQ.q${i}" style="width:auto"><option value="">pilih</option>${x.opsi.map((o) => `<option ${r.jawabQ['q' + i] === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div><textarea class="teks" data-p="review.perKriteria.q${i}" style="min-height:60px;margin-top:4px" placeholder="Penjelasan (wajib spesifik bila No/Partly)">${esc(r.perKriteria['q' + i] || '')}</textarea></div>`).join('')}</div>` : ''}
+      ${k.length && !kriteriaIndo ? `<div class="kartu"><h3>Bagian laporan</h3>${k.map((x, i) => `<label style="margin-top:8px">${i + 1}. ${esc(x)}</label><textarea class="teks" data-p="review.perKriteria.k${i}" style="min-height:60px">${esc(r.perKriteria['k' + i] || '')}</textarea>`).join('')}</div>` : ''}
+      <div class="kartu"><div class="kisi k2"><div><label>${q.length ? 'Points that must be addressed (wajib diperbaiki)' : 'Major comments'}</label><textarea class="teks" data-p="review.mayor">${esc(r.mayor || '')}</textarea></div><div><label>${q.length ? 'Additional suggestions (saran tambahan)' : 'Minor comments'}</label><textarea class="teks" data-p="review.minor">${esc(r.minor || '')}</textarea></div></div>
         <div class="baris" style="margin-top:8px"><button class="utama" data-a="susunReview">Susun laporan</button></div></div>
-      <div class="kartu"><h3>Laporan review</h3><textarea class="teks" data-p="review.laporan" style="min-height:240px">${esc(r.laporan || '')}</textarea><div class="baris" style="margin-top:6px"><button data-a="unduhReview" data-x="txt">Unduh .txt (siap tempel ke sistem jurnal)</button><button data-a="unduhReview" data-x="docx">Unduh .docx</button></div>${r.laporan ? S.htmlTemuan(MAS.lint(r.laporan, { bahasa: 'en', jenis: 'review', cekAkronim: false }, S.bank.aturan)) : ''}</div>`;
+      <div class="kartu"><h3>${q.length ? 'Isian formulir' : 'Laporan review'}</h3>
+        ${q.length ? `<table class="data"><tr><th>Pertanyaan</th><th>Jawaban</th></tr>${q.map((x, i) => `<tr><td>${esc(x.teks)}</td><td><b>${esc(r.jawabQ['q' + i] || '-')}</b></td></tr>`).join('')}<tr><td>Recommendation</td><td><b>${esc(r.rekomendasi || '-')}</b></td></tr></table>${(r.sitasi || []).length ? `<p class="kecil" style="margin-top:6px">Add Citation (PMID/DOI): ${r.sitasi.map(esc).join(' • ')}</p>` : ''}<label style="margin-top:10px">Laporan lengkap (untuk kolom "full report")</label>` : ''}
+        <textarea class="teks" data-p="review.laporan" style="min-height:260px">${esc(r.laporan || '')}</textarea><div class="baris" style="margin-top:6px"><button class="utama" data-a="salinLaporanReview">Salin laporan</button><button data-a="unduhReview" data-x="txt">Unduh .txt</button><button data-a="unduhReview" data-x="docx">Unduh .docx</button>${S.lencanaTemuan(temuanLap)}</div>${temuanLap.length ? S.htmlTemuan(temuanLap) : ''}</div>`;
   };
-  A.salinReview = () => { const p = S.p(); const prof = MAS.proyek.templat(S.bank.templat, p.review.profil) || { nama: '-', aturan: { kriteria: [], rekomendasi: [] } }; S.salin(MAS.prompt.review(p, prof, { naskah: p.review.naskah, catatan: p.review.catatan })); };
+  A.kriteriaKePedoman = async (el) => {
+    const t = S.bank.templat.find((x) => x.id === el.dataset.x); if (!t) return;
+    t.aturan = t.aturan || {}; t.aturan.pedoman = [...(t.aturan.pedoman || []), ...(t.aturan.kriteria || [])]; t.aturan.kriteria = [];
+    if (/f1000/i.test(t.nama + ' ' + (t.penerbit || '')) && !(t.aturan.pertanyaan || []).length) { const f = D.TEMPLAT.find((x) => x.id === 'rev-f1000').aturan; t.aturan.pertanyaan = U.salin(f.pertanyaan); t.aturan.instruksiLaporan = f.instruksiLaporan; t.aturan.rekomendasi = f.rekomendasi.slice(); t.aturan.bahasaLaporan = 'en'; }
+    await St.simpanBank(S.bank, 'templat'); S.toast('Kriteria dipindah ke pedoman internal' + ((t.aturan.pertanyaan || []).length ? '; kuesioner F1000 ditambahkan.' : '.')); S.render();
+  };
+  A.salinReview = () => { const p = S.p(); S.salin(MAS.prompt.review(p, profilReview(p.review), { naskah: p.review.naskah, catatan: p.review.catatan })); };
   A.reviewDocx = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.docx'); if (!f) return; const d = await U.bacaDocx(await S.bacaBerkas(f)); p.review.naskah = U.blokKeTeks(d.blok); S.simpanP(p); S.render(); };
   A.terimaReview = () => {
-    const p = S.p(); const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil); const t = U.bacaJawaban(r.jawaban).teks; const bag = {}; let kini = '';
-    t.split('\n').forEach((b) => { const m = b.match(/^##\s+(.+)$/); if (m) { kini = m[1].trim(); bag[kini] = []; } else if (kini) bag[kini].push(b); });
-    (prof.aturan.kriteria || []).forEach((k, i) => { const key = Object.keys(bag).find((x) => /criterion\s*\d+/i.test(x) ? Number(x.match(/\d+/)[0]) === i + 1 : U.normal(k).startsWith(U.normal(x).slice(0, 12))); if (key) r.perKriteria['k' + i] = bag[key].join('\n').trim(); });
-    const cari = (re) => { const k = Object.keys(bag).find((x) => re.test(x)); return k ? bag[k].join('\n').trim() : ''; };
-    r.mayor = cari(/major/i) || r.mayor; r.minor = cari(/minor/i) || r.minor; const rek = cari(/recommendation/i); const cocok = (prof.aturan.rekomendasi || []).find((x) => rek.toLowerCase().includes(x.toLowerCase())); if (cocok) r.rekomendasi = cocok;
-    r.ringkas = cari(/summary/i); A.susunReview();
+    const p = S.p(); const r = p.review; const a = profilReview(r).aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || [];
+    const t = U.bacaJawaban(r.jawaban).teks; const bag = []; let kini = null;
+    t.split('\n').forEach((b) => { const m = b.match(/^#{2,3}\s+(.+)$/); if (m) { kini = { judul: m[1].trim(), isi: [] }; bag.push(kini); } else if (kini) kini.isi.push(b); });
+    const isi = (x) => x.isi.join('\n').trim(); const cari = (re) => { const x = bag.find((z) => re.test(z.judul)); return x ? isi(x) : ''; };
+    r.jawabQ = r.jawabQ || {}; r.perKriteria = r.perKriteria || {};
+    bag.forEach((x) => {
+      let m = x.judul.match(/^Q\s*(\d+)\s*[:.-]?\s*(.*)$/i);
+      if (m) { const i = Number(m[1]) - 1; const pq = q[i]; if (!pq) return; let jw = m[2].trim(); let teks = isi(x); const dariIsi = teks.match(/^\**(Answer|Jawaban)\**\s*:\s*(.+)$/im); if (!jw && dariIsi) { jw = dariIsi[2]; teks = teks.replace(dariIsi[0], '').trim(); } const pil = pq.opsi.slice().sort((a2, b2) => b2.length - a2.length).find((o) => U.normal(jw).startsWith(U.normal(o).slice(0, 14))); if (pil) r.jawabQ['q' + i] = pil; r.perKriteria['q' + i] = teks; return; }
+      m = x.judul.match(/^Criterion\s*(\d+)/i); if (m && k[Number(m[1]) - 1]) r.perKriteria['k' + (Number(m[1]) - 1)] = isi(x);
+    });
+    r.ringkas = cari(/^summary/i) || r.ringkas;
+    r.mayor = cari(/must be addressed|major/i) || r.mayor; r.minor = cari(/additional|minor/i) || r.minor;
+    const rek = cari(/^recommendation/i); const cocok = (a.rekomendasi || []).slice().sort((x, y) => y.length - x.length).find((x) => rek.toLowerCase().includes(x.toLowerCase())); if (cocok) r.rekomendasi = cocok;
+    r.sitasi = cari(/^citations?/i).split('\n').map((x) => x.replace(/^(?:[-*•]|\d+[.)])\s+/, '').trim()).filter((x) => /10\.\d{4,}\/|^\d{6,9}$|pmid/i.test(x));
+    A.susunReview();
   };
   A.susunReview = () => {
-    const p = S.p(); const r = p.review; const prof = MAS.proyek.templat(S.bank.templat, r.profil);
-    const out = []; if (r.ringkas) out.push('Summary\n' + r.ringkas);
-    (prof.aturan.kriteria || []).forEach((k, i) => { const v = (r.perKriteria || {})['k' + i]; if (v) out.push(`${k}\n${v}`); });
-    if (r.mayor) out.push('Major comments\n' + r.mayor); if (r.minor) out.push('Minor comments\n' + r.minor); if (r.rekomendasi) out.push('Recommendation: ' + r.rekomendasi);
+    const p = S.p(); const r = p.review; const a = profilReview(r).aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; r.jawabQ = r.jawabQ || {}; r.perKriteria = r.perKriteria || {};
+    const out = []; if (r.ringkas) out.push('Summary of the article\n' + r.ringkas);
+    if (q.length) { const bq = q.map((x, i) => { const j = r.jawabQ['q' + i]; const e = r.perKriteria['q' + i]; return j || e ? `${i + 1}. ${x.teks}\nAnswer: ${j || '-'}${e ? '\n' + e : ''}` : ''; }).filter(Boolean); if (bq.length) out.push('Responses to the questionnaire\n\n' + bq.join('\n\n')); }
+    k.forEach((x, i) => { const v = r.perKriteria['k' + i]; if (v && S.skorIndonesia(x) <= 0.08) out.push(`${x}\n${v}`); });
+    if (r.mayor) out.push((q.length ? 'Points that must be addressed to make the article scientifically sound' : 'Major comments') + '\n' + r.mayor);
+    if (r.minor) out.push((q.length ? 'Additional suggestions (optional)' : 'Minor comments') + '\n' + r.minor);
+    if (r.rekomendasi && !q.length) out.push('Recommendation: ' + r.rekomendasi);
     r.laporan = out.join('\n\n'); S.simpanP(p); S.render();
   };
-  A.unduhReview = async (el) => { const p = S.p(); if (el.dataset.x === 'txt') return S.unduhTeks(p.review.laporan || '', 'Review ' + U.namaBerkas(p.judul) + '.txt'); const doc = MAS.ekspor.generik(p, S.bank, 'Reviewer Report', (p.review.laporan || '').replace(/^(Summary|Major comments|Minor comments)$/gm, '## $1'), { format: { kertas: 'A4', font: 'Times New Roman', ukuran: 12, spasi: 1.5, margin: [2.54, 2.54, 2.54, 2.54] } }); MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Review ' + U.namaBerkas(p.judul) + '.docx'); };
+  A.salinLaporanReview = () => S.salin(S.p().review.laporan || '', 'Laporan disalin. Tempel ke kolom laporan di formulir jurnal.');
+  A.unduhReview = async (el) => {
+    const p = S.p(); const r = p.review; const a = profilReview(r).aturan || {}; const q = a.pertanyaan || [];
+    if (el.dataset.x === 'txt') return S.unduhTeks(r.laporan || '', 'Review ' + U.namaBerkas(p.judul) + '.txt');
+    const judulBag = /^(Summary of the article|Responses to the questionnaire|Points that must be addressed to make the article scientifically sound|Additional suggestions \(optional\)|Major comments|Minor comments)$/gm;
+    let teks = (r.laporan || '').replace(judulBag, '## $1');
+    if (q.length) teks = '## Questionnaire\n' + q.map((x, i) => `- ${x.teks} **${r.jawabQ['q' + i] || '-'}**`).join('\n') + (r.rekomendasi ? `\n- Recommendation: **${r.rekomendasi}**` : '') + '\n\n' + teks;
+    const doc = MAS.ekspor.generik(p, S.bank, 'Reviewer Report', teks, { format: { kertas: 'A4', font: 'Times New Roman', ukuran: 12, spasi: 1.5, margin: [2.54, 2.54, 2.54, 2.54] } });
+    MAS.ekspor.unduh(await MAS.ekspor.blob(doc), 'Review ' + U.namaBerkas(p.judul) + '.docx');
+  };
 })(window);

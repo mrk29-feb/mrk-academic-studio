@@ -147,11 +147,22 @@
   P.gambarCover = (p, jenisDok, gaya) => `Buat gambar ilustrasi latar untuk sampul ${jenisDok} dengan tema: ${p.judul}. ${(p.kartu || {}).lokus ? 'Lokus: ' + p.kartu.lokus + '.' : ''}\nKetentuan teknis:\n- Orientasi tegak (potret), rasio A4 (1:1,414), resolusi setinggi mungkin.\n- JANGAN ada teks, huruf, angka, logo, atau tanda air di dalam gambar.\n- Sisakan area tenang (langit/latar polos) di sepertiga atas dan seperlima bawah untuk judul dan logo.\n- Gaya: ${gaya || 'fotografis realistis, pencahayaan lembut, warna tenang'}.\n- Ini ilustrasi, bukan dokumentasi lapangan: hindari wajah orang yang bisa dikenali.`;
 
   // ------------------------------------------------------------------
-  P.review = (p, profil, ctx) => kepala(p, `Review naskah jurnal memakai rubrik ${profil.nama}.`) +
-    `\nKRITERIA\n${(profil.aturan.kriteria || []).map((k, i) => `${i + 1}. ${k}`).join('\n')}\n\nPILIHAN REKOMENDASI: ${(profil.aturan.rekomendasi || []).join(' / ')}\n` +
-    (ctx.catatan ? `\nCATATAN AWAL REVIEWER (pertahankan sudut pandang ini)\n${ctx.catatan}\n` : '') +
-    `\nNASKAH (atau ringkasan naskah)\n${ctx.naskah || '[tempel naskah di sini]'}\n` + aturan({ kartu: { bahasa: 'en' } }) +
-    format('## Summary\n...\n## Criterion 1\n...\n## Criterion 2\n...\n(... satu bagian per kriteria ...)\n## Major comments\n1. ...\n## Minor comments\n1. ...\n## Recommendation\n<salah satu pilihan>');
+  P.review = (p, profil, ctx) => {
+    const a = profil.aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; const ped = a.pedoman || [];
+    const bhs = a.bahasaLaporan === 'id' ? 'Bahasa Indonesia' : 'English';
+    let isi = '## Summary\n<ringkasan artikel: pertanyaan riset, data, metode, temuan utama>\n';
+    q.forEach((x, i) => { isi += `## Q${i + 1}: <salah satu: ${x.opsi.join(' / ')}>\n<penjelasan jawaban; bila No/Partly, uraikan secara spesifik cara penulis memperbaikinya>\n`; });
+    k.forEach((x, i) => { isi += `## Criterion ${i + 1}\n<komentar untuk: ${x}>\n`; });
+    isi += '## Points that must be addressed\n1. ...\n## Additional suggestions\n1. ...\n## Citations\n<DOI atau PMID karya yang Anda rujuk dalam laporan, satu per baris; kosongkan bila tidak ada>\n## Recommendation\n<salah satu: ' + (a.rekomendasi || []).join(' / ') + '>';
+    return kepala(p, `Review naskah jurnal memakai profil ${profil.nama}.`) +
+      `\nBAHASA LAPORAN: seluruh isi jawaban WAJIB dalam ${bhs}, termasuk judul bagian. Jangan mencampur bahasa.\n` +
+      (ped.length ? `\nPEDOMAN REVIEWER (ikuti sebagai cara menulis; JANGAN dikutip, diringkas, atau dibahas di dalam laporan)\n${ped.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n` : '') +
+      (q.length ? `\nKUESIONER FORMULIR (jawab tiap pertanyaan dengan satu pilihan persis seperti tertulis)\n${q.map((x, i) => `Q${i + 1}. ${x.teks} [${x.opsi.join(' / ')}]`).join('\n')}\n` : '') +
+      (k.length ? `\nBAGIAN LAPORAN\n${k.map((x, i) => `${i + 1}. ${x}`).join('\n')}\n` : '') +
+      (a.instruksiLaporan ? `\nINSTRUKSI LAPORAN DARI JURNAL\n${a.instruksiLaporan}\n` : '') +
+      (ctx.catatan ? `\nCATATAN AWAL REVIEWER (pertahankan sudut pandang ini)\n${ctx.catatan}\n` : '') +
+      `\nNASKAH (atau ringkasan naskah)\n${ctx.naskah || '[tempel naskah di sini]'}\n` + aturan({ kartu: { bahasa: a.bahasaLaporan === 'id' ? 'id' : 'en' } }) + format(isi);
+  };
   P.ekstrakProfil = (jenis) => `MODE DASHBOARD | MRK Academic Studio\nTugas: Ekstrak profil templat dari dokumen panduan (author guideline / panduan hibah / reviewer guideline) yang saya lampirkan.\nKeluarkan JSON valid saja dengan struktur:\n{\n "nama": "...", "penerbit": "...", "jenis": "${jenis || 'jurnal'}",\n "aturan": {\n  "bahasa": "en|id",\n  "abstrak": {"jenis": "biasa|terstruktur", "batasKata": 250, "komponen": []},\n  "kataKunci": {"min": 4, "max": 6},\n  "batasKata": {"min": 0, "max": 0},\n  "referensi": {"gaya": "APA7|Harvard|Emerald|Vancouver|lainnya", "min": 0, "max": 0},\n  "deklarasi": [],\n  "bagianTetap": [],\n  "kriteria": [], "rekomendasi": [], "kebijakanAI": "boleh|tidak|periksa"\n },\n "format": {"kertas": "A4", "margin": [2.54,2.54,2.54,2.54], "font": "Times New Roman", "ukuran": 12, "spasi": 2},\n "catatan": "hal penting lain dari panduan"\n}\nIsi hanya yang tertulis di panduan; kosongkan yang tidak disebut.` + format('{ ...JSON... }');
 
   // ------------------------------------------------------------------

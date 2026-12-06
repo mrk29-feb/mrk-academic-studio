@@ -35,6 +35,8 @@
     if (!b.templat) b.templat = salin(D.TEMPLAT);
     else D.TEMPLAT.forEach((t) => { if (!b.templat.some((x) => x.id === t.id) && !(b.templatDihapus || []).includes(t.id)) b.templat.push(salin(t)); });
     if (!b.templatDihapus) b.templatDihapus = [];
+    // perbarui salinan templat bawaan bila versi bawaannya lebih baru
+    D.TEMPLAT.forEach((t) => { const i = b.templat.findIndex((x) => x.id === t.id); if (i >= 0 && b.templat[i].bawaan && (t.rev || 1) > (b.templat[i].rev || 1)) b.templat[i] = salin(t); });
     if (!b.tim) b.tim = [];
     if (!b.aturan) b.aturan = {};
     if (!b.harga) b.harga = [];
