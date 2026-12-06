@@ -153,6 +153,7 @@
     let isi = '## Summary\n<ringkasan artikel: pertanyaan riset, data, metode, temuan utama>\n';
     q.forEach((x, i) => { isi += `## Q${i + 1}: <salah satu: ${x.opsi.join(' / ')}>\n<penjelasan jawaban; bila No/Partly, uraikan secara spesifik cara penulis memperbaikinya>\n`; });
     k.forEach((x, i) => { isi += `## Criterion ${i + 1}\n<komentar untuk: ${x}>\n`; });
+    (a.halaman || []).forEach((h) => (h.kolom || []).forEach((kk) => { if (kk.sumber === 'claude') isi += `## Field: ${kk.label}\n<${kk.petunjuk || 'isi kolom ini'}${kk.opsi ? ' (pilih: ' + kk.opsi.map((o) => o.nilai || o).join(' / ') + ')' : ''}>\n`; }));
     isi += '## Points that must be addressed\n1. ...\n## Additional suggestions\n1. ...\n## Citations\n<DOI atau PMID karya yang Anda rujuk dalam laporan, satu per baris; kosongkan bila tidak ada>\n## Recommendation\n<salah satu: ' + (a.rekomendasi || []).join(' / ') + '>';
     return kepala(p, `Review naskah jurnal memakai profil ${profil.nama}.`) +
       `\nBAHASA LAPORAN: seluruh isi jawaban WAJIB dalam ${bhs}, termasuk judul bagian. Jangan mencampur bahasa.\n` +

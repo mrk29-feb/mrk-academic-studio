@@ -289,7 +289,7 @@
 
     // ---------------- REVIEW ----------------
     {
-      id: 'rev-f1000', rev: 2, jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'guideline', bawaan: true,
+      id: 'rev-f1000', rev: 3, jenis: 'review', nama: 'F1000Research (reviewer)', penerbit: 'F1000', induk: null, sumber: 'guideline', bawaan: true,
       catatan: 'Formulir Peer Review F1000Research: kuesioner 6 pertanyaan + satu kolom laporan lengkap + rekomendasi. Pedoman sikap reviewer (handbook Bapak) dimasukkan sebagai pedoman internal: dikirim ke Claude, tidak dicetak.',
       aturan: { kebijakanAI: 'periksa', bahasaLaporan: 'en', rekomendasi: ['Approved', 'Approved with Reservations', 'Not Approved'],
         pertanyaan: [
@@ -301,7 +301,20 @@
           { teks: 'Are the conclusions drawn adequately supported by the results?', opsi: ['Yes', 'No', 'Partly'] }
         ],
         instruksiLaporan: 'Please provide a full report, including a summary of the article and expanding on your answers to the questions above. In particular, if you answered "no" or "partly" to any of the questions, please give constructive and specific details as to how the authors can address any criticisms. Please indicate clearly which points must be addressed to make the article scientifically sound.',
-        kriteria: [], pedoman: [] },
+        kriteria: [], pedoman: [],
+        // Halaman formulir situs (urut). sumber: 'otomatis:<data>' | 'claude' | 'bapak'. ingat: nilai terakhir dipakai lagi di review berikutnya.
+        halaman: [
+          { judul: 'Your Report', kolom: [
+            { id: 'kuesioner', label: 'Questionnaire', jenis: 'kuesioner', sumber: 'otomatis:kuesioner' },
+            { id: 'laporan', label: 'Full report', jenis: 'teks', sumber: 'otomatis:laporan', wajib: true },
+            { id: 'sitasi', label: 'Add Citation (PMID or DOI)', jenis: 'teks', sumber: 'otomatis:sitasi' }] },
+          { judul: 'Article Approval Status', kolom: [
+            { id: 'status', label: 'Please select one status', jenis: 'pilihan', sumber: 'otomatis:rekomendasi', wajib: true, opsi: [
+              { nilai: 'Approved', ket: 'No or only minor changes are required. The experimental design, including controls and methods, is adequate; results are presented accurately and the conclusions are justified and supported by the data.' },
+              { nilai: 'Approved with Reservations', ket: 'The article does not have full academic merit in its current version, but the criticisms could be addressed with small, or specific, sometimes more significant revisions.' },
+              { nilai: 'Not Approved', ket: 'By selecting this status you are confirming that the article requires further mandatory revisions before it can be considered to be fully scientifically valid.' }] },
+            { id: 'area', label: 'Your area(s) of research', jenis: 'teks', sumber: 'bapak', wajib: true, ingat: true, petunjuk: 'Please state your area(s) of expertise (e.g. immunogenetics, endocrine disorders, single-cell technologies), particularly if you feel that you are able to assess only certain aspects of this article.' }] }
+        ] },
       format: {}
     },
     {
