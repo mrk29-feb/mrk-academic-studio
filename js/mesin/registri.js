@@ -142,21 +142,63 @@
   R.tampil = (sel, bahasa) => {
     const s = String(sel == null ? '' : sel);
     if (bahasa !== 'id') return s;
-    return s.replace(/(-?\d+)\.(\d+)/g, '$1,$2');
+    return s.replace(/(^|[^A-Za-z\d.,])(-?\d+)\.(\d+)(?![.\d])/g, '$1$2,$3'); // kode seperti X1.1 atau 1.2.3 tidak diubah
   };
+
+  // ------------------------------------------------------------------
+  // KEBUTUHAN TABEL & GAMBAR dari jawaban Claude
+  // [TABEL BARU: Judul | isi yang dibutuhkan]  (opsional diikuti tabel markdown, ditutup [/TABEL])
+  // [GAMBAR BARU: Judul | apa yang ditampilkan]
+  // Penanda diganti [TABEL Tn] / [GAMBAR GBR-n]; tabel tanpa isi berstatus "menunggu" sampai penulis mengisinya.
+  // ------------------------------------------------------------------
+  const RE_BARU = /^\s*\[(TABEL|TABLE|GAMBAR|FIGURE)\s+(?:BARU|NEW)\s*[:\-–]\s*([^\]]+)\]\s*$/i;
+  R.olahKebutuhan = (reg, teks, meta) => {
+    const m = meta || {}; reg.tabel = reg.tabel || []; reg.gambar = reg.gambar || [];
+    const baris = String(teks || '').split('\n'); const keluar = []; const baru = [];
+    for (let i = 0; i < baris.length; i++) {
+      const mk = baris[i].match(RE_BARU); if (!mk) { keluar.push(baris[i]); continue; }
+      const bag = mk[2].split('|').map((x) => x.trim()); const judul = bag[0].replace(/^(Tabel|Table|Gambar|Figure)\s*[\d.]*\s*[:.]?\s*/i, ''); const ket = bag.slice(1).join(' | ');
+      if (/^(TABEL|TABLE)$/i.test(mk[1])) {
+        // tabel isi langsung: baris berikutnya berupa tabel (| a | b | atau tab), sampai [/TABEL] atau baris kosong setelah tabel
+        let j = i + 1; while (j < baris.length && !baris[j].trim()) j++;
+        const isi = []; let ditutup = false;
+        if (j < baris.length && (/^\s*\|/.test(baris[j]) || /\t/.test(baris[j]))) {
+          while (j < baris.length) { const x = baris[j]; if (/^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(x)) { ditutup = true; j++; break; } if (!x.trim()) break; isi.push(x); j++; }
+          if (!ditutup) { let k2 = j; while (k2 < baris.length && !baris[k2].trim()) k2++; if (k2 < baris.length && /^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(baris[k2])) j = k2 + 1; }
+          i = j - 1;
+        } else if (j < baris.length && /^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(baris[j])) i = j;
+        const rows = isi.length ? U.parseTabel(isi.join('\n')) : [];
+        const t = R.buatTabel(reg, rows, { judul, sumber: rows.length ? (m.bahasa === 'en' ? 'Author’s compilation' : 'Diolah penulis') : '', bab: m.bab || '' });
+        t.kebutuhan = ket; t.unit = m.unit || ''; t.status = rows.length ? 'terisi' : 'menunggu'; t.jenis = t.jenis || (rows.length ? 'lain' : 'output');
+        keluar.push(`[TABEL ${t.id}]`); baru.push({ jenis: 'tabel', id: t.id, judul, terisi: !!rows.length });
+      } else {
+        const g = { id: R.idBaru(reg, 'GBR-', 'gambar'), judul, sumber: '', keterangan: ket, kebutuhan: ket, unit: m.unit || '', bab: m.bab || '' };
+        reg.gambar.push(g); keluar.push(`[GAMBAR ${g.id}]`); baru.push({ jenis: 'gambar', id: g.id, judul, terisi: false });
+      }
+    }
+    return { teks: keluar.join('\n'), baru };
+  };
+  // daftar tabel/gambar yang dirujuk sebuah teks beserta statusnya
+  R.dirujuk = (reg, teks) => {
+    const out = []; const t = String(teks || '');
+    (t.match(/^\s*\[(?:TABEL|TABLE)\s+[^\]]+\]\s*$/gim) || []).forEach((x) => { const id = x.replace(/^\s*\[(TABEL|TABLE)\s+|\]\s*$/gi, '').trim(); const tb = (reg.tabel || []).find((z) => z.id === id); out.push({ jenis: 'tabel', id, ada: !!tb, terisi: !!(tb && tb.baris.length), obj: tb }); });
+    (t.match(/^\s*\[(?:GAMBAR|FIGURE)\s+[^\]]+\]\s*$/gim) || []).forEach((x) => { const id = x.replace(/^\s*\[(GAMBAR|FIGURE)\s+|\]\s*$/gi, '').trim(); const g = (reg.gambar || []).find((z) => z.id === id); out.push({ jenis: 'gambar', id, ada: !!g, terisi: !!(g && g.data), obj: g }); });
+    return out;
+  };
+  R.menunggu = (reg) => (reg.tabel || []).filter((t) => !t.baris.length).map((t) => ({ jenis: 'tabel', id: t.id, obj: t })).concat((reg.gambar || []).filter((g) => !g.data).map((g) => ({ jenis: 'gambar', id: g.id, obj: g })));
 
   // Ringkas registri untuk prompt
   R.untukPrompt = (reg, opsi) => {
     const o = opsi || {}; const out = [];
     (reg.tabel || []).forEach((t) => {
-      out.push(`[TABEL ${t.id}] ${t.judul || ''}${t.sumber ? ' (sumber: ' + t.sumber + ')' : ''}`);
+      out.push(`[TABEL ${t.id}] ${t.judul || ''}${t.sumber ? ' (sumber: ' + t.sumber + ')' : ''}${t.baris.length ? '' : ' (BELUM DIISI penulis: cukup tempatkan [TABEL ' + t.id + '], jangan menulis atau mengarang isinya)'}`);
       t.baris.slice(0, o.maksBaris || 40).forEach((r) => out.push('  ' + r.join(' | ')));
       if (t.catatan) out.push('  Catatan: ' + t.catatan);
     });
     if ((reg.nilai || []).length) { out.push('[NILAI KUNCI]'); reg.nilai.forEach((n) => out.push(`  ${n.id}: ${n.label} = ${n.nilai}${n.satuan ? ' ' + n.satuan : ''}`)); }
     const hs = R.ringkasHipotesis(reg); if (hs.length) { out.push('[KEPUTUSAN HIPOTESIS DARI REGISTRI]'); hs.forEach((h) => out.push(`  ${h.id}: ${h.pernyataan} → ${h.status}${!isNaN(h.koef) ? ' (koef ' + h.koef + (isNaN(h.p) ? '' : ', p ' + h.p) + ')' : ''}`)); }
     if ((reg.rekomendasi || []).length) { out.push('[REKOMENDASI]'); reg.rekomendasi.forEach((r) => out.push(`  ${r.id}: ${r.judul}${r.isi ? ': ' + r.isi : ''}`)); }
-    if ((reg.gambar || []).length) { out.push('[GAMBAR]'); reg.gambar.forEach((g) => out.push(`  ${g.id}: ${g.judul}${g.keterangan ? ' (' + g.keterangan + ')' : ''}`)); }
+    if ((reg.gambar || []).length) { out.push('[GAMBAR]'); reg.gambar.forEach((g) => out.push(`  ${g.id}: ${g.judul}${g.keterangan ? ' (' + g.keterangan + ')' : ''}${g.data ? '' : ' [gambar menyusul dari penulis]'}`)); }
     return out.join('\n');
   };
 

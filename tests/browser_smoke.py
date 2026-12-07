@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     sel.fill('===MULAI===\nKalimantan Timur berada pada koridor BIMP-EAGA — namun belum ada layanan langsung. Penelitian ini akan dilakukan di Balikpapan dengan skor 0.8984 dan 0.7777 menurut data.\n\n[TABEL T1]\n\n[GAMBAR GBR-1]\n\nDi era globalisasi, konektivitas penting')
     page.click('text=Terima sebagai draf'); page.wait_for_timeout(400)
     t = page.inner_text('#main'); cek('terpotong' in t, 'deteksi jawaban terpotong'); cek('Tanda pisah panjang' in t, 'lint tanda pisah'); cek('0.7777 tidak ditemukan' in t, 'angka asing terdeteksi')
-    page.locator('[data-ui^="tempel."]').fill('konektivitas penting bagi daerah. Kalimat lanjutan selesai.\n===SELESAI==='); page.click('button:has-text("Sambungkan sebagai lanjutan")'); page.wait_for_timeout(300)
+    page.locator('[data-ui^="tempel."]').fill('konektivitas penting bagi daerah. Kalimat lanjutan selesai.\n===SELESAI==='); page.click('button:has-text("Tambahkan di akhir draf")'); page.wait_for_timeout(300)
     cek('Kalimat lanjutan selesai' in page.locator('textarea.teks').input_value(), 'sambung lanjutan')
     page.locator('button:has-text("Catat dan lanjut")').first.click(); page.wait_for_timeout(300); cek(page.locator('.temuan.dilewati').count() >= 1, 'catat dan lanjut')
     # tahap → akhir

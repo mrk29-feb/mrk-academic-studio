@@ -52,7 +52,8 @@
         if (!t) { out.push(E.para(`[TABEL ${b.id}: tidak ada di registri]`, { run: { color: 'C00000' } })); return; }
         ctx.nTabel = (ctx.nTabel || 0) + 1; const lbl = labelNomor(ctx.labelTabel, ctx.bab, ctx.nTabelBab != null ? ++ctx.nTabelBab : ctx.nTabel);
         out.push(new x.Paragraph({ style: 'KeteranganTabel', keepNext: true, alignment: ctx.tengahKeterangan ? x.AlignmentType.CENTER : x.AlignmentType.LEFT, children: [E.run(lbl + ' ', { bold: true }), E.run(t.judul || '', { bold: !!ctx.tengahKeterangan })], spacing: { before: 120, after: 60 } }));
-        out.push(E.tabel(t, ctx));
+        if (!t.baris.length) out.push(new x.Table({ width: { size: 100, type: x.WidthType.PERCENTAGE }, rows: [new x.TableRow({ children: [new x.TableCell({ shading: { type: x.ShadingType.CLEAR, color: 'auto', fill: 'FFF4CE' }, margins: { top: 400, bottom: 400, left: 200, right: 200 }, children: [new x.Paragraph({ alignment: x.AlignmentType.CENTER, children: [E.run(`[${t.id}] Tabel belum diisi${t.kebutuhan ? ': ' + t.kebutuhan : ''}`, { italics: true, color: '7F6000' })] })] })] })] }));
+        else out.push(E.tabel(t, ctx));
         if (t.catatan || t.sumber) out.push(E.para((t.catatan ? (ctx.bahasa === 'id' ? 'Catatan: ' : 'Note(s): ') + t.catatan + ' ' : '') + (t.sumber ? (ctx.bahasa === 'id' ? 'Sumber: ' : 'Source(s): ') + t.sumber : ''), { run: { size: pt(9) }, setelah: 160 }));
         ctx.daftarTabel.push(lbl + ' ' + (t.judul || ''));
         return;

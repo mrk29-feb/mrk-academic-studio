@@ -100,6 +100,9 @@
     t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri)); // semua bagian: angka berpresisi wajib ada di registri
     const n = U.kata(u.draf);
     if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '' });
+    const tg = MAS.registri.dirujuk(p.registri, u.draf); const belum = tg.filter((x) => x.ada && !x.terisi); const hilang = tg.filter((x) => !x.ada);
+    if (belum.length) t.push({ tingkat: 'kuning', kode: 'tabel-gambar-menunggu', pesan: `${belum.length} tabel/gambar di bagian ini belum diisi. Isi lewat kotak "Tabel & gambar bagian ini".`, cuplikan: belum.map((x) => x.id + ' ' + ((x.obj && x.obj.judul) || '')).join('; ') });
+    if (hilang.length) t.push({ tingkat: 'kuning', kode: 'tabel-gambar-hilang', pesan: `${hilang.length} penanda tabel/gambar tidak ada di registri.`, cuplikan: hilang.map((x) => x.id).join('; ') });
     if (/\[PERLU DATA/i.test(u.draf)) t.push({ tingkat: 'kuning', kode: 'perlu-data', pesan: 'Masih ada penanda [PERLU DATA].', cuplikan: (u.draf.match(/\[PERLU DATA[^\]]*\]/i) || [''])[0] });
     if (u.kunci === 'abstrak' && k.templat.aturan && k.templat.aturan.abstrak) {
       const ab = k.templat.aturan.abstrak;
