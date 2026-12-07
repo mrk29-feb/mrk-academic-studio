@@ -17,7 +17,14 @@
   S.toast = (pesan, galat) => { const t = document.createElement('div'); t.className = 'toast' + (galat ? ' galat' : ''); t.textContent = pesan; $('#toasts').appendChild(t); setTimeout(() => t.remove(), galat ? 6000 : 3200); };
   S.salin = async (teks, pesan) => { try { await navigator.clipboard.writeText(teks); S.toast(pesan || 'Disalin ke papan klip.'); } catch (e) { const ta = document.createElement('textarea'); ta.value = teks; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); S.toast(pesan || 'Disalin.'); } };
   S.bacaBerkas = (file, sebagai) => new Promise((ok, gagal) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = gagal; if (sebagai === 'teks') r.readAsText(file); else if (sebagai === 'url') r.readAsDataURL(file); else r.readAsArrayBuffer(file); });
-  S.pilihBerkas = (accept, banyak) => new Promise((ok) => { const i = document.createElement('input'); i.type = 'file'; i.accept = accept || ''; i.multiple = !!banyak; i.onchange = () => ok([...i.files]); i.click(); });
+  S.pilihBerkas = (accept, banyak) => new Promise((ok) => {
+    // selesai juga saat dialog dibatalkan, agar tombol pemanggil tidak terkunci
+    let beres = false; const selesai = (v) => { if (beres) return; beres = true; window.removeEventListener('focus', fokus); ok(v); };
+    const i = document.createElement('input'); i.type = 'file'; i.accept = accept || ''; i.multiple = !!banyak;
+    i.onchange = () => selesai([...i.files]); i.addEventListener('cancel', () => selesai([]));
+    const fokus = () => setTimeout(() => { if (!i.files || !i.files.length) selesai([]); }, 800);
+    setTimeout(() => window.addEventListener('focus', fokus), 300); i.click();
+  });
   S.ukuranGambar = (url) => new Promise((ok) => { const im = new Image(); im.onload = () => ok({ w: im.naturalWidth, h: im.naturalHeight }); im.onerror = () => ok({ w: 0, h: 0 }); im.src = url; });
   S.kecilkanGambar = async (url, maks) => { const uk = await S.ukuranGambar(url); const m = maks || 2400; if (Math.max(uk.w, uk.h) <= m) return { data: url, w: uk.w, h: uk.h }; const s = m / Math.max(uk.w, uk.h); const c = document.createElement('canvas'); c.width = Math.round(uk.w * s); c.height = Math.round(uk.h * s); const im = await MAS.ekspor.muatGambar(url); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); return { data: c.toDataURL(/png/.test(url.slice(0, 30)) ? 'image/png' : 'image/jpeg', 0.9), w: c.width, h: c.height }; };
   S.ambilJalur = (o, jalur) => jalur.split('.').reduce((a, k) => (a == null ? a : a[k]), o);
@@ -163,8 +170,20 @@
   A.imporScite = async (el) => {
     const [f] = await S.pilihBerkas('.docx,.txt,.md'); if (!f) return;
     let teks; if (/\.docx$/i.test(f.name)) { const d = await U.bacaDocx(await S.bacaBerkas(f)); teks = U.blokKeTeks(d.blok); } else teks = await S.bacaBerkas(f, 'teks');
-    const h = MAS.pustaka.imporScite(teks, f.name.replace(/\.[^.]+$/, ''), el.dataset.kode || '');
-    if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di berkas ini.', true); return; }
+    return S.prosesScite(teks, f.name.replace(/\.[^.]+$/, ''), el.dataset.kode || '', el.dataset.x);
+  };
+  // tempel teks hasil Scite langsung (per kode rencana)
+  A.tempelScite = async (el) => {
+    const kunci = String(el.dataset.kode || '').replace(/\./g, '_'); const teks = ((S.ui.tempelScite || {})[kunci] || '').trim();
+    if (!teks) { S.toast('Tempel dulu hasil pencarian Scite di kotak ini.', true); return; }
+    const ok = await S.prosesScite(teks, 'Scite ' + (el.dataset.kode || 'tempel'), el.dataset.kode || '', el.dataset.x);
+    if (ok) { S.ui.tempelScite[kunci] = ''; (S.ui.bukaTempel || {})[kunci] = false; S.render(); }
+  };
+  A.bukaTempelScite = (el) => { const k = String(el.dataset.kode || '').replace(/\./g, '_'); S.ui.bukaTempel = S.ui.bukaTempel || {}; S.ui.bukaTempel[k] = !S.ui.bukaTempel[k]; S.render(); };
+  S.prosesScite = async (teks, label, kodeDefault, pid) => {
+    const el = { dataset: { kode: kodeDefault, x: pid } };
+    const h = MAS.pustaka.imporScite(teks, label, el.dataset.kode || '');
+    if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di teks ini.', true); return false; }
     h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;
     if (p) {
@@ -174,7 +193,7 @@
       (p.rencanaRef || []).forEach((x) => { if (kodeDiimpor.has(x.kode)) x.status = 'diimpor'; });
       await St.simpanProyek(p);
     }
-    S.ui.hasilImpor = h; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.`); S.render();
+    S.ui.hasilImpor = h; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.`); S.render(); return true;
   };
   A.tambahAPA = async () => {
     const t = prompt('Tempel satu atau beberapa entri APA (satu per baris):'); if (!t) return;

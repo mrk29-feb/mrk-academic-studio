@@ -26,9 +26,16 @@ with sync_playwright() as pw:
     cek(page.locator('text=Salin batch Scite 1').count() == 1, 'batch Scite tersedia')
     page.click('text=Salin batch Scite 1'); page.wait_for_timeout(200); cek('B1.2.' in page.evaluate('navigator.clipboard.readText()'), 'isi batch berkode')
     open('/tmp/scite_b12.txt', 'w').write(SCITE)
-    with page.expect_file_chooser() as fc: page.locator('button[data-kode="B1.2"]').click()
+    with page.expect_file_chooser() as fc: page.locator('button[data-kode="B1.2"][data-a="imporScite"]').click()
     fc.value.set_files('/tmp/scite_b12.txt'); page.wait_for_timeout(800)
     cek(page.evaluate("MAS_UI.p().rencanaRef.find(x=>x.kode==='B1.2').status") == 'diimpor', 'impor per kode menandai rencana')
+    # batal pilih berkas: tombol harus bisa diklik lagi
+    with page.expect_file_chooser() as fc: page.locator('button[data-kode="B1.5"][data-a="imporScite"]').click()
+    page.wait_for_timeout(500); page.evaluate("window.dispatchEvent(new Event('focus'))"); page.wait_for_timeout(1300)
+    cek(not page.locator('button[data-kode="B1.5"][data-a="imporScite"]').is_disabled(), 'tombol impor aktif lagi setelah batal')
+    # tempel hasil langsung
+    page.locator('button[data-kode="B1.5"][data-a="bukaTempelScite"]').click(); page.fill('[data-ui="tempelScite.B1_5"]', SCITE.replace('B1.2.', 'B1.5.')); page.click('text=Proses tempelan B1.5'); page.wait_for_timeout(500)
+    cek(page.evaluate("MAS_UI.p().rencanaRef.find(x=>x.kode==='B1.5').status") == 'diimpor', 'tempel hasil Scite per kode')
     cek(page.locator('text=B1.2').count() >= 1 and 'kurang' in page.inner_text('#main'), 'peta cakupan tampil')
     # naskah: pilih referensi & kasus dengan dataset
     u = page.evaluate("MAS_UI.p().unit.find(x=>x.kodeRef==='B1.2').id"); page.evaluate(f"MAS_UI.ui.unit={{}};MAS_UI.ui.unit['{pid}']='{u}'")
