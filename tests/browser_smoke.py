@@ -28,14 +28,15 @@ with sync_playwright() as pw:
     # proyek riset baru
     page.goto(BASE + '#/baru/riset'); page.fill('[data-ui="baru.judul"]', 'Konektivitas Maritim Kalimantan Timur'); page.click('.chip >> text=Muhammad'); page.click('text=Buat proyek'); page.wait_for_selector('text=Prompt ideasi')
     cek('RISET HIBAH PRO' in page.inner_text('#main'), 'ideasi memakai Project RISET HIBAH PRO')
-    page.fill('[data-p="ideasi.jawaban"]', '===MULAI===\n### KANDIDAT 1\nJudul: Formulasi Instrumen Konektivitas Maritim\nRumusan masalah: x\n### KANDIDAT 2\nJudul: Alternatif\n===SELESAI==='); page.click('text=Urai kandidat'); page.wait_for_selector('text=Pilih kandidat ini', state='attached')
+    page.fill('[data-p="ideasi.jawaban"]', '===MULAI===\n### KANDIDAT 1\nJudul: Maritime Connectivity AHP Stakeholder Kalimantan\nRumusan masalah: x\n### KANDIDAT 2\nJudul: Alternatif\n===SELESAI==='); page.click('text=Urai kandidat'); page.wait_for_selector('text=Pilih kandidat ini', state='attached')
     page.on('dialog', lambda d: d.accept())
     page.click('details summary >> nth=0'); page.click('text=Pilih kandidat ini >> nth=0'); page.wait_for_timeout(300)
     # referensi: setujui saran
     url = page.url; pid = url.split('/proyek/')[1].split('/')[0]
     page.goto(BASE + f'#/proyek/{pid}/referensi'); page.wait_for_timeout(300)
-    n = page.locator('text=Setujui').count(); cek(n > 0, f'saran referensi dari Pustaka Global ({n})')
-    for i in range(min(5, n)): page.locator('text=Setujui').first.click(); page.wait_for_timeout(150)
+    btn = page.locator('button[data-a="tambahKePool"]'); n = btn.count(); cek(n > 0, f'saran referensi dari Pustaka Global ({n})')
+    if n: page.click('summary:has-text("Saran lain")')
+    for i in range(min(5, n)): page.locator('button[data-a="tambahKePool"]').first.click(); page.wait_for_timeout(150); page.click('summary:has-text("Saran lain")') if page.locator('summary:has-text("Saran lain")').count() and not page.locator('button[data-a="tambahKePool"]').first.is_visible() else None
     # registri
     page.goto(BASE + f'#/proyek/{pid}/registri'); page.fill('[data-ui="tempelTabel"]', 'Simpul\tSkor\nBalikpapan\t0.8984\nMaloy\t0.5807'); page.fill('[data-ui="judulTabel"]', 'Skor kesiapan'); page.click('text=Tambah dari tempelan'); page.wait_for_timeout(300)
     page.click('text=+ Nilai'); page.wait_for_timeout(200); page.fill('[data-p="registri.nilai.0.label"]', 'Skor kesiapan Balikpapan'); page.fill('[data-p="registri.nilai.0.nilai"]', '0,8984')

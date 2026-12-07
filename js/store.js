@@ -6,7 +6,7 @@
   'use strict';
   const NAMA_DB = 'mrk_academic_studio';
   const S = { db: null, mode: 'idb' };
-  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang'];
+  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev'];
 
   S.buka = () => new Promise((resolve) => {
     try {
@@ -47,6 +47,7 @@
     if (!b.peta) b.peta = {};
     if (!b.aturanPelajaran) b.aturanPelajaran = [];
     if (!b.bidang) b.bidang = D.BIDANG.slice();
+    if ((b.bidangRev || 1) < 2) { D.BIDANG.forEach((x) => { if (!b.bidang.includes(x)) b.bidang.push(x); }); b.bidangRev = 2; }
     return b;
   };
   S.simpanBank = async (bank, kunci) => { for (const k of (kunci ? [].concat(kunci) : BANK_KUNCI)) await S.simpan('bank', k, bank[k]); };

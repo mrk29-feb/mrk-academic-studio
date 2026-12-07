@@ -72,6 +72,11 @@
   // ------------------------------------------------------------------
   P.outline = (p, ctx) => {
     const unit = p.unit.filter((u) => !u.tanpaDraf);
+    if (p.jenis === 'buku' && p.kartu.jenisBuku === 'ajar') {
+      const k = p.kartu; const pk = P.versiPerangkat(p);
+      const isi = `BAB 1 | Judul bab | Teknik analisis yang dipraktikkan | Perangkat lunak (pilih dari: ${Object.values(pk).join('; ')})\nBAB 2 | ...\n...`;
+      return kepala(p, `Susun kerangka buku ajar / modul praktikum: ${k.jumlahBab} bab. Setiap bab mengajarkan satu teknik analisis dengan subbab tetap (tujuan, konsep dan rumus, contoh kasus dan dataset, langkah di perangkat lunak, interpretasi output, latihan soal, rangkuman). Urutkan dari teknik dasar ke lanjut. Satu bab boleh memakai lebih dari satu perangkat lunak bila relevan.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + aturan(p) + format(isi);
+    }
     if (p.jenis === 'buku') {
       const k = p.kartu;
       const isi = `BAB 1 | Judul bab | Fungsi argumentatif | Pertanyaan kunci\n- A. Judul subbab\n- B. Judul subbab\n- C. Judul subbab\nBAB 2 | ...\n...`;
@@ -93,13 +98,20 @@
     const t = U.bacaJawaban(teks).teks; const out = []; let kini = null;
     t.split('\n').forEach((b) => {
       const m = b.match(/^\s*BAB\s+(\d+)\s*\|\s*([^|]+)(?:\|\s*([^|]*))?(?:\|\s*(.*))?$/i);
-      if (m) { kini = { n: Number(m[1]), judul: m[2].trim(), fungsi: (m[3] || '').trim(), pertanyaan: (m[4] || '').trim(), sub: [] }; out.push(kini); return; }
+      if (m) { kini = { n: Number(m[1]), judul: m[2].trim(), fungsi: (m[3] || '').trim(), pertanyaan: (m[4] || '').trim(), sub: [] }; kini.perangkat = Object.keys(root.MAS_DATA.PERANGKAT).filter((x) => new RegExp(x === 'smartpls' ? 'smart\\s*pls' : x, 'i').test(kini.pertanyaan)); out.push(kini); return; }
       const s = b.match(/^\s*[-*]\s*([A-Z])\.\s+(.+)$/); if (s && kini) kini.sub.push(s[2].trim());
     });
     return out;
   };
 
   // ------------------------------------------------------------------
+  P.versiPerangkat = (p) => Object.assign({}, root.MAS_DATA.PERANGKAT, (p.kartu && p.kartu.versiPerangkat) || {});
+  const KHUSUS_AJAR = {
+    tujuan: 'Tulis 3 sampai 5 tujuan pembelajaran terukur dengan kata kerja operasional, dalam bentuk butir "- ".',
+    konsep: 'Jelaskan konsep, asumsi, dan rumus inti. Tulis rumus dalam teks biasa yang mudah disalin (misalnya Y = b0 + b1X1 + e), lalu jelaskan setiap simbol. Dukung klaim konseptual dengan sitasi dari daftar referensi.',
+    latihan: 'Tulis 3 sampai 5 soal: campuran soal konsep dan soal praktik yang memakai dataset bab ini. Akhiri dengan "### Kunci Jawaban" berisi jawaban singkat. Untuk soal praktik yang angkanya bergantung pada output, tulis langkah penyelesaiannya, bukan angka.',
+    rangkuman: 'Tulis rangkuman 4 sampai 7 butir "- " yang merangkum konsep, langkah, dan cara membaca output.'
+  };
   P.draf = (p, u, ctx) => {
     const c = ctx || {};
     const induk = u.induk ? (p.unit.find((x) => x.id === u.induk) || {}).judul : '';
@@ -111,6 +123,16 @@
     if (u.angka) khusus += '\nBagian ini memakai angka. Kutip angka PERSIS seperti registri. Tempatkan tabel dengan baris tersendiri [TABEL Tn]. Jangan mengetik ulang isi tabel. Nyatakan signifikansi dan arah sesuai registri dan keputusan hipotesis.';
     if (c.tahap === 'proposal') khusus += '\nIni tahap PROPOSAL: tulis metode dan jadwal sebagai rencana.';
     if (c.tahap && c.tahap !== 'proposal') khusus += '\nIni laporan tahap realisasi: tulis kegiatan yang sudah dilakukan sebagai realisasi, bukan rencana.';
+    if (u.jenisSub) {
+      const bab = c.bab || {}; const pk = P.versiPerangkat(p); const daftarPk = (bab.perangkat || []).map((x) => pk[x]).filter(Boolean);
+      if (KHUSUS_AJAR[u.jenisSub]) khusus += '\n' + KHUSUS_AJAR[u.jenisSub];
+      if (u.jenisSub === 'kasus') khusus += bab.sumberData === 'bapak'
+        ? `\nGunakan dataset milik penulis yang tercantum di REGISTRI (tabel dataset bab ini). Jelaskan konteks kasus, variabel, dan skala ukurnya. Tempatkan tabel dataset dengan baris [TABEL ${c.idDataset || 'Tn'}].`
+        : '\nBuat kasus kontekstual dan dataset FIKTIF yang realistis (20 sampai 40 baris) yang cocok untuk teknik bab ini. Tulis dataset di antara baris [DATASET] dan [/DATASET], dipisah TAB, baris pertama nama variabel, desimal memakai titik. Sebutkan bahwa data bersifat ilustratif. Jelaskan setiap variabel dan skala ukurnya.';
+      if (u.jenisSub === 'langkah') khusus += `\nTulis langkah analisis untuk perangkat lunak: ${daftarPk.join(', ') || '[PERLU DATA: perangkat lunak bab ini]'}. Buat subjudul "### <nama perangkat>" untuk masing-masing. Langkah bernomor dengan jalur menu persis sesuai versi tersebut (misalnya Analyze > Regression > Linear). Setelah langkah penting, sisipkan baris tersendiri [GAMBAR GBR-${u.nomorBab}.<nomor urut>] lalu satu baris keterangan singkat. Jangan menulis angka hasil.`;
+      if (u.jenisSub === 'interpretasi') khusus += c.adaOutput ? '\nTafsirkan output yang tercantum di REGISTRI (output perangkat lunak yang dijalankan penulis). Kutip angka PERSIS. Jelaskan cara membaca setiap tabel output, keputusan uji, dan maknanya bagi kasus. Tempatkan tabel output dengan baris [TABEL Tn].' : '\nOutput perangkat lunak belum tersedia di registri. Tulis kerangka interpretasi dengan penanda [PERLU DATA: output <nama tabel>] di setiap angka. Jangan mengarang angka.';
+    }
+    if (c.refPilih) khusus += `\nREFERENSI untuk bagian ini sudah dipilih (lihat daftar). Gunakan sebagian besar di antaranya; targetkan sekitar ${c.targetSitasi} sitasi berbeda. Cocokkan klaim dengan temuan Scite yang tercantum.`;
     if (u.audiens) khusus += `\nAudiens dokumen ini: ${u.audiens}. Sesuaikan sudut pandang dan saran tindak lanjut untuk audiens tersebut.`;
     const sebelum = c.sebelum ? `\nAKHIR BAGIAN SEBELUMNYA (untuk kesinambungan, jangan diulang)\n${c.sebelum}\n` : '';
     const outline = u.outline ? `\nOUTLINE BAGIAN INI\n${u.outline}\n` : '';

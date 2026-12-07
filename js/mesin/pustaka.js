@@ -67,7 +67,7 @@
   // ------------------------------------------------------------------
   // IMPOR SCITE: teks penuh (dari DOCX/TXT) → {rekaman[], perbaikan[], statistik}
   // ------------------------------------------------------------------
-  P.imporScite = (teks, label) => {
+  P.imporScite = (teks, label, kodeDefault) => {
     const t = String(teks || '').replace(/\r/g, '');
     const baris = t.split('\n');
     // 1) entri referensi: semua baris setelah judul "References"/"Daftar Pustaka" yang terurai sebagai APA
@@ -75,7 +75,7 @@
     for (const b of baris) {
       const x = b.trim();
       if (/^(references|reference list|daftar pustaka|referensi)\s*:?\s*$/i.test(x) || /^references\s*:/i.test(x)) { diRef = true; const sisa = x.replace(/^references\s*:\s*/i, ''); if (sisa) { const r = P.uraiAPA(sisa); if (r) entri.push(r); } continue; }
-      if (diRef) { const r = P.uraiAPA(x); if (r) entri.push(r); else if (/^[A-Z]\d+\.\s/.test(x)) diRef = false; }
+      if (diRef) { const r = P.uraiAPA(x); if (r) entri.push(r); else if (/^[A-Z]\d+\.\d+[.:]\s/.test(x) || /^[A-Z]\d+\.\s/.test(x)) diRef = false; }
     }
     // 2) satukan per DOI (atau judul)
     const peta = new Map(); const aliasKe = {}; let ganda = 0;
@@ -103,7 +103,7 @@
     diRef = false;
     for (const b of baris) {
       const x = b.trim(); if (!x) continue;
-      const mk = x.match(/^([A-Z]\d+)\.\s+(.*)$/);
+      const mk = x.match(/^([A-Z]\d+\.\d+)[.:]\s+(.*)$/) || x.match(/^([A-Z]\d+)\.\s+(.*)$/); // kode bertitik boleh diikuti ':'; kode tunggal (M1:) tetap pernyataan
       if (mk) { kode = mk[1]; judulKode[kode] = mk[2].slice(0, 160); diRef = false; continue; }
       if (/^references\s*:?/i.test(x)) { diRef = true; continue; }
       if (diRef) continue;
@@ -112,13 +112,13 @@
         const id = idxSitasi[nama(s.nama) + s.tahun + s.akhiran] || idxSitasi[nama(s.nama) + s.tahun];
         const r = id && peta.get(id); if (!r) return;
         r.pernyataan = r.pernyataan || [];
-        if (r.pernyataan.filter((p) => p.kode === kode).length < 4 && !r.pernyataan.some((p) => p.teks === x.slice(0, 420))) { r.pernyataan.push({ kode: kode || '-', teks: x.slice(0, 420) }); jumlahPernyataan++; }
+        if (r.pernyataan.filter((p) => p.kode === (kode || kodeDefault || '-')).length < 4 && !r.pernyataan.some((p) => p.teks === x.slice(0, 420))) { r.pernyataan.push({ kode: kode || kodeDefault || '-', teks: x.slice(0, 420) }); jumlahPernyataan++; }
       });
     }
     const rekaman = [...peta.values()].map((r) => ({
       id: r.id, doi: r.doi, penulis: r.penulis, tahun: r.tahun, akhiran: r.akhiran, judul: r.judul, jurnal: r.jurnal, volume: r.volume, isu: r.isu, halaman: r.halaman,
       apa: r.apaAsli.replace(/\((\d{4})[a-z]?\)/, `($1${r.akhiran})`), kunci: P.kunciSitasi(r), alias: r.alias,
-      pernyataan: r.pernyataan || [], kode: [...new Set((r.pernyataan || []).map((p) => p.kode))], tag: [], teoriBesar: false,
+      pernyataan: r.pernyataan || [], kode: [...new Set((r.pernyataan || []).map((p) => p.kode).concat(kodeDefault && !(r.pernyataan || []).length ? [kodeDefault] : []))].filter((k) => k && k !== '-'), tag: [], teoriBesar: false,
       sumber: label || 'scite', diverifikasi: U.tanggal(), dipakai: []
     }));
     return { rekaman, perbaikan, judulKode, statistik: { entri: entri.length, unik: rekaman.length, ganda, pernyataan: jumlahPernyataan } };

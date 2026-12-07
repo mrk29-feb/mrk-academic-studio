@@ -34,35 +34,40 @@
       const met = D().METODE[p.kartu.metode] || D().METODE.umum;
       const bk = a.batasKata || { min: 6000, max: 7000 }; const total = Math.round((bk.min + bk.max) / 2);
       const absKata = (a.abstrak && a.abstrak.batasKata) || 250;
-      const out = [unit({ kunci: 'abstrak', judul: 'Abstract', target: absKata, scite: ['I', 'M'] }), unit({ kunci: 'katakunci', judul: 'Keywords', target: 8 })];
+      const out = [unit({ kunci: 'abstrak', judul: 'Abstract', target: absKata, scite: ['I', 'M'], butuhRef: false }), unit({ kunci: 'katakunci', judul: 'Keywords', target: 8, butuhRef: false })];
       let bagian = met.bagian;
       if (a.bagianTetap && a.bagianTetap.length) bagian = a.bagianTetap.map((j, i) => { const cocok = met.bagian.find((b) => U.normal(b.judul).startsWith(U.normal(j).slice(0, 5))) || met.bagian[Math.min(i, met.bagian.length - 1)]; return Object.assign({}, cocok, { judul: a.hurufBesarJudulBagian ? j.toUpperCase() : j }); });
       const sisa = total - absKata; const sumPorsi = bagian.reduce((s, b) => s + b.porsi, 0);
-      bagian.forEach((b) => out.push(unit({ kunci: b.kunci, judul: b.judul, target: Math.round(sisa * b.porsi / sumPorsi / 10) * 10, angka: b.angka, scite: b.scite })));
-      out.push(unit({ kunci: 'deklarasi', judul: 'Declarations', target: 150 }));
+      bagian.forEach((b) => out.push(unit({ kunci: b.kunci, judul: b.judul, target: Math.round(sisa * b.porsi / sumPorsi / 10) * 10, angka: b.angka, scite: b.scite, butuhRef: true, kodeRef: D().KODE_ARTIKEL[b.kunci] || b.kunci.slice(0, 1).toUpperCase() })));
+      out.push(unit({ kunci: 'deklarasi', judul: 'Declarations', target: 150, butuhRef: false }));
       return out;
     }
     if (p.jenis === 'buku') {
-      const k = p.kartu; const out = [unit({ kunci: 'pengantar', judul: 'Kata Pengantar', target: 350 })];
+      const k = p.kartu; const ajar = k.jenisBuku === 'ajar'; const out = [unit({ kunci: 'pengantar', judul: 'Kata Pengantar', target: 350, butuhRef: false })];
       const struktur = p.strukturBuku && p.strukturBuku.length ? p.strukturBuku : Array.from({ length: Number(k.jumlahBab) || 9 }, (_, i) => ({ n: i + 1, judul: 'Judul Bab ' + (i + 1), sub: Array.from({ length: Number(k.subbabPerBab) || 3 }, (__, j) => 'Subbab ' + String.fromCharCode(65 + j)) }));
       struktur.forEach((b) => {
-        const bab = unit({ kunci: 'bab' + b.n, judul: b.judul, level: 1, tanpaDraf: false, target: 150, outline: [b.fungsi ? 'Fungsi argumentatif: ' + b.fungsi : '', b.pertanyaan ? 'Pertanyaan kunci: ' + b.pertanyaan : ''].filter(Boolean).join('\n'), nomorBab: b.n, pembukaBab: true });
+        const bab = unit({ kunci: 'bab' + b.n, judul: b.judul, level: 1, tanpaDraf: false, target: 150, outline: [b.fungsi ? (ajar ? 'Teknik analisis: ' : 'Fungsi argumentatif: ') + b.fungsi : '', b.pertanyaan ? (ajar ? 'Perangkat lunak: ' : 'Pertanyaan kunci: ') + b.pertanyaan : ''].filter(Boolean).join('\n'), nomorBab: b.n, pembukaBab: true, butuhRef: false, perangkat: b.perangkat || [], sumberData: 'claude' });
         out.push(bab);
-        const per = Math.round(((Number(k.kataPerBab) || 2800) - 150) / Math.max(1, b.sub.length) / 10) * 10;
-        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: per, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j) })));
+        const kataBab = (Number(k.kataPerBab) || 2800) - 150;
+        if (ajar) {
+          D().SUB_AJAR.forEach((sb, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: sb.judul, level: 2, induk: bab.id, target: Math.round(kataBab * sb.porsi / 10) * 10, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), jenisSub: sb.jenis, butuhRef: sb.ref, angka: sb.jenis === 'interpretasi', kodeRef: `B${b.n}.${j + 1}` })));
+        } else {
+          const per = Math.round(kataBab / Math.max(1, b.sub.length) / 10) * 10;
+          b.sub.forEach((s2, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: s2, level: 2, induk: bab.id, target: per, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), butuhRef: true, kodeRef: `B${b.n}.${j + 1}` })));
+        }
       });
-      out.push(unit({ kunci: 'profil', judul: 'Profil Penulis', target: 200 }));
+      out.push(unit({ kunci: 'profil', judul: 'Profil Penulis', target: 200, butuhRef: false }));
       return out;
     }
     if (p.jenis === 'riset' || p.jenis === 'pkm') {
       const out = [];
       const depan = (a.bagianDepan || []).filter((x) => /pengantar|ringkasan eksekutif|abstraksi|abstract/i.test(x));
-      depan.forEach((x) => out.push(unit({ kunci: U.normal(x).replace(/\s+/g, '-'), judul: x, target: /pengantar/i.test(x) ? 300 : 400, bagianDepan: true, tahap: /pengantar/i.test(x) ? 'proposal' : 'akhir' })));
+      depan.forEach((x) => out.push(unit({ kunci: U.normal(x).replace(/\s+/g, '-'), judul: x, target: /pengantar/i.test(x) ? 300 : 400, bagianDepan: true, butuhRef: false, tahap: /pengantar/i.test(x) ? 'proposal' : 'akhir' })));
       const prop = a.tahapProposal || [1, 2, 3];
       (a.bab || []).forEach((b, i) => {
         const n = i + 1; const bab = unit({ kunci: 'bab' + n, judul: b.judul, level: 1, tanpaDraf: true, nomorBab: n, tahap: prop.includes(n) ? 'proposal' : 'akhir' });
         out.push(bab);
-        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']) })));
+        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']), kodeRef: `S${n}.${j + 1}`, butuhRef: !/jadwal|lokasi|sistematika|profil responden|gambaran umum|cakupan data|tahapan pelaksanaan|deskripsi profil|kesimpulan|saran|rekomendasi|agenda/i.test(s) })));
       });
       return out;
     }
@@ -83,7 +88,15 @@
     const k = PR.konteksLint(p, u, bank.templat);
     let t = MAS.lint(u.draf, k, bank.aturan);
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
-    if (u.kunci !== 'katakunci') t = t.concat(MAS.pustaka.periksa(u.draf, pool).temuan);
+    if (u.kunci !== 'katakunci') {
+      const cs = MAS.pustaka.periksa(u.draf, pool); t = t.concat(cs.temuan);
+      if (MAS.rujukan && MAS.rujukan.butuh(p, u) && u.draf) {
+        const pilih = u.refPilih || []; const tak = pilih.filter((id) => !cs.dipakai.includes(id));
+        if (pilih.length && tak.length) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });
+        const kuota = MAS.rujukan.kuota(p, u, bank);
+        if (cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
+      }
+    }
     t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri)); // semua bagian: angka berpresisi wajib ada di registri
     const n = U.kata(u.draf);
     if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '' });

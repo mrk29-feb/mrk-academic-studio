@@ -126,7 +126,7 @@
         <div><label>Bahasa naskah</label><select data-ui="baru.bahasa"><option value="en" ${u.bahasa === 'en' ? 'selected' : ''}>English</option><option value="id" ${u.bahasa === 'id' ? 'selected' : ''}>Indonesia</option></select></div>
         <div><label>Titik awal</label><select data-ui="baru.titikAwal"><option value="tema">Mulai dari tema</option><option value="data" ${u.titikAwal === 'data' ? 'selected' : ''}>Mulai dari data</option></select><div class="kecil">Dari laporan: pakai menu Turunan di proyek laporan.</div></div>
       </div>
-      ${jenis === 'buku' ? `<div class="kisi k4" style="margin-top:10px"><div><label>Jumlah bab</label><input type="number" data-ui="baru.jumlahBab" value="${u.jumlahBab}"></div><div><label>Kata per bab</label><input type="number" data-ui="baru.kataPerBab" value="${u.kataPerBab}"></div><div><label>Subbab per bab</label><input type="number" data-ui="baru.subbabPerBab" value="${u.subbabPerBab}"></div><div><label>Referensi per bab</label><input type="number" data-ui="baru.refPerBab" value="${u.refPerBab || 12}"></div></div><div class="kecil">Bawaan diambil dari buku StarDigital (9 bab, ~26.000 kata). Rencana Teori Pengambilan Keputusan: 14 bab × 7.500 kata.</div>` : ''}
+      ${jenis === 'buku' ? `<div style="margin-top:10px;max-width:320px"><label>Jenis buku</label><select data-ui="baru.jenisBuku"><option value="referensi">Buku referensi</option><option value="ajar" ${u.jenisBuku === 'ajar' ? 'selected' : ''}>Buku ajar / modul praktikum (statistik, dll.)</option></select></div><div class="kisi k4" style="margin-top:10px"><div><label>Jumlah bab</label><input type="number" data-ui="baru.jumlahBab" value="${u.jumlahBab}"></div><div><label>Kata per bab</label><input type="number" data-ui="baru.kataPerBab" value="${u.kataPerBab}"></div><div><label>Subbab per bab</label><input type="number" data-ui="baru.subbabPerBab" value="${u.subbabPerBab}"></div><div><label>Referensi per bab</label><input type="number" data-ui="baru.refPerBab" value="${u.refPerBab || 12}"></div></div><div class="kecil">Bawaan diambil dari buku StarDigital (9 bab, ~26.000 kata). Rencana Teori Pengambilan Keputusan: 14 bab × 7.500 kata.</div>` : ''}
       <label style="margin-top:10px">Tim (urutan klik = urutan penulis)</label><div>${S.bank.tim.length ? S.bank.tim.map((t) => `<span class="chip ${u.tim.includes(t.id) ? 'pilih' : ''}" data-a="chipTim" data-x="${t.id}">${u.tim.includes(t.id) ? (u.tim.indexOf(t.id) + 1) + '. ' : ''}${esc(t.nama)}</span>`).join('') : '<span class="kecil">Belum ada profil tim. Tambahkan di <a href="#/bank/tim">Profil Tim</a>.</span>'}</div>
       <div style="margin-top:10px"><label>Catatan</label><input type="text" data-ui="baru.catatan" value="${esc(u.catatan || '')}"></div>
       <div class="baris" style="margin-top:14px"><button class="utama" data-a="buatProyek">Buat proyek</button></div>
@@ -136,7 +136,7 @@
   A.chipTim = (el) => { const u = S.ui.baru; const b = el.dataset.x; u.tim = u.tim.includes(b) ? u.tim.filter((x) => x !== b) : u.tim.concat(b); S.render(); };
   A.buatProyek = async () => {
     const u = S.ui.baru; const t = MAS.proyek.templat(S.bank.templat, u.target);
-    const kartu = { bidang: u.bidang, topik: u.topik || '', data: u.data || '', metode: u.metode, lokus: u.lokus || '', bahasa: u.bahasa, titikAwal: u.titikAwal, tim: u.tim, catatan: u.catatan || '', target: u.target, targetNama: t ? t.nama : '', jumlahBab: u.jumlahBab, kataPerBab: u.kataPerBab, subbabPerBab: u.subbabPerBab, refPerBab: u.refPerBab || 12, tahun: new Date().getFullYear() };
+    const kartu = { bidang: u.bidang, topik: u.topik || '', data: u.data || '', metode: u.metode, lokus: u.lokus || '', bahasa: u.bahasa, titikAwal: u.titikAwal, tim: u.tim, catatan: u.catatan || '', target: u.target, targetNama: t ? t.nama : '', jumlahBab: u.jumlahBab, kataPerBab: u.kataPerBab, subbabPerBab: u.subbabPerBab, refPerBab: u.refPerBab || 12, jenisBuku: u.jenisBuku || 'referensi', refPerSub: 4, tahun: new Date().getFullYear() };
     if (t && t.cover) Object.assign(kartu, { pemberiDana: t.cover.pemberi || '', pelaksana: t.cover.pelaksana || '' });
     const p = MAS.proyek.baru(u.jenis, kartu, u.judul || '');
     p.unit = MAS.proyek.bentukUnit(p, S.bank.templat);
@@ -163,11 +163,17 @@
   A.imporScite = async (el) => {
     const [f] = await S.pilihBerkas('.docx,.txt,.md'); if (!f) return;
     let teks; if (/\.docx$/i.test(f.name)) { const d = await U.bacaDocx(await S.bacaBerkas(f)); teks = U.blokKeTeks(d.blok); } else teks = await S.bacaBerkas(f, 'teks');
-    const h = MAS.pustaka.imporScite(teks, f.name.replace(/\.[^.]+$/, ''));
+    const h = MAS.pustaka.imporScite(teks, f.name.replace(/\.[^.]+$/, ''), el.dataset.kode || '');
     if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di berkas ini.', true); return; }
     h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;
-    if (p) { const ids = new Set(p.pustaka); h.rekaman.forEach((r) => ids.add(r.id)); p.pustaka = [...ids]; p.sciteJudul = Object.assign(p.sciteJudul || {}, h.judulKode); await St.simpanProyek(p); }
+    if (p) {
+      const ids = new Set(p.pustaka); const kodeDiimpor = new Set();
+      h.rekaman.forEach((r) => { ids.add(r.id); (r.kode || []).forEach((k) => { MAS.rujukan.petakan(p, r.id, k); kodeDiimpor.add(k); }); if (el.dataset.kode && !(r.kode || []).length) { MAS.rujukan.petakan(p, r.id, el.dataset.kode); kodeDiimpor.add(el.dataset.kode); } });
+      p.pustaka = [...ids]; p.sciteJudul = Object.assign(p.sciteJudul || {}, h.judulKode);
+      (p.rencanaRef || []).forEach((x) => { if (kodeDiimpor.has(x.kode)) x.status = 'diimpor'; });
+      await St.simpanProyek(p);
+    }
     S.ui.hasilImpor = h; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.`); S.render();
   };
   A.tambahAPA = async () => {

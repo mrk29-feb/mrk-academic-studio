@@ -16,7 +16,8 @@
     'Keuangan Syariah', 'Manajemen Pemasaran', 'Manajemen SDM', 'Manajemen Operasional',
     'Manajemen Strategik', 'Bisnis Internasional', 'Kewirausahaan & UMKM', 'Teori Pengambilan Keputusan',
     'Sistem Informasi Manajemen', 'Ekonomi Regional & Kebijakan Publik', 'Ekonomi Manajerial',
-    'Perpajakan', 'ESG & Keberlanjutan', 'Pengabdian Masyarakat'
+    'Perpajakan', 'ESG & Keberlanjutan', 'Pengabdian Masyarakat',
+    'Statistika', 'Statistika Terapan / Lab Statistik', 'Ekonometrika', 'Metodologi Penelitian'
   ];
 
   // ------------------------------------------------------------------
@@ -401,6 +402,21 @@
     { kode: 'PPN', nama: 'PPN', tarif: 11, dasar: 'dpp', catatan: 'Tarif efektif; periksa ketentuan berlaku.' },
     { kode: '-', nama: 'Tidak dipotong', tarif: 0, dasar: 'bruto', catatan: '' }
   ];
+
+  // Perangkat lunak praktikum (versi menentukan jalur menu di prompt)
+  D.PERANGKAT = { spss: 'SPSS 27', eviews: 'EViews 13', smartpls: 'SmartPLS 4', stata: 'Stata MP 17' };
+  // Kerangka subbab buku ajar / modul praktikum. ref = butuh referensi & sitasi
+  D.SUB_AJAR = [
+    { jenis: 'tujuan', judul: 'Tujuan Pembelajaran', porsi: 0.05, ref: false },
+    { jenis: 'konsep', judul: 'Konsep dan Rumus', porsi: 0.25, ref: true },
+    { jenis: 'kasus', judul: 'Contoh Kasus dan Dataset', porsi: 0.12, ref: false },
+    { jenis: 'langkah', judul: 'Langkah Analisis di Perangkat Lunak', porsi: 0.2, ref: false },
+    { jenis: 'interpretasi', judul: 'Interpretasi Output', porsi: 0.2, ref: true },
+    { jenis: 'latihan', judul: 'Latihan Soal', porsi: 0.12, ref: false },
+    { jenis: 'rangkuman', judul: 'Rangkuman', porsi: 0.06, ref: false }
+  ];
+  // Kode rencana referensi per bagian artikel
+  D.KODE_ARTIKEL = { intro: 'I', litrev: 'L', metode: 'M', hasil: 'R', robust: 'R', diskusi: 'D', simpulan: 'C', abstrak: null, katakunci: null, deklarasi: null };
 
   D.JENIS_PROYEK = {
     artikel: { nama: 'Artikel Scopus', ikon: 'A' },

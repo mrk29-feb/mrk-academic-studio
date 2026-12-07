@@ -1,0 +1,48 @@
+"""Uji alur buku ajar + rencana referensi (Playwright). Jalankan: python3 -m http.server 8765 & python3 tests/browser_buku_ajar.py"""
+import os, sys
+from playwright.sync_api import sync_playwright
+BASE = 'http://localhost:8765/index.html'; OUT = '/tmp/smoke'; os.makedirs(OUT, exist_ok=True); galat = []
+def cek(k, m):
+    print(('OK   ' if k else 'GAGAL ') + m)
+    if not k: galat.append(m)
+SCITE = '''B1.2. What are the core assumptions of multiple linear regression estimated by OLS?
+The classical assumptions include linearity and homoscedasticity (Gujarati & Porter, 2009). Violations bias inference (Wooldridge, 2016).
+References:
+Gujarati, D. N., & Porter, D. C. (2009). Basic econometrics. McGraw-Hill Education, 5(1), 1-922. https://doi.org/10.1000/basic.2009
+Wooldridge, J. M. (2016). Introductory econometrics: A modern approach. Cengage Learning, 6(1), 1-789. https://doi.org/10.1000/intro.2016'''
+with sync_playwright() as pw:
+    b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900}); ctx.grant_permissions(['clipboard-read', 'clipboard-write']); page = ctx.new_page()
+    page.route('**/js/kunci.js', lambda r: r.fulfill(body='window.MAS_GERBANG=Promise.resolve(true);', content_type='text/javascript')); page.route('**fonts.googleapis**', lambda r: r.abort())
+    page.on('pageerror', lambda e: galat.append('pageerror: ' + str(e))); page.on('dialog', lambda d: d.accept())
+    page.goto(BASE + '#/baru/buku'); page.wait_for_selector('text=Buat proyek'); page.fill('[data-ui="baru.judul"]', 'Statistika Terapan'); page.select_option('[data-ui="baru.jenisBuku"]', 'ajar'); page.fill('[data-ui="baru.jumlahBab"]', '2')
+    cek(page.locator('.chip >> text=Statistika Terapan / Lab Statistik').count() == 1, 'bidang baru tersedia')
+    page.click('button:has-text("Buat proyek")'); page.wait_for_selector('text=Prompt ideasi'); pid = page.url.split('/proyek/')[1].split('/')[0]
+    page.goto(BASE + f'#/proyek/{pid}/outline'); page.wait_for_selector('text=Salin prompt')
+    cek('Teknik analisis' in page.inner_text('.prompt'), 'prompt struktur buku ajar')
+    page.fill('[data-p="outlineJawaban"]', '===MULAI===\nBAB 1 | Regresi Linear Berganda | OLS | SPSS 27; EViews 13\nBAB 2 | SEM-PLS | PLS-SEM | SmartPLS 4\n===SELESAI==='); page.click('text=Terapkan ke bagian'); page.wait_for_timeout(600)
+    cek(page.locator('.chip.pilih >> text=SPSS 27').count() >= 1, 'perangkat per bab dari outline')
+    page.goto(BASE + f'#/proyek/{pid}/referensi'); page.wait_for_selector('text=Rencana referensi')
+    page.fill('[data-p="rencanaJawaban"]', '===MULAI===\n### B1.2\nPertanyaan: What are the core assumptions of multiple linear regression estimated by OLS?\nBoolean: ("multiple regression" OR OLS) AND assumption*\n### B1.5\nPertanyaan: How should regression output be interpreted?\nBoolean: regression AND interpret*\n===SELESAI==='); page.click('text=Terapkan rencana'); page.wait_for_timeout(400)
+    cek(page.locator('text=Salin batch Scite 1').count() == 1, 'batch Scite tersedia')
+    page.click('text=Salin batch Scite 1'); page.wait_for_timeout(200); cek('B1.2.' in page.evaluate('navigator.clipboard.readText()'), 'isi batch berkode')
+    open('/tmp/scite_b12.txt', 'w').write(SCITE)
+    with page.expect_file_chooser() as fc: page.locator('button[data-kode="B1.2"]').click()
+    fc.value.set_files('/tmp/scite_b12.txt'); page.wait_for_timeout(800)
+    cek(page.evaluate("MAS_UI.p().rencanaRef.find(x=>x.kode==='B1.2').status") == 'diimpor', 'impor per kode menandai rencana')
+    cek(page.locator('text=B1.2').count() >= 1 and 'kurang' in page.inner_text('#main'), 'peta cakupan tampil')
+    # naskah: pilih referensi & kasus dengan dataset
+    u = page.evaluate("MAS_UI.p().unit.find(x=>x.kodeRef==='B1.2').id"); page.evaluate(f"MAS_UI.ui.unit={{}};MAS_UI.ui.unit['{pid}']='{u}'")
+    page.goto(BASE + f'#/proyek/{pid}/naskah'); page.wait_for_selector('text=Pilih otomatis'); page.click('button:has-text("Pilih otomatis")'); page.wait_for_timeout(300)
+    cek(page.evaluate(f"MAS_UI.p().unit.find(x=>x.id==='{u}').refPilih.length") == 2, 'pilih referensi otomatis')
+    page.click('button:has-text("Salin prompt draf")'); page.wait_for_timeout(200); cek('Temuan (Scite B1.2)' in page.evaluate('navigator.clipboard.readText()'), 'prompt draf membawa referensi terpilih')
+    k = page.evaluate("MAS_UI.p().unit.find(x=>x.jenisSub==='kasus' && x.nomorBab===1).id"); page.evaluate(f"MAS_UI.ui.unit['{pid}']='{k}'"); page.goto(BASE + f'#/proyek/{pid}/kartu'); page.goto(BASE + f'#/proyek/{pid}/naskah'); page.wait_for_selector('text=Dataset bab 1')
+    page.locator('[data-ui^="tempel."]').fill('===MULAI===\nKasus penjualan.\n\n[DATASET]\nY\tX1\tX2\n10.5\t2\t3\n11.2\t3\t4\n12.9\t4\t4\n[/DATASET]\n\n[GAMBAR GBR-1.1]\nTampilan Variable View SPSS\n===SELESAI==='); page.click('text=Terima sebagai draf'); page.wait_for_timeout(500)
+    cek(page.evaluate("MAS_UI.p().registri.tabel.some(t=>t.jenis==='dataset'&&t.bab===1)"), 'dataset diambil dari jawaban'); cek(page.evaluate("MAS_UI.p().registri.gambar.some(g=>g.id==='GBR-1.1')"), 'placeholder gambar didaftarkan')
+    with page.expect_download() as dl: page.click('text=Unduh dataset .xlsx')
+    dl.value.save_as(OUT + '/dataset.xlsx'); cek(os.path.getsize(OUT + '/dataset.xlsx') > 2000, 'unduh dataset')
+    page.goto(BASE + f'#/proyek/{pid}/output')
+    with page.expect_download() as dl: page.click('button:has-text("Unduh .docx") >> nth=0')
+    dl.value.save_as(OUT + '/buku_ajar.docx'); cek(os.path.getsize(OUT + '/buku_ajar.docx') > 5000, 'ekspor buku ajar')
+    page.screenshot(path=OUT + '/buku_ajar.png')
+    b.close()
+print('\n'.join(galat) if galat else 'SEMUA LULUS'); sys.exit(1 if galat else 0)

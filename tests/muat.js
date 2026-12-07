@@ -1,4 +1,4 @@
 // Memuat skrip dashboard di node untuk uji
 global.window = global; global.JSZip = require(require('path').join(__dirname, '../js/vendor/jszip.min.js'));
-['js/data/profil.js','js/mesin/inti.js','js/mesin/pustaka.js','js/mesin/registri.js','js/mesin/prompt.js','js/mesin/keuangan.js','js/mesin/proyek.js','js/mesin/ekspor.js'].forEach((f)=>{ try { require(require('path').join(__dirname, '..', f)); } catch(e){ if(!/Cannot find module/.test(e.message)) throw e; } });
+['js/data/profil.js','js/mesin/inti.js','js/mesin/pustaka.js','js/mesin/rujukan.js','js/mesin/registri.js','js/mesin/prompt.js','js/mesin/keuangan.js','js/mesin/proyek.js','js/mesin/ekspor.js'].forEach((f)=>{ try { require(require('path').join(__dirname, '..', f)); } catch(e){ if(!/Cannot find module/.test(e.message)) throw e; } });
 module.exports = global.MAS;
