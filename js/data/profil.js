@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const D = {};
-  D.VERSI = '1.0.0';
+  D.VERSI = '1.1.0';
 
   // ------------------------------------------------------------------
   // BIDANG (tag; bisa ditambah di Bank > Aturan)

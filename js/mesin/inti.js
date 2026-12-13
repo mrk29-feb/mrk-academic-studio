@@ -247,6 +247,34 @@
     else pem = /\s{2,}/;
     return baris.map((b) => { let c = b.split(pem).map((x) => x.trim()); if (pem.source === '\\|') c = c.filter((x, i, a) => !(x === '' && (i === 0 || i === a.length - 1))); return c; });
   };
+  // Kata naskah: tanpa baris penanda ([TABEL T1], [GAMBAR GBR-1], ===MULAI===) dan tanpa baris tabel (| a | b | atau dipisah tab)
+  U.kataNaskah = (t) => U.kata(String(t || '').split('\n').filter((b) => !/^\s*\[[^\]]*\]\s*$/.test(b) && !/^\s*={3}[A-Z]+={3}\s*$/.test(b) && (b.match(/\|/g) || []).length < 2 && !b.includes('\t')).join('\n'));
+  // Bersihkan tempelan tabel (jawaban Claude utuh, tabel Excel/SPSS, atau markdown) → {baris, judul, id}
+  // Membuang ===MULAI===/===SELESAI===, pagar kode, [TABEL BARU: ...], [TABEL Tn], [ISI TABEL Tn], [/TABEL], [/ISI TABEL], baris pemisah |---|, dan kalimat di luar tabel.
+  U.bersihTabel = (mentah) => {
+    let judul = '', id = '';
+    const RE_BARU = /^\s*\[(?:TABEL|TABLE)\s+(?:BARU|NEW)\s*[:\-–]\s*([^\]]+)\]\s*$/i;
+    const RE_ID = /^\s*\[(?:ISI\s+TABEL|TABLE\s+(?:CONTENT|DATA)|TABEL|TABLE)\s+([^\]:|]+)\]\s*$/i;
+    const sisa = [];
+    String(mentah || '').replace(/\r/g, '').split('\n').forEach((b) => {
+      const x = b.replace(/\s+$/, '');
+      if (!x.trim()) return;
+      if (/^\s*={3}\s*(MULAI|SELESAI)\s*={3}\s*$/i.test(x) || /^\s*```/.test(x)) return;
+      const mb = x.match(RE_BARU); if (mb) { if (!judul) judul = mb[1].split('|')[0].trim().replace(/^(Tabel|Table)\s*[\d.]*\s*[:.]?\s*/i, ''); return; }
+      if (/^\s*\[\/(?:ISI\s+TABEL|TABLE\s+(?:CONTENT|DATA)|TABEL|TABLE)[^\]]*\]\s*$/i.test(x)) return;
+      const mi = x.match(RE_ID); if (mi) { if (!id) id = mi[1].trim(); return; }
+      sisa.push(x);
+    });
+    const adaTab = sisa.some((b) => b.includes('\t')); const adaPipa = sisa.some((b) => (b.match(/\|/g) || []).length >= 2);
+    let data = sisa;
+    if (adaTab || adaPipa) {
+      const prosa = sisa.filter((b) => adaTab ? !b.includes('\t') : (b.match(/\|/g) || []).length < 2);
+      data = sisa.filter((b) => !prosa.includes(b));
+      if (!judul) { const cap = prosa.map((b) => b.trim().replace(/^\*+|\*+$/g, '')).find((b) => /^(Tabel|Table)\s*[\d.]*\s*[:.]/i.test(b)); if (cap) judul = cap.replace(/^(Tabel|Table)\s*[\d.]*\s*[:.]\s*/i, '').trim(); }
+    }
+    const baris = U.parseTabel(data.join('\n')).map((r) => r.map((c) => c.replace(/\*\*([^*]*)\*\*/g, '$1').replace(/<br\s*\/?>/gi, ' ').trim()));
+    return { baris, judul, id };
+  };
   // Parser TSV jawaban AI (kolom bernama)
   U.parseTSV = (teks, kolom) => {
     const rows = U.parseTabel(teks); if (!rows.length) return [];

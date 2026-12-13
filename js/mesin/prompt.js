@@ -15,10 +15,11 @@
     'Jika pesan diawali "MODE DASHBOARD", ikuti aturan berikut dan abaikan instruksi pembuatan berkas di Project ini:',
     '1. Jangan membuat berkas (.docx, .xlsx, .pptx, PDF) dan jangan menjalankan kode. Keluarkan TEKS saja.',
     '2. Tulis seluruh jawaban di antara baris ===MULAI=== dan ===SELESAI===. Jangan menulis apa pun di luar kedua penanda itu.',
-    '3. Ikuti format yang diminta pesan (judul bagian dengan "## ", butir dengan "- ", tabel sebagai [TABEL Tn], gambar sebagai [GAMBAR GBR-n]). Tabel atau gambar yang belum ada di registri ditulis sebagai [TABEL BARU: judul | isi yang dibutuhkan] atau [GAMBAR BARU: judul | apa yang ditampilkan].',
-    '4. Gunakan HANYA referensi dan angka yang tercantum di pesan. Jangan menambah sitasi atau angka baru. Bila data kurang, tulis [PERLU DATA: ...].',
-    '5. Semua aturan gaya Project tetap berlaku (tanpa tanda pisah panjang, kalimat maksimal 45 kata, tanpa frasa pembuka terlarang).',
-    '6. Bila jawaban terlalu panjang dan terpotong, berhenti di akhir kalimat. Dashboard akan meminta lanjutan.'
+    '3. Ikuti format yang diminta pesan (judul bagian dengan "## ", butir dengan "- ", tabel sebagai [TABEL Tn], gambar sebagai [GAMBAR GBR-n]). Tabel atau gambar yang belum ada di registri ditulis sebagai [TABEL BARU: judul | isi yang dibutuhkan] atau [GAMBAR BARU: judul | apa yang ditampilkan]. Tabel yang sudah punya nomor (misalnya T1) TIDAK boleh ditulis ulang sebagai [TABEL BARU]; tempatkan [TABEL T1] di teks, dan bila diminta mengisinya, tulis isinya di blok [ISI TABEL T1] ... [/ISI TABEL] setelah teks.',
+    '4. Panjang: ikuti jumlah paragraf dan batas minimal kata yang diminta pesan. Jawaban yang lebih pendek dari batas minimal dianggap belum selesai.',
+    '5. Gunakan HANYA referensi dan angka yang tercantum di pesan. Jangan menambah sitasi atau angka baru. Bila data kurang, tulis [PERLU DATA: ...].',
+    '6. Semua aturan gaya Project tetap berlaku (tanpa tanda pisah panjang, kalimat maksimal 45 kata, tanpa frasa pembuka terlarang).',
+    '7. Bila jawaban terlalu panjang dan terpotong, berhenti di akhir kalimat. Dashboard akan meminta lanjutan.'
   ].join('\n');
 
   const kepala = (p, tugas) => {
@@ -115,8 +116,10 @@
   P.draf = (p, u, ctx) => {
     const c = ctx || {};
     const induk = u.induk ? (p.unit.find((x) => x.id === u.induk) || {}).judul : '';
-    let tugas = `Tulis bagian "${u.judul}"${induk ? ' (bagian dari ' + induk + ')' : ''}${u.target ? ', sekitar ' + u.target + ' kata' : ''}.`;
+    const pj = P.panjang(u); const prosa = pj && !['abstrak', 'katakunci', 'deklarasi'].includes(u.kunci);
+    let tugas = `Tulis bagian "${u.judul}"${induk ? ' (bagian dari ' + induk + ')' : ''}${u.target ? (prosa ? `, panjang ${u.target} kata (minimal ${pj.min}, maksimal ${pj.maks} kata)` : ', sekitar ' + u.target + ' kata') : ''}.`;
     let khusus = '';
+    if (prosa) khusus += P.instruksiPanjang(u, pj);
     if (u.kunci === 'abstrak') khusus = c.abstrak || '';
     if (u.kunci === 'katakunci') khusus = c.kataKunci || '';
     if (u.kunci === 'deklarasi') khusus = `Tulis bagian deklarasi berikut, masing-masing dengan judul "## ": ${(c.deklarasi || []).join(', ')}. Gunakan data tim, pendanaan, dan ketersediaan data dari kartu proyek. Tandai [PERLU DATA] bila belum ada.`;
@@ -132,6 +135,8 @@
       if (u.jenisSub === 'langkah') khusus += `\nTulis langkah analisis untuk perangkat lunak: ${daftarPk.join(', ') || '[PERLU DATA: perangkat lunak bab ini]'}. Buat subjudul "### <nama perangkat>" untuk masing-masing. Langkah bernomor dengan jalur menu persis sesuai versi tersebut (misalnya Analyze > Regression > Linear). Setelah langkah penting, sisipkan baris tersendiri [GAMBAR GBR-${u.nomorBab}.<nomor urut>] lalu satu baris keterangan singkat. Jangan menulis angka hasil.`;
       if (u.jenisSub === 'interpretasi') khusus += c.adaOutput ? '\nTafsirkan output yang tercantum di REGISTRI (output perangkat lunak yang dijalankan penulis). Kutip angka PERSIS. Jelaskan cara membaca setiap tabel output, keputusan uji, dan maknanya bagi kasus. Tempatkan tabel output dengan baris [TABEL Tn].' : '\nOutput perangkat lunak belum tersedia di registri. Tulis kerangka interpretasi dengan penanda [PERLU DATA: output <nama tabel>] di setiap angka. Jangan mengarang angka.';
     }
+    if ((c.tabelMenunggu || []).length) khusus += '\nTABEL YANG SUDAH PUNYA NOMOR UNTUK BAGIAN INI (jangan dibuat ulang dengan [TABEL BARU]):\n' + c.tabelMenunggu.map((t) => `- ${t.id}: ${t.judul || '(tanpa judul)'}${t.kebutuhan ? ' | ' + t.kebutuhan : ''}`).join('\n') + '\nTempatkan masing-masing dengan baris tersendiri [TABEL Tn] di posisi yang tepat dalam teks. Bila tabel itu tabel konseptual (perbandingan, ringkasan teori, definisi variabel) yang bisa diisi dari referensi, tulis isinya SETELAH seluruh teks bagian, dalam blok:\n[ISI TABEL Tn]\n| Kolom 1 | Kolom 2 |\n| isi | isi |\n[/ISI TABEL]\nBila tabel itu hasil uji statistik atau data penulis, JANGAN tulis blok isinya.';
+    if ((c.gambarMenunggu || []).length) khusus += '\nGAMBAR YANG SUDAH PUNYA NOMOR UNTUK BAGIAN INI (jangan dibuat ulang dengan [GAMBAR BARU]): ' + c.gambarMenunggu.map((g) => `${g.id} (${g.judul || 'tanpa judul'})`).join('; ') + '. Tempatkan dengan baris tersendiri [GAMBAR GBR-n].';
     if (!['abstrak', 'katakunci', 'deklarasi'].includes(u.kunci)) khusus += '\nTABEL DAN GAMBAR: pakai tabel atau gambar bila benar-benar membantu pembaca. Yang sudah ada di REGISTRI ditempatkan dengan baris tersendiri [TABEL Tn] atau [GAMBAR GBR-n]. Bila butuh yang BELUM ada, tulis baris tersendiri [TABEL BARU: Judul tabel | isi atau data yang dibutuhkan] atau [GAMBAR BARU: Judul gambar | apa yang harus ditampilkan]. Tabel konseptual (perbandingan, ringkasan teori, definisi variabel) boleh langsung kamu isi: tulis tabel dengan pemisah | tepat di bawah penanda, lalu tutup dengan baris [/TABEL]. Tabel hasil uji statistik atau data penulis JANGAN diisi; cukup penanda, penulis yang memasukkan outputnya. Jangan menulis nomor tabel atau gambar sendiri, dan rujuk di teks dengan kalimat umum (misalnya "tabel berikut").';
     if (c.refPilih) khusus += `\nREFERENSI untuk bagian ini sudah dipilih (lihat daftar). Gunakan sebagian besar di antaranya; targetkan sekitar ${c.targetSitasi} sitasi berbeda. Cocokkan klaim dengan temuan Scite yang tercantum.`;
     if (u.audiens) khusus += `\nAudiens dokumen ini: ${u.audiens}. Sesuaikan sudut pandang dan saran tindak lanjut untuk audiens tersebut.`;
@@ -142,6 +147,44 @@
       (c.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${c.pustaka}\n` : '') +
       (khusus ? `\nINSTRUKSI KHUSUS\n${khusus}\n` : '') + aturan(p) +
       format(u.kunci === 'katakunci' ? 'kata kunci 1; kata kunci 2; ...' : 'Teks bagian. Subjudul memakai "### ". Butir memakai "- ".');
+  };
+  // ------------------------------------------------------------------
+  // PANJANG BAGIAN: diminta dalam paragraf (AI lebih patuh pada jumlah paragraf daripada jumlah kata)
+  // ------------------------------------------------------------------
+  P.panjang = (u) => {
+    const tg = Number(u && u.target) || 0; if (tg < 150) return null;
+    return { target: tg, min: Math.round(tg * 0.9), maks: Math.round(tg * 1.15), paragraf: Math.max(2, Math.round(tg / 120)) };
+  };
+  const poinOutline = (o) => String(o || '').split('\n').map((x) => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+  P.rencanaParagraf = (u, pj) => {
+    const poin = poinOutline(u.outline); if (!poin.length) return '';
+    const n = pj.paragraf; const out = []; let sebelum = '';
+    for (let k = 0; k < n; k++) {
+      const a = Math.floor(k * poin.length / n); const b = Math.max(a + 1, Math.floor((k + 1) * poin.length / n));
+      const isi = poin.slice(a, b).join('; ');
+      out.push(`Paragraf ${k + 1}: ${isi === sebelum ? '(lanjutan, perdalam dengan contoh, bukti, atau implikasi) ' : ''}${isi}`); sebelum = isi;
+    }
+    return out.join('\n');
+  };
+  const daftarSub = ['tujuan', 'latihan', 'rangkuman', 'langkah'];
+  P.instruksiPanjang = (u, pj) => {
+    if (u.jenisSub && daftarSub.includes(u.jenisSub)) return `\nPANJANG: tulis sekitar ${pj.target} kata, minimal ${pj.min} kata. Jawaban di bawah ${pj.min} kata dianggap belum selesai.`;
+    const rencana = P.rencanaParagraf(u, pj);
+    return `\nPANJANG (WAJIB): tulis ${pj.paragraf} paragraf isi, masing-masing 110 sampai 130 kata (4 sampai 6 kalimat), sehingga total ${pj.min} sampai ${pj.maks} kata. Subjudul, penanda tabel atau gambar, dan blok isi tabel tidak dihitung. Jawaban di bawah ${pj.min} kata dianggap belum selesai. Jangan merangkum satu poin outline dalam satu kalimat; kembangkan dengan penjelasan, bukti dari referensi, dan kaitannya dengan konteks proyek. Bila ruang jawaban habis, berhenti di akhir kalimat tanpa menulis ${U.SELESAI}.` +
+      (rencana ? `\nRENCANA PARAGRAF (ikuti urutannya; satu paragraf boleh memuat subjudul "### " di atasnya bila perlu)\n${rencana}` : '');
+  };
+  P.perluas = (p, u, ctx) => {
+    const c = ctx || {}; const pj = P.panjang(u) || { target: u.target, min: Math.round(u.target * 0.9), maks: Math.round(u.target * 1.15), paragraf: Math.max(2, Math.round(u.target / 120)) };
+    const n = U.kataNaskah(u.draf); const kurang = Math.max(0, pj.min - n);
+    const penanda = (String(u.draf || '').match(/^\s*\[(?:TABEL|TABLE|GAMBAR|FIGURE)\s+[^\]]+\]\s*$/gim) || []).map((x) => x.trim());
+    const rencana = P.rencanaParagraf(u, pj);
+    return kepala(p, `Perluas bagian "${u.judul}" sampai sesuai target panjang. Tulis ulang SELURUH bagian, bukan hanya tambahannya.`) +
+      `\nPANJANG\n- Draf sekarang: ${n} kata. Target: ${pj.target} kata. Kurang sekitar ${kurang} kata dari batas minimal.\n- Hasil akhir WAJIB ${pj.min} sampai ${pj.maks} kata, dalam ${pj.paragraf} paragraf isi yang masing-masing 110 sampai 130 kata. Penanda tabel atau gambar dan subjudul tidak dihitung.\n- Perdalam setiap poin dengan penjelasan, bukti dari referensi, contoh, dan implikasi. Jangan menambah kalimat pengisi atau mengulang gagasan.\n` +
+      (rencana ? `\nRENCANA PARAGRAF\n${rencana}\n` : '') +
+      `\nYANG HARUS DIPERTAHANKAN\n- Semua sitasi di draf tetap ada, ditulis persis sama. Sitasi tambahan hanya dari daftar referensi di pesan ini.\n- Semua angka di draf tetap persis sama.\n${penanda.length ? `- Penanda berikut tetap ada, masing-masing di baris tersendiri, di posisi yang setara dalam alur teks: ${penanda.join(', ')}.\n` : ''}- JANGAN membuat [TABEL BARU] atau [GAMBAR BARU], dan jangan menulis isi tabel di dalam teks.\n` +
+      (c.registri ? `\nREGISTRI (angka resmi; hanya ini yang boleh dikutip)\n${c.registri}\n` : '') +
+      (c.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${c.pustaka}\n` : '') +
+      `\nDRAF SAAT INI\n${u.draf}\n` + aturan(p) + format('Teks bagian lengkap yang sudah diperluas. Subjudul memakai "### ". Butir memakai "- ".');
   };
   P.lanjutan = (p, u) => kepala(p, `Lanjutkan bagian "${u.judul}" yang terpotong.`) + `\nKalimat terakhir yang sudah ada:\n"${U.ekorKalimat(u.draf)}"\n\nLanjutkan TEPAT setelah kalimat itu. Jangan mengulang teks yang sudah ada. Pertahankan semua aturan sebelumnya.` + format('Lanjutan teks.');
   P.perbaikan = (p, u, temuan) => kepala(p, `Perbaiki bagian "${u.judul}" berdasarkan temuan pemeriksaan dashboard.`) +

@@ -40,6 +40,14 @@
         const ds = reg.tabel.find((t2) => t2.jenis === 'dataset'); c.idDataset = ds ? ds.id : '';
         c.adaOutput = reg.tabel.some((t2) => t2.jenis !== 'dataset' && Number(t2.bab) === u.nomorBab);
       }
+      // tabel & gambar bernomor yang sudah menunggu di bagian ini: Claude memakai nomornya, bukan [TABEL BARU]
+      const dirujuk = MAS.registri.dirujuk(p.registri, u.draf);
+      const tb = new Map(); dirujuk.filter((x) => x.jenis === 'tabel' && !x.terisi).forEach((x) => tb.set(x.id, { id: x.id, judul: x.obj ? x.obj.judul : '', kebutuhan: x.obj ? x.obj.kebutuhan : '' }));
+      p.registri.tabel.filter((t2) => t2.unit === u.id && !t2.baris.length).forEach((t2) => tb.set(t2.id, { id: t2.id, judul: t2.judul, kebutuhan: t2.kebutuhan }));
+      c.tabelMenunggu = [...tb.values()];
+      const gb = new Map(); dirujuk.filter((x) => x.jenis === 'gambar').forEach((x) => gb.set(x.id, { id: x.id, judul: x.obj ? x.obj.judul : '' }));
+      p.registri.gambar.filter((g2) => g2.unit === u.id).forEach((g2) => gb.set(g2.id, { id: g2.id, judul: g2.judul }));
+      c.gambarMenunggu = [...gb.values()];
       // referensi terpilih untuk bagian ini
       if (MAS.rujukan.butuh(p, u) && (u.refPilih || []).length) { c.pustaka = MAS.rujukan.untukPrompt(p, u, S.bank); c.refPilih = true; c.targetSitasi = Math.min(u.refPilih.length, MAS.rujukan.kuota(p, u, S.bank)); }
       else if (u.jenisSub && !MAS.rujukan.butuh(p, u)) c.pustaka = '';
@@ -117,6 +125,7 @@
     if (jenis === 'outline') teks = MAS.prompt.outline(p, S.ctxPrompt(p));
     if (jenis === 'draf') teks = MAS.prompt.draf(p, u, S.ctxPrompt(p, u));
     if (jenis === 'lanjutan') teks = MAS.prompt.lanjutan(p, u);
+    if (jenis === 'perluas') teks = MAS.prompt.perluas(p, u, S.ctxPrompt(p, u));
     if (jenis === 'perbaikan') teks = MAS.prompt.perbaikan(p, u, (u.temuan || []).filter((t) => !t.dilewati && t.tingkat !== 'abu'));
     if (jenis === 'realisasi') teks = MAS.prompt.realisasi(p, u, (u.temuan || []).filter((t) => t.kode === 'rencana').map((t) => t.cuplikan));
     if (jenis === 'ringkasan') teks = MAS.prompt.ringkasanEksekutif(p, Object.assign(S.ctxPrompt(p), { sumber: MAS.proyek.ringkasSumber(p) }));
@@ -177,7 +186,7 @@
       <table class="data" style="margin-top:8px"><tr><th>ID</th><th></th><th>Judul</th><th>Sumber</th><th>Keterangan isi</th><th></th></tr>${r.gambar.map((g, i) => `<tr><td>${esc(g.id)}</td><td>${g.data ? `<img src="${g.data}" style="max-height:48px">` : '<span class="lencana abu">placeholder</span>'}</td><td><input type="text" data-p="registri.gambar.${i}.judul" value="${esc(g.judul || '')}"></td><td><input type="text" data-p="registri.gambar.${i}.sumber" value="${esc(g.sumber || '')}"></td><td><input type="text" data-p="registri.gambar.${i}.keterangan" value="${esc(g.keterangan || '')}"></td><td><button class="kecil" data-a="gantiGambar" data-i="${i}">Unggah</button> <button class="kecil bahaya" data-a="hapusReg" data-x="gambar" data-i="${i}">×</button></td></tr>`).join('')}</table></div>
       ${p.jenis === 'riset' || p.jenis === 'pkm' ? `<div class="kartu"><h3>Rekomendasi (kode R-n)</h3><p class="kecil">Kode yang sama dipakai di laporan, ringkasan eksekutif, dan semua versi policy brief.</p><table class="data"><tr><th>Kode</th><th>Judul</th><th>Isi singkat</th><th></th></tr>${r.rekomendasi.map((x, i) => `<tr><td>${esc(x.id)}</td><td><input type="text" data-p="registri.rekomendasi.${i}.judul" value="${esc(x.judul)}"></td><td><input type="text" data-p="registri.rekomendasi.${i}.isi" value="${esc(x.isi || '')}"></td><td><button class="kecil bahaya" data-a="hapusReg" data-x="rekomendasi" data-i="${i}">×</button></td></tr>`).join('')}</table><button class="kecil" data-a="tambahReg" data-x="rekomendasi" style="margin-top:6px">+ Rekomendasi</button></div>` : ''}`;
   };
-  A.tambahTabel = () => { const p = S.p(); const rows = U.parseTabel(S.ui.tempelTabel || ''); if (!rows.length) { S.toast('Tempelan kosong.', true); return; } const tb = MAS.registri.buatTabel(p.registri, rows, { judul: S.ui.judulTabel || '', bab: p.jenis === 'buku' ? (Number(S.ui.babTabel) || '') : '' }); if (p.jenis === 'buku') tb.jenis = 'output'; S.ui.tempelTabel = ''; S.ui.judulTabel = ''; S.simpanP(p); S.render(); };
+  A.tambahTabel = () => { const p = S.p(); const hb = U.bersihTabel(S.ui.tempelTabel || ''); const rows = hb.baris; if (!rows.length) { S.toast('Tempelan kosong.', true); return; } const tb = MAS.registri.buatTabel(p.registri, rows, { judul: S.ui.judulTabel || hb.judul || '', bab: p.jenis === 'buku' ? (Number(S.ui.babTabel) || '') : '' }); if (p.jenis === 'buku') tb.jenis = 'output'; S.ui.tempelTabel = ''; S.ui.judulTabel = ''; S.simpanP(p); S.render(); };
   A.unggahTabel = async () => {
     const p = S.p(); const [f] = await S.pilihBerkas('.xlsx,.xls,.csv'); if (!f) return;
     const buf = await S.bacaBerkas(f); let h = MAS.registri.dariLembar(new Uint8Array(buf));
@@ -225,13 +234,15 @@
     const aktif = MAS.proyek.unitAktif(p); S.ui.unit = S.ui.unit || {};
     let u = p.unit.find((x) => x.id === S.ui.unit[p.id]) || aktif.find((x) => !x.tanpaDraf); if (!u) return '<div class="kartu kosong">Belum ada bagian. Buka tab Kartu lalu "Bentuk ulang bagian".</div>';
     if (u.tanpaDraf) u = aktif.find((x) => !x.tanpaDraf && x.induk === u.id) || u;
+    const nKata = U.kataNaskah(u.draf); const pendek = !!(u.draf && u.target && !u.terpotong && nKata < u.target * 0.75);
     const i = indeksUnit(p, u); const rencana = (u.temuan || []).some((t) => t.kode === 'rencana'); const perlu = (u.temuan || []).filter((t) => !t.dilewati && t.tingkat !== 'abu').length;
     const daftar = aktif.map((x) => x.tanpaDraf ? `<a class="l1h" href="#" data-a="pilihUnit" data-x="${x.id}"><span>${x.nomorBab ? 'BAB ' + x.nomorBab + ' ' : ''}${esc(x.judul)}</span></a>` : `<a href="#" data-a="pilihUnit" data-x="${x.id}" class="${x.id === u.id ? 'aktif' : ''} ${x.level === 2 ? 'l2' : ''}"><span>${x.nomorSub ? x.nomorSub + ' ' : (x.hurufSub ? x.hurufSub + '. ' : (x.pembukaBab ? 'BAB ' + x.nomorBab + ' ' : ''))}${esc(x.judul)}</span><span class="baris" style="gap:4px">${(x.temuan || []).filter((t) => t.tingkat === 'merah' && !t.dilewati).length ? `<span class="lencana merah">${(x.temuan || []).filter((t) => t.tingkat === 'merah' && !t.dilewati).length}</span>` : ''}<span class="titik ${x.status}"></span></span></a>`).join('');
-    return `<div class="dua"><div class="kartu daftar-unit" style="max-height:82vh;overflow:auto">${daftar}<div class="kecil" style="margin-top:10px">${aktif.filter((x) => x.draf).length}/${aktif.filter((x) => !x.tanpaDraf).length} terisi • ${aktif.reduce((s, x) => s + U.kata(x.draf), 0).toLocaleString('id-ID')} kata</div></div>
-      <div><div class="kartu"><div class="baris" style="justify-content:space-between"><div><h2 style="margin:0">${esc(u.judul)}</h2><div class="kecil">Target ${u.target || '-'} kata • tertulis ${U.kata(u.draf)} kata${u.angka ? ' • memakai registri' : ''}${p.tahap ? ' • tahap ' + esc(p.tahap) : ''}</div></div>
+    return `<div class="dua"><div class="kartu daftar-unit" style="max-height:82vh;overflow:auto">${daftar}<div class="kecil" style="margin-top:10px">${aktif.filter((x) => x.draf).length}/${aktif.filter((x) => !x.tanpaDraf).length} terisi • ${aktif.reduce((s, x) => s + U.kataNaskah(x.draf), 0).toLocaleString('id-ID')} kata</div></div>
+      <div><div class="kartu"><div class="baris" style="justify-content:space-between"><div><h2 style="margin:0">${esc(u.judul)}</h2><div class="kecil">Target ${u.target || '-'} kata • tertulis ${nKata} kata${u.angka ? ' • memakai registri' : ''}${p.tahap ? ' • tahap ' + esc(p.tahap) : ''}</div></div>
         <select data-p="unit.${i}.status" style="width:auto"><option value="kosong" ${u.status === 'kosong' ? 'selected' : ''}>kosong</option><option value="draf" ${u.status === 'draf' ? 'selected' : ''}>draf</option><option value="periksa" ${u.status === 'periksa' ? 'selected' : ''}>sedang diperiksa</option><option value="final" ${u.status === 'final' ? 'selected' : ''}>final</option></select></div>
-        <div class="baris" style="margin-top:10px"><button class="utama" data-a="salinPrompt" data-x="draf" data-u="${u.id}">Salin prompt draf</button>${u.terpotong ? `<button class="aksen" data-a="salinPrompt" data-x="lanjutan" data-u="${u.id}">Salin prompt lanjutan</button>` : ''}${perlu ? `<button data-a="salinPrompt" data-x="perbaikan" data-u="${u.id}">Salin prompt perbaikan (${perlu} temuan)</button>` : ''}${rencana ? `<button data-a="salinPrompt" data-x="realisasi" data-u="${u.id}">Salin prompt realisasi</button>` : ''}</div>
+        <div class="baris" style="margin-top:10px"><button class="utama" data-a="salinPrompt" data-x="draf" data-u="${u.id}">Salin prompt draf</button>${u.terpotong ? `<button class="aksen" data-a="salinPrompt" data-x="lanjutan" data-u="${u.id}">Salin prompt lanjutan</button>` : ''}${pendek ? `<button class="aksen" data-a="salinPrompt" data-x="perluas" data-u="${u.id}">Salin prompt perluas (kurang ${Math.round(u.target * 0.9) - nKata} kata)</button>` : ''}${perlu ? `<button data-a="salinPrompt" data-x="perbaikan" data-u="${u.id}">Salin prompt perbaikan (${perlu} temuan)</button>` : ''}${rencana ? `<button data-a="salinPrompt" data-x="realisasi" data-u="${u.id}">Salin prompt realisasi</button>` : ''}</div>
         ${u.outline ? `<details style="margin-top:8px"><summary>Outline bagian ini</summary><textarea data-p="unit.${i}.outline" style="min-height:70px">${esc(u.outline)}</textarea></details>` : ''}
+        ${pendek ? `<div class="spanduk peringatan">Draf ${nKata} kata, di bawah 75% target ${u.target} kata. Salin prompt perluas, kirim ke Claude, lalu tempel jawabannya dengan "Terima sebagai draf". Penanda tabel dan gambar tetap di tempatnya.</div>` : ''}
         ${u.terpotong ? '<div class="spanduk peringatan">Jawaban terakhir tampaknya terpotong (penanda ===SELESAI=== tidak ada). Salin prompt lanjutan, lalu tempel hasilnya dengan tombol "Tambahkan di akhir draf (lanjutan)".</div>' : ''}</div>
         ${S.panelRefBagian(p, u)}
         ${u.jenisSub === 'kasus' ? S.panelDataset(p, u) : ''}
@@ -247,29 +258,57 @@
 
   // ---- tabel & gambar: kebutuhan dari jawaban Claude, diisi penulis
   const kunciId = (id) => String(id).replace(/[^A-Za-z0-9]/g, '_');
-  S.barisKebutuhan = (p, it, tampilUnit) => {
+  // kotak "Tempel hasil Claude" per penanda tabel, dengan pratinjau sebelum disimpan
+  S.kotakTempelTabel = (p, id, uId) => {
+    const k = kunciId(id); const isi = (S.ui.isiTabel || {})[k] || ''; const prat = (S.ui.pratTabel || {})[k];
+    let pv = '';
+    if (prat) {
+      const h = U.bersihTabel(isi); const kol = h.baris.reduce((m, r) => Math.max(m, r.length), 0);
+      pv = h.baris.length ? `<div class="kecil" style="margin-top:6px"><b>Pratinjau ${esc(id)}</b>${h.judul ? ': ' + esc(h.judul) : ''} • ${h.baris.length} baris × ${kol} kolom${kol < 2 ? ' <span class="lencana kuning">hanya 1 kolom, periksa tempelannya</span>' : ''}</div><div style="overflow:auto;max-height:260px"><table class="data">${h.baris.slice(0, 15).map((r, ri) => '<tr>' + r.map((c) => (ri === 0 ? '<th>' : '<td>') + esc(c)).join('') + '</tr>').join('')}</table></div>${h.baris.length > 15 ? `<div class="kecil">… ${h.baris.length - 15} baris lagi</div>` : ''}<div class="baris" style="margin-top:6px"><button class="kecil utama" data-a="isiTabelId" data-x="${esc(id)}" data-u="${esc(uId || '')}">Simpan ke ${esc(id)}</button><button class="kecil" data-a="batalTabelId" data-x="${esc(id)}">Batal</button></div>`
+        : '<div class="spanduk peringatan" style="margin-top:6px">Tidak ada baris tabel yang terbaca. Pastikan tempelan memuat baris tabel (dipisah | atau tab).</div>';
+    }
+    return `<textarea data-ui="isiTabel.${k}" style="min-height:70px;margin-top:4px" placeholder="Tempel hasil Claude utuh (boleh beserta ===MULAI===, [TABEL BARU ...], [/TABEL]), atau tabel dari Excel, SPSS, EViews, SmartPLS, Stata, Word">${esc(isi)}</textarea>
+      <div class="baris" style="margin-top:4px"><button class="kecil ${prat ? '' : 'utama'}" data-a="pratinjauTabelId" data-x="${esc(id)}">Pratinjau</button><button class="kecil" data-a="unggahTabelId" data-x="${esc(id)}" data-u="${esc(uId || '')}">Unggah XLSX/CSV</button><span class="kecil">Isi masuk ke ${esc(id)} di tempat penandanya; tidak ada tabel baru atau tambahan di akhir naskah.</span></div>${pv}`;
+  };
+  S.barisKebutuhan = (p, it, tampilUnit, uAktif) => {
     const r = p.registri; const o = it.obj; const un = tampilUnit && o && o.unit ? p.unit.find((x) => x.id === o.unit) : null;
+    const uId = uAktif ? uAktif.id : (o && o.unit) || '';
     const lokasi = un ? `<div class="kecil">${esc(MAS.rujukan && MAS.rujukan.namaUnit ? MAS.rujukan.namaUnit(p, un) : un.judul)}</div>` : '';
-    if (!o) return `<tr><td><b>${esc(it.id)}</b></td><td colspan="2"><span class="lencana merah">tidak ada di registri</span> <span class="kecil">Hapus penanda ini dari draf, atau tambahkan ${it.jenis} dengan ID ${esc(it.id)} di tab Registri.</span></td></tr>`;
+    if (!o) {
+      if (it.jenis === 'tabel') return `<tr><td><b>${esc(it.id)}</b><div class="kecil">tabel</div></td><td><span class="lencana merah">tidak ada di registri</span> <span class="kecil">Tempel isinya di bawah; ${esc(it.id)} langsung dibuat dengan isi itu.</span>${S.kotakTempelTabel(p, it.id, uId)}</td><td style="white-space:nowrap"><span class="lencana kuning">menunggu</span></td></tr>`;
+      return `<tr><td><b>${esc(it.id)}</b><div class="kecil">gambar</div></td><td><span class="lencana merah">tidak ada di registri</span> <span class="kecil">Unggah gambarnya; ${esc(it.id)} langsung dibuat di tempat penanda ini.</span></td><td style="white-space:nowrap"><span class="lencana kuning">menunggu</span><br><button class="kecil utama" data-a="unggahGambarId" data-x="${esc(it.id)}" data-u="${esc(uId)}" style="margin-top:4px">Unggah gambar</button></td></tr>`;
+    }
     if (it.jenis === 'tabel') {
       const i = r.tabel.indexOf(o); const k = kunciId(o.id);
+      const kol = o.baris.reduce((m, x) => Math.max(m, x.length), 0); const curiga = o.baris.length > 1 && kol < 2;
+      const bukaGanti = curiga || (S.ui.pratTabel || {})[k] || ((S.ui.isiTabel || {})[k] || '').trim();
       return `<tr><td><b>${esc(o.id)}</b><div class="kecil">tabel</div></td><td><input type="text" data-p="registri.tabel.${i}.judul" value="${esc(o.judul || '')}" placeholder="Judul tabel">${lokasi}${o.kebutuhan ? `<div class="kecil">Dibutuhkan: ${esc(o.kebutuhan)}</div>` : ''}
-        ${o.baris.length ? `<div class="kecil">${o.baris.length} baris × ${(o.baris[0] || []).length} kolom. <a href="#/proyek/${p.id}/registri">Lihat atau ubah di Registri</a></div>` : `<textarea data-ui="isiTabel.${k}" style="min-height:70px;margin-top:4px" placeholder="Tempel tabel di sini (dari Excel, SPSS, EViews, SmartPLS, Stata, atau Word)">${esc((S.ui.isiTabel || {})[k] || '')}</textarea>`}</td>
-        <td style="white-space:nowrap">${o.baris.length ? '<span class="lencana hijau">terisi</span>' : `<span class="lencana kuning">menunggu</span><br><button class="kecil utama" data-a="isiTabelId" data-x="${esc(o.id)}" style="margin-top:4px">Simpan tabel</button><br><button class="kecil" data-a="unggahTabelId" data-x="${esc(o.id)}" style="margin-top:4px">Unggah XLSX/CSV</button>`}</td></tr>`;
+        ${o.baris.length ? `<div class="kecil">${o.baris.length} baris × ${kol} kolom. <a href="#/proyek/${p.id}/registri">Lihat atau ubah di Registri</a></div>${curiga ? '<div class="spanduk peringatan" style="margin-top:4px">Tabel ini hanya punya 1 kolom; kemungkinan tempelan mentah. Tempel ulang hasil Claude di bawah untuk mengganti isinya.</div>' : ''}<details ${bukaGanti ? 'open' : ''} style="margin-top:4px"><summary class="kecil">Ganti isi dengan tempelan baru</summary>${S.kotakTempelTabel(p, o.id, uId)}</details>` : S.kotakTempelTabel(p, o.id, uId)}</td>
+        <td style="white-space:nowrap">${o.baris.length ? `<span class="lencana ${curiga ? 'kuning' : 'hijau'}">${curiga ? 'periksa' : 'terisi'}</span>` : '<span class="lencana kuning">menunggu</span>'}</td></tr>`;
     }
     const i = r.gambar.indexOf(o);
-    return `<tr><td><b>${esc(o.id)}</b><div class="kecil">gambar</div></td><td><input type="text" data-p="registri.gambar.${i}.judul" value="${esc(o.judul || '')}" placeholder="Judul gambar">${lokasi}${o.kebutuhan || o.keterangan ? `<div class="kecil">Dibutuhkan: ${esc(o.kebutuhan || o.keterangan)}</div>` : ''}${o.data ? `<img src="${o.data}" style="max-height:90px;margin-top:4px">` : ''}<input type="text" data-p="registri.gambar.${i}.sumber" value="${esc(o.sumber || '')}" placeholder="Sumber (mis. Diolah penulis, 2026)" style="margin-top:4px"></td>
-      <td style="white-space:nowrap">${o.data ? '<span class="lencana hijau">terisi</span><br>' : '<span class="lencana kuning">menunggu</span><br>'}<button class="kecil ${o.data ? '' : 'utama'}" data-a="unggahGambarId" data-x="${esc(o.id)}" style="margin-top:4px">${o.data ? 'Ganti gambar' : 'Unggah gambar'}</button></td></tr>`;
+    return `<tr><td><b>${esc(o.id)}</b><div class="kecil">gambar</div></td><td><input type="text" data-p="registri.gambar.${i}.judul" value="${esc(o.judul || '')}" placeholder="Judul gambar">${lokasi}${o.kebutuhan || o.keterangan ? `<div class="kecil">Dibutuhkan: ${esc(o.kebutuhan || o.keterangan)}</div>` : ''}${o.data ? `<img src="${o.data}" style="max-height:90px;margin-top:4px">` : ''}<input type="text" data-p="registri.gambar.${i}.sumber" value="${esc(o.sumber || '')}" placeholder="Sumber (mis. Diolah penulis, 2026)" style="margin-top:4px"><div class="kecil">Claude tidak membuat berkas gambar. Unggah gambar Bapak; gambar masuk tepat di penanda ${esc(o.id)}.</div></td>
+      <td style="white-space:nowrap">${o.data ? '<span class="lencana hijau">terisi</span><br>' : '<span class="lencana kuning">menunggu</span><br>'}<button class="kecil ${o.data ? '' : 'utama'}" data-a="unggahGambarId" data-x="${esc(o.id)}" data-u="${esc(uId)}" style="margin-top:4px">${o.data ? 'Ganti gambar' : 'Unggah gambar'}</button></td></tr>`;
   };
   S.panelTabelGambar = (p, u) => {
     const its = MAS.registri.dirujuk(p.registri, u.draf); if (!its.length) return '';
     const n = its.filter((x) => !x.terisi).length;
-    return `<div class="kartu"><h3>Tabel & gambar bagian ini ${n ? `<span class="lencana kuning">${n} menunggu</span>` : '<span class="lencana hijau">lengkap</span>'}</h3><p class="kecil">Dibaca dari penanda di draf. Isi di sini; nomor, keterangan, dan daftar tabel/gambar dibuat otomatis saat ekspor. Yang belum diisi tampil sebagai kotak kuning di Word.</p><table class="data">${its.map((it) => S.barisKebutuhan(p, it)).join('')}</table></div>`;
+    return `<div class="kartu"><h3>Tabel & gambar bagian ini ${n ? `<span class="lencana kuning">${n} menunggu</span>` : '<span class="lencana hijau">lengkap</span>'}</h3><p class="kecil">Dibaca dari penanda di draf. Tiap tabel punya kotak sendiri: tempel jawaban Claude apa adanya, klik Pratinjau, lalu Simpan. Dashboard membuang penanda ===MULAI===, [TABEL BARU ...], dan [/TABEL], lalu mengisi tabel bernomor itu di tempat penandanya. Nomor, keterangan, dan daftar tabel/gambar dibuat otomatis saat ekspor. Yang belum diisi tampil sebagai kotak kuning di Word.</p><table class="data">${its.map((it) => S.barisKebutuhan(p, it, false, u)).join('')}</table></div>`;
   };
   const cariTabel = (p, id) => p.registri.tabel.find((x) => x.id === id);
-  A.isiTabelId = (el) => { const p = S.p(); const t = cariTabel(p, el.dataset.x); const k = kunciId(el.dataset.x); const rows = U.parseTabel(((S.ui.isiTabel || {})[k]) || ''); if (!rows.length) { S.toast('Tempel tabelnya dulu di kotak.', true); return; } t.baris = rows; t.status = 'terisi'; if (!t.sumber) t.sumber = p.kartu.bahasa === 'en' ? 'Author’s computation' : 'Diolah penulis'; S.ui.isiTabel[k] = ''; S.simpanP(p); S.toast(`${t.id} terisi (${rows.length} baris).`); S.render(); };
-  A.unggahTabelId = async (el) => { const p = S.p(); const t = cariTabel(p, el.dataset.x); const [f] = await S.pilihBerkas('.xlsx,.xls,.csv'); if (!f) return; const buf = await S.bacaBerkas(f); let h = MAS.registri.dariLembar(new Uint8Array(buf)); if (h.lembar.length > 1) { const nm = prompt('Lembar mana? ' + h.lembar.join(', '), h.lembar[0]); if (!nm) return; h = MAS.registri.dariLembar(new Uint8Array(buf), nm); } t.baris = h.baris.map((r) => r.map((c) => String(c == null ? '' : c))); t.status = 'terisi'; if (!t.sumber) t.sumber = 'Diolah dari ' + f.name; S.simpanP(p); S.render(); };
-  A.unggahGambarId = async (el) => { const p = S.p(); const g = p.registri.gambar.find((x) => x.id === el.dataset.x); const [f] = await S.pilihBerkas('image/*'); if (!f || !g) return; const h = await S.kecilkanGambar(await S.bacaBerkas(f, 'url'), 2000); Object.assign(g, { data: h.data, w: h.w, h: h.h }); if (!g.sumber) g.sumber = p.kartu.bahasa === 'en' ? 'Author’s elaboration' : 'Diolah penulis'; S.simpanP(p); S.render(); };
+  const metaUnit = (p, uId) => { const u = uId ? p.unit.find((x) => x.id === uId) : null; return { unit: u ? u.id : '', bab: u && u.nomorBab ? u.nomorBab : '', bahasa: p.kartu.bahasa }; };
+  A.pratinjauTabelId = (el) => { const k = kunciId(el.dataset.x); if (!((S.ui.isiTabel || {})[k] || '').trim()) { S.toast('Tempel hasil Claude dulu di kotak.', true); return; } S.ui.pratTabel = S.ui.pratTabel || {}; S.ui.pratTabel[k] = true; S.render(); };
+  A.batalTabelId = (el) => { const k = kunciId(el.dataset.x); if (S.ui.pratTabel) delete S.ui.pratTabel[k]; S.render(); };
+  A.isiTabelId = (el) => {
+    const p = S.p(); const id = el.dataset.x; const k = kunciId(id); const teks = ((S.ui.isiTabel || {})[k]) || '';
+    const m = metaUnit(p, el.dataset.u); m.sumber = p.kartu.bahasa === 'en' ? 'Author’s computation' : 'Diolah penulis';
+    const t = MAS.registri.isiTabelDariTempel(p.registri, id, teks, m);
+    if (!t) { S.toast('Tidak ada baris tabel yang terbaca di kotak.', true); return; }
+    S.ui.isiTabel[k] = ''; if (S.ui.pratTabel) delete S.ui.pratTabel[k];
+    S.simpanP(p); S.toast(`${t.id} terisi (${t.baris.length} baris × ${t.baris.reduce((a, r) => Math.max(a, r.length), 0)} kolom).`); S.render();
+  };
+  A.unggahTabelId = async (el) => { const p = S.p(); let t = cariTabel(p, el.dataset.x); const [f] = await S.pilihBerkas('.xlsx,.xls,.csv'); if (!f) return; const buf = await S.bacaBerkas(f); let h = MAS.registri.dariLembar(new Uint8Array(buf)); if (h.lembar.length > 1) { const nm = prompt('Lembar mana? ' + h.lembar.join(', '), h.lembar[0]); if (!nm) return; h = MAS.registri.dariLembar(new Uint8Array(buf), nm); } if (!t) { const m = metaUnit(p, el.dataset.u); t = MAS.registri.buatTabel(p.registri, [], { id: el.dataset.x, bab: m.bab }); t.unit = m.unit; t.jenis = 'lain'; } t.baris = h.baris.map((r) => r.map((c) => String(c == null ? '' : c))); t.status = 'terisi'; if (!t.sumber) t.sumber = 'Diolah dari ' + f.name; S.simpanP(p); S.render(); };
+  A.unggahGambarId = async (el) => { const p = S.p(); let g = p.registri.gambar.find((x) => x.id === el.dataset.x); const [f] = await S.pilihBerkas('image/*'); if (!f) return; if (!g) { const m = metaUnit(p, el.dataset.u); g = { id: el.dataset.x, judul: '', sumber: '', keterangan: '', unit: m.unit, bab: m.bab }; p.registri.gambar.push(g); } const h = await S.kecilkanGambar(await S.bacaBerkas(f, 'url'), 2000); Object.assign(g, { data: h.data, w: h.w, h: h.h }); if (!g.sumber) g.sumber = p.kartu.bahasa === 'en' ? 'Author’s elaboration' : 'Diolah penulis'; S.simpanP(p); S.render(); };
 
   // ---- referensi untuk bagian yang sedang ditulis
   S.panelRefBagian = (p, u) => {
@@ -300,7 +339,8 @@
   // ambil blok [DATASET] & daftarkan placeholder gambar baru saat jawaban diterima
   S.olahJawabanBuku = (p, u) => {
     const kb = MAS.registri.olahKebutuhan(p.registri, u.draf, { bab: u.nomorBab || '', unit: u.id, bahasa: p.kartu.bahasa });
-    if (kb.baru.length) { u.draf = kb.teks; const tunggu = kb.baru.filter((x) => !x.terisi).length; S.toast(`${kb.baru.length} tabel/gambar baru didaftarkan${tunggu ? `; ${tunggu} menunggu Bapak isi` : ''}.`); }
+    u.draf = kb.teks;
+    if (kb.baru.length || kb.diisi.length) { const tunggu = kb.baru.filter((x) => !x.terisi).length; S.toast([kb.baru.length ? `${kb.baru.length} tabel/gambar baru didaftarkan${tunggu ? `; ${tunggu} menunggu Bapak isi` : ''}` : '', kb.diisi.length ? `${kb.diisi.join(', ')} terisi dari jawaban Claude` : ''].filter(Boolean).join('. ') + '.'); }
     const m = u.draf.match(/\[DATASET\]\s*\n([\s\S]*?)\n\s*\[\/DATASET\]/i);
     if (m) { const rows = U.parseTabel(m[1]); if (rows.length > 1) { p.registri.tabel = p.registri.tabel.filter((t2) => !(t2.jenis === 'dataset' && Number(t2.bab) === u.nomorBab)); const t = MAS.registri.buatTabel(p.registri, rows, { judul: 'Dataset Bab ' + u.nomorBab + ' (ilustratif)', sumber: 'Data ilustratif' }); t.jenis = 'dataset'; t.bab = u.nomorBab; u.draf = u.draf.replace(m[0], `[TABEL ${t.id}]`); S.toast(`Dataset ${rows.length - 1} baris disimpan sebagai ${t.id}.`); } }
     (u.draf.match(/\[(?:GAMBAR|FIGURE)\s+([^\]]+)\]/gi) || []).forEach((g) => { const id = g.replace(/^\[(GAMBAR|FIGURE)\s+|\]$/gi, '').trim(); if (!p.registri.gambar.some((x) => x.id === id)) { const sesudah = u.draf.slice(u.draf.indexOf(g) + g.length).split('\n').map((x) => x.trim()).filter(Boolean)[0] || ''; p.registri.gambar.push({ id, judul: sesudah && sesudah.length < 140 && !/^\[/.test(sesudah) ? sesudah.replace(/^(Gambar|Figure)\s*[\d.]*\s*[:.]?\s*/i, '') : 'Tangkapan layar ' + id, sumber: 'Diolah penulis', keterangan: '', bab: u.nomorBab || '' }); } });

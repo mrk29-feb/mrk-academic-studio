@@ -152,31 +152,91 @@
   // Penanda diganti [TABEL Tn] / [GAMBAR GBR-n]; tabel tanpa isi berstatus "menunggu" sampai penulis mengisinya.
   // ------------------------------------------------------------------
   const RE_BARU = /^\s*\[(TABEL|TABLE|GAMBAR|FIGURE)\s+(?:BARU|NEW)\s*[:\-–]\s*([^\]]+)\]\s*$/i;
+  const RE_TUTUP = /^\s*\[\/(TABEL|TABLE)\]\s*$/i;
+  const RE_REF_TABEL = /^\s*\[(?:TABEL|TABLE)\s+([^\]:|]+)\]\s*$/i;
+  const RE_ISI = /^\s*\[(?:ISI\s+TABEL|TABLE\s+(?:CONTENT|DATA))\s+([^\]]+)\]\s*$/i;
+  const RE_ISI_TUTUP = /^\s*\[\/(?:ISI\s+TABEL|TABLE\s+(?:CONTENT|DATA)|TABEL|TABLE)[^\]]*\]\s*$/i;
+  const barisTabel = (x) => /^\s*\|/.test(x) || /\t/.test(x) || (x.match(/\|/g) || []).length >= 2;
+  const sumberBawaan = (m) => (m && m.bahasa === 'en' ? 'Author’s compilation' : 'Diolah penulis');
+  // Cari tabel/gambar yang sudah ada dengan judul sama (agar [TABEL BARU] berulang tidak membuat dobel)
+  const samaJudul = (daftar, judul, m) => {
+    const j = U.normal(judul).replace(/[^a-z0-9]+/g, ' ').trim(); if (!j) return null;
+    return (daftar || []).find((x) => U.normal(x.judul).replace(/[^a-z0-9]+/g, ' ').trim() === j && (!m.unit || !x.unit || x.unit === m.unit) && (!m.bab || !x.bab || Number(x.bab) === Number(m.bab))) || null;
+  };
+  // Isi (atau buat) tabel dengan ID tertentu dari tempelan apa pun; penanda di naskah tidak disentuh
+  R.isiTabelDariTempel = (reg, id, teks, meta) => {
+    const m = meta || {}; reg.tabel = reg.tabel || [];
+    const h = U.bersihTabel(teks); if (!h.baris.length) return null;
+    let t = reg.tabel.find((x) => x.id === id);
+    if (!t) { t = R.buatTabel(reg, [], { id, judul: h.judul || m.judul || '', bab: m.bab || '' }); t.unit = m.unit || ''; t.jenis = m.jenis || 'lain'; }
+    t.baris = h.baris; t.status = 'terisi';
+    if (!t.judul && h.judul) t.judul = h.judul;
+    if (!t.sumber) t.sumber = m.sumber || sumberBawaan(m);
+    return t;
+  };
   R.olahKebutuhan = (reg, teks, meta) => {
     const m = meta || {}; reg.tabel = reg.tabel || []; reg.gambar = reg.gambar || [];
-    const baris = String(teks || '').split('\n'); const keluar = []; const baru = [];
+    const baris = String(teks || '').split('\n'); const keluar = []; const baru = []; const diisi = [];
+    // ambil baris tabel tepat di bawah sebuah penanda (sampai [/TABEL] atau baris kosong setelah tabel)
+    const ambilIsi = (i) => {
+      let j = i + 1; while (j < baris.length && !baris[j].trim()) j++;
+      const isi = []; let ditutup = false;
+      if (j < baris.length && barisTabel(baris[j])) {
+        while (j < baris.length) { const x = baris[j]; if (RE_TUTUP.test(x)) { ditutup = true; j++; break; } if (!x.trim()) break; isi.push(x); j++; }
+        if (!ditutup) { let k2 = j; while (k2 < baris.length && !baris[k2].trim()) k2++; if (k2 < baris.length && RE_TUTUP.test(baris[k2])) j = k2 + 1; }
+        return { isi, akhir: j - 1 };
+      }
+      if (j < baris.length && RE_TUTUP.test(baris[j])) return { isi, akhir: j };
+      return { isi, akhir: i };
+    };
     for (let i = 0; i < baris.length; i++) {
+      // [ISI TABEL Tn] ... [/ISI TABEL]: isi Tn, blok dibuang dari naskah
+      const mi = baris[i].match(RE_ISI);
+      if (mi) {
+        const id = mi[1].trim(); const isi = []; let j = i + 1;
+        while (j < baris.length && !RE_ISI_TUTUP.test(baris[j]) && !RE_ISI.test(baris[j]) && !/^\s*#{1,4}\s/.test(baris[j])) { isi.push(baris[j]); j++; }
+        if (j < baris.length && RE_ISI_TUTUP.test(baris[j])) i = j; else i = j - 1;
+        const t = R.isiTabelDariTempel(reg, id, isi.join('\n'), m);
+        if (t) { diisi.push(t.id); keluar.push({ isiId: t.id }); }
+        continue;
+      }
+      // [TABEL Tn] yang langsung diikuti baris tabel: isi Tn bila masih kosong, baris tabel tidak masuk naskah
+      const mr = baris[i].match(RE_REF_TABEL);
+      if (mr && !RE_BARU.test(baris[i])) {
+        keluar.push(baris[i]);
+        const a = ambilIsi(i);
+        if (a.isi.length) {
+          const id = mr[1].trim(); const ada = reg.tabel.find((x) => x.id === id);
+          if (!ada || !ada.baris.length) { const t = R.isiTabelDariTempel(reg, id, a.isi.join('\n'), m); if (t) diisi.push(t.id); }
+        }
+        i = a.akhir; continue;
+      }
       const mk = baris[i].match(RE_BARU); if (!mk) { keluar.push(baris[i]); continue; }
       const bag = mk[2].split('|').map((x) => x.trim()); const judul = bag[0].replace(/^(Tabel|Table|Gambar|Figure)\s*[\d.]*\s*[:.]?\s*/i, ''); const ket = bag.slice(1).join(' | ');
       if (/^(TABEL|TABLE)$/i.test(mk[1])) {
-        // tabel isi langsung: baris berikutnya berupa tabel (| a | b | atau tab), sampai [/TABEL] atau baris kosong setelah tabel
-        let j = i + 1; while (j < baris.length && !baris[j].trim()) j++;
-        const isi = []; let ditutup = false;
-        if (j < baris.length && (/^\s*\|/.test(baris[j]) || /\t/.test(baris[j]))) {
-          while (j < baris.length) { const x = baris[j]; if (/^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(x)) { ditutup = true; j++; break; } if (!x.trim()) break; isi.push(x); j++; }
-          if (!ditutup) { let k2 = j; while (k2 < baris.length && !baris[k2].trim()) k2++; if (k2 < baris.length && /^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(baris[k2])) j = k2 + 1; }
-          i = j - 1;
-        } else if (j < baris.length && /^\s*\[\/(TABEL|TABLE)\]\s*$/i.test(baris[j])) i = j;
-        const rows = isi.length ? U.parseTabel(isi.join('\n')) : [];
-        const t = R.buatTabel(reg, rows, { judul, sumber: rows.length ? (m.bahasa === 'en' ? 'Author’s compilation' : 'Diolah penulis') : '', bab: m.bab || '' });
+        const a = ambilIsi(i); i = a.akhir;
+        const rows = a.isi.length ? U.bersihTabel(a.isi.join('\n')).baris : [];
+        const lama = samaJudul(reg.tabel, judul, m);
+        if (lama) {
+          if (rows.length && !lama.baris.length) { lama.baris = rows; lama.status = 'terisi'; if (!lama.sumber) lama.sumber = sumberBawaan(m); diisi.push(lama.id); }
+          keluar.push(`[TABEL ${lama.id}]`); continue;
+        }
+        const t = R.buatTabel(reg, rows, { judul, sumber: rows.length ? sumberBawaan(m) : '', bab: m.bab || '' });
         t.kebutuhan = ket; t.unit = m.unit || ''; t.status = rows.length ? 'terisi' : 'menunggu'; t.jenis = t.jenis || (rows.length ? 'lain' : 'output');
         keluar.push(`[TABEL ${t.id}]`); baru.push({ jenis: 'tabel', id: t.id, judul, terisi: !!rows.length });
       } else {
+        const lama = samaJudul(reg.gambar, judul, m);
+        if (lama) { keluar.push(`[GAMBAR ${lama.id}]`); continue; }
         const g = { id: R.idBaru(reg, 'GBR-', 'gambar'), judul, sumber: '', keterangan: ket, kebutuhan: ket, unit: m.unit || '', bab: m.bab || '' };
         reg.gambar.push(g); keluar.push(`[GAMBAR ${g.id}]`); baru.push({ jenis: 'gambar', id: g.id, judul, terisi: false });
       }
     }
-    return { teks: keluar.join('\n'), baru };
+    // blok ISI: bila naskah sudah punya penanda [TABEL Tn], blok cukup dibuang; bila belum, penanda dipasang di tempat blok itu
+    const adaPenanda = new Set(keluar.filter((x) => typeof x === 'string' && RE_REF_TABEL.test(x)).map((x) => x.match(RE_REF_TABEL)[1].trim()));
+    const rapi = []; keluar.forEach((x) => { if (typeof x === 'string') { rapi.push(x); return; } if (!adaPenanda.has(x.isiId)) { rapi.push(`[TABEL ${x.isiId}]`); adaPenanda.add(x.isiId); } });
+    // satu tabel/gambar hanya ditempatkan sekali: penanda yang sama berikutnya dibuang (cegah tabel dobel di Word)
+    const sudah = new Set(); for (let k = 0; k < rapi.length; k++) { const mm = rapi[k].match(/^\s*\[(TABEL|TABLE|GAMBAR|FIGURE)\s+([^\]:|]+)\]\s*$/i); if (!mm) continue; const kunci = (/^(TABEL|TABLE)$/i.test(mm[1]) ? 't:' : 'g:') + mm[2].trim(); if (sudah.has(kunci)) { rapi.splice(k, 1); k--; } else sudah.add(kunci); }
+    return { teks: rapi.join('\n').replace(/\n{3,}/g, '\n\n'), baru, diisi: [...new Set(diisi)] };
   };
   // daftar tabel/gambar yang dirujuk sebuah teks beserta statusnya
   R.dirujuk = (reg, teks) => {
