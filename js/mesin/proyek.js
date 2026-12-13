@@ -102,6 +102,8 @@
     if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '', saran: n < u.target * 0.75 ? 'Pakai tombol "Salin prompt perluas" di atas draf.' : '' });
     const tg = MAS.registri.dirujuk(p.registri, u.draf); const belum = tg.filter((x) => x.ada && !x.terisi); const hilang = tg.filter((x) => !x.ada);
     if (belum.length) t.push({ tingkat: 'kuning', kode: 'tabel-gambar-menunggu', pesan: `${belum.length} tabel/gambar di bagian ini belum diisi. Isi lewat kotak "Tabel & gambar bagian ini".`, cuplikan: belum.map((x) => x.id + ' ' + ((x.obj && x.obj.judul) || '')).join('; ') });
+    const rjAsing = [...new Set(MAS.registri.rujukanDi(u.draf))].filter((id) => !MAS.registri.adaId(p.registri, id));
+    if (rjAsing.length) t.push({ tingkat: 'kuning', kode: 'rujukan-asing', pesan: `${rjAsing.length} rujukan [[...]] di kalimat tidak cocok dengan tabel atau gambar di registri. Di Word tampil sebagai penanda "tidak ditemukan".`, cuplikan: rjAsing.map((x) => '[[' + x + ']]').join('; '), saran: 'Ganti dengan ID yang ada, misalnya [[T1]] atau [[GBR-1]].' });
     if (hilang.length) t.push({ tingkat: 'kuning', kode: 'tabel-gambar-hilang', pesan: `${hilang.length} penanda tabel/gambar tidak ada di registri.`, cuplikan: hilang.map((x) => x.id).join('; ') });
     if (/\[PERLU DATA/i.test(u.draf)) t.push({ tingkat: 'kuning', kode: 'perlu-data', pesan: 'Masih ada penanda [PERLU DATA].', cuplikan: (u.draf.match(/\[PERLU DATA[^\]]*\]/i) || [''])[0] });
     if (u.kunci === 'abstrak' && k.templat.aturan && k.templat.aturan.abstrak) {

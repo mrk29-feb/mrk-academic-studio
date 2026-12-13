@@ -1,4 +1,4 @@
-# MRK Academic Studio (v1.0)
+# MRK Academic Studio (v1.2)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -38,6 +38,11 @@ Semua pemeriksaan hanya **peringatan**. Tidak ada tahap yang dikunci; setiap tem
 3. Isi Profil Tim dan Logo, lalu cadangkan.
 
 Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.html`, lalu ganti baris `GARAM` dan `HASH` di `js/kunci.js`. Gerbang ini hanya menghalangi pengunjung iseng; kode tetap publik. Isi kerja (naskah, tim, pustaka, templat) tersimpan di browser Bapak, bukan di repo.
+
+## Perubahan
+
+- **v1.2**: buku dengan lebih dari satu bab menomori tabel dan gambar per bab (Tabel 1.1, Tabel 2.1), walaupun pola templat hanya "Tabel {n}"; book chapter (satu bab), artikel, dan laporan mengikuti pola templatnya. Rujukan di kalimat ditulis [[T1]] atau [[GBR-1]] dan diganti nomor resmi saat ekspor; [[BARU-n]] dari jawaban Claude dipetakan ke ID tabel/gambar baru. Pemeriksaan mencatat rujukan yang tidak cocok, rujukan ke tabel yang belum ditempatkan, dan tabel yang tidak pernah dirujuk. Mode Dashboard punya aturan 4 baru (salin ulang ke ketiga Project).
+- **v1.1**: panjang draf per paragraf, prompt perluas, kotak isi per tabel/gambar.
 
 ## Uji
 

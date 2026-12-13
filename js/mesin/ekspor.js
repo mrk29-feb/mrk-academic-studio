@@ -39,18 +39,60 @@
   const labelNomor = (pola, bab, n) => String(pola || 'Table {n}.').replace('{bab}', bab || '').replace('{n}', n).replace(/^(\w+)\s\.(\d)/, '$1 $2').replace(/\s\./, ' ');
 
   // ------------------------------------------------------------------
+  // Penomoran tabel & gambar + rujukan [[T1]] / [[GBR-1]] di kalimat
+  // Buku berbab banyak: nomor per bab (Tabel 2.1) walau pola templat tidak memuat {bab}.
+  // ------------------------------------------------------------------
+  E.polaBab = (pola) => (/\{bab\}/.test(String(pola || '')) ? pola : String(pola || 'Tabel {n}').replace('{n}', '{bab}.{n}'));
+  E.nomorBerikut = (ctx, jenis) => {
+    const tabel = jenis === 'tabel'; let n;
+    if (tabel) { ctx.nTabel = (ctx.nTabel || 0) + 1; n = ctx.nTabelBab != null ? ++ctx.nTabelBab : ctx.nTabel; }
+    else { ctx.nGambar = (ctx.nGambar || 0) + 1; n = ctx.nGambarBab != null ? ++ctx.nGambarBab : ctx.nGambar; }
+    const pola = tabel ? ctx.labelTabel : ctx.labelGambar;
+    return labelNomor(ctx.perBab && ctx.bab ? E.polaBab(pola) : pola, ctx.bab, n);
+  };
+  // Label untuk kalimat: tanpa titik penutup gaya keterangan ("Table 1." menjadi "Table 1")
+  E.labelKalimat = (lbl) => String(lbl || '').trim().replace(/[.:]+$/, '');
+  E.RE_RUJUK = /\[\[\s*([^\[\]\n]+?)\s*\]\]/g;
+  E.idRujukan = (isi) => String(isi || '').trim().replace(/^(?:tabel|table|gambar|figure)\s+/i, '').trim();
+  // Simulasi urutan ekspor: urutan = [{ babBaru?, teks }]. Hasil: peta id → label, memakai hitungan yang sama dengan keterangan.
+  E.siapkanRujukan = (ctx, urutan) => {
+    const s = { labelTabel: ctx.labelTabel, labelGambar: ctx.labelGambar, perBab: ctx.perBab, bab: ctx.bab, nTabel: 0, nGambar: 0, nTabelBab: null, nGambarBab: null };
+    const peta = {}; const reg = ctx.registri || {};
+    (urutan || []).forEach((x) => {
+      if (x.babBaru != null) { s.bab = x.babBaru; s.nTabelBab = 0; s.nGambarBab = 0; }
+      U.mdKeBlok(x.teks || '').forEach((b) => {
+        if (b.t === 'tabelref') { if (!(reg.tabel || []).some((z) => z.id === b.id)) return; const l = E.nomorBerikut(s, 'tabel'); if (!(b.id in peta)) peta[b.id] = E.labelKalimat(l); }
+        else if (b.t === 'gambarref') { const l = E.nomorBerikut(s, 'gambar'); if (!(b.id in peta)) peta[b.id] = E.labelKalimat(l); }
+      });
+    });
+    ctx.peta = peta; return peta;
+  };
+  E.gantiRujukan = (teks, ctx) => {
+    if (!ctx || !ctx.peta || !teks || String(teks).indexOf('[[') < 0) return teks;
+    const reg = ctx.registri || {};
+    return String(teks).replace(E.RE_RUJUK, (m, isi) => {
+      if (/:\s*(belum ditempatkan|tidak ditemukan)$/.test(isi)) return m;
+      const id = E.idRujukan(isi);
+      if (Object.prototype.hasOwnProperty.call(ctx.peta, id)) return ctx.peta[id];
+      const ada = (reg.tabel || []).some((z) => z.id === id) || (reg.gambar || []).some((z) => z.id === id);
+      return `[[${id}: ${ada ? 'belum ditempatkan' : 'tidak ditemukan'}]]`;
+    });
+  };
+
+  // ------------------------------------------------------------------
   // Blok markdown unit → elemen Word
   // ------------------------------------------------------------------
   E.blokUnit = (teks, ctx) => {
     const x = X(); const out = []; const blok = U.mdKeBlok(teks); let nomor = 0;
     blok.forEach((b) => {
+      if (b.teks) b.teks = E.gantiRujukan(b.teks, ctx);
       if (/^h\d$/.test(b.t)) { const lv = Math.min(4, Number(b.t[1]) + (ctx.geserHeading || 0)); out.push(E.para(b.teks, { heading: lv <= 2 ? x.HeadingLevel.HEADING_2 : (lv === 3 ? x.HeadingLevel.HEADING_3 : x.HeadingLevel.HEADING_4), rata: x.AlignmentType.LEFT, keepNext: true })); return; }
       if (b.t === 'butir') { out.push(new x.Paragraph({ children: E.runs(b.teks), bullet: { level: 0 }, alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 60 } })); return; }
       if (b.t === 'nomor') { nomor = b.n; out.push(new x.Paragraph({ children: [E.run(b.n + '. ')].concat(E.runs(b.teks)), indent: { left: 360, hanging: 360 }, alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 60 } })); return; }
       if (b.t === 'tabelref') {
         const t = (ctx.registri.tabel || []).find((z) => z.id === b.id);
         if (!t) { out.push(E.para(`[TABEL ${b.id}: tidak ada di registri]`, { run: { color: 'C00000' } })); return; }
-        ctx.nTabel = (ctx.nTabel || 0) + 1; const lbl = labelNomor(ctx.labelTabel, ctx.bab, ctx.nTabelBab != null ? ++ctx.nTabelBab : ctx.nTabel);
+        const lbl = E.nomorBerikut(ctx, 'tabel');
         out.push(new x.Paragraph({ style: 'KeteranganTabel', keepNext: true, alignment: ctx.tengahKeterangan ? x.AlignmentType.CENTER : x.AlignmentType.LEFT, children: [E.run(lbl + ' ', { bold: true }), E.run(t.judul || '', { bold: !!ctx.tengahKeterangan })], spacing: { before: 120, after: 60 } }));
         if (!t.baris.length) out.push(new x.Table({ width: { size: 100, type: x.WidthType.PERCENTAGE }, rows: [new x.TableRow({ children: [new x.TableCell({ shading: { type: x.ShadingType.CLEAR, color: 'auto', fill: 'FFF4CE' }, margins: { top: 400, bottom: 400, left: 200, right: 200 }, children: [new x.Paragraph({ alignment: x.AlignmentType.CENTER, children: [E.run(`[${t.id}] Tabel belum diisi${t.kebutuhan ? ': ' + t.kebutuhan : ''}`, { italics: true, color: '7F6000' })] })] })] })] }));
         else out.push(E.tabel(t, ctx));
@@ -60,7 +102,7 @@
       }
       if (b.t === 'gambarref') {
         const g = (ctx.registri.gambar || []).find((z) => z.id === b.id);
-        ctx.nGambar = (ctx.nGambar || 0) + 1; const lbl = labelNomor(ctx.labelGambar, ctx.bab, ctx.nGambarBab != null ? ++ctx.nGambarBab : ctx.nGambar);
+        const lbl = E.nomorBerikut(ctx, 'gambar');
         if (g && g.data && root.atob) {
           const lebar = Math.min(ctx.lebarIsiPx, g.w || ctx.lebarIsiPx); const tinggi = g.w ? Math.round(lebar * (g.h / g.w)) : Math.round(lebar * 0.6);
           out.push(new x.Paragraph({ alignment: x.AlignmentType.CENTER, keepNext: true, children: [new x.ImageRun({ data: E.dataURLkeBytes(g.data), transformation: { width: lebar, height: tinggi } })] }));
@@ -125,7 +167,7 @@
     const f = Object.assign({ kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.5 }, (t && t.format) || {});
     const k = E.kertas(f.kertas); const lebarIsi = k.w - f.margin[0] - f.margin[1];
     const jurnal = p.jenis === 'artikel' || p.jenis === 'artikel-pkm';
-    return { f, registri: p.registri, bahasa: p.kartu.bahasa, gayaTabel: jurnal ? 'apa' : 'kisi', labelTabel: (t && t.aturan && t.aturan.labelTabel) || (p.kartu.bahasa === 'id' ? 'Tabel {n}' : 'Table {n}.'), labelGambar: (t && t.aturan && t.aturan.labelGambar) || (p.kartu.bahasa === 'id' ? 'Gambar {n}' : 'Figure {n}.'), lebarIsiPx: px(lebarIsi), daftarTabel: [], daftarGambar: [], ukuranTabel: f.ukuran > 11 ? 10 : 9, tengahKeterangan: !jurnal };
+    return { f, registri: p.registri, bahasa: p.kartu.bahasa, gayaTabel: jurnal ? 'apa' : 'kisi', labelTabel: (t && t.aturan && t.aturan.labelTabel) || (p.kartu.bahasa === 'id' ? 'Tabel {n}' : 'Table {n}.'), labelGambar: (t && t.aturan && t.aturan.labelGambar) || (p.kartu.bahasa === 'id' ? 'Gambar {n}' : 'Figure {n}.'), lebarIsiPx: px(lebarIsi), daftarTabel: [], daftarGambar: [], perBab: false, peta: null, ukuranTabel: f.ukuran > 11 ? 10 : 9, tengahKeterangan: !jurnal };
   };
   const daftarPustaka = (p, bank, gaya, judul, ctx) => {
     const x = X(); const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
@@ -144,6 +186,7 @@
   // ------------------------------------------------------------------
   E.artikel = (p, bank, opsi) => {
     const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t); const o = opsi || {};
+    E.siapkanRujukan(ctx, p.unit.filter((u) => u.draf && !['abstrak', 'katakunci'].includes(u.kunci)).map((u) => ({ teks: u.draf })));
     const isi = [E.para(p.judul || 'Untitled', { rata: x.AlignmentType.CENTER, run: { bold: true, size: pt(ctx.f.ukuran + 2) }, setelah: 240 })];
     if (!o.anonim) {
       const ang = tim(p, bank); if (ang.length) { isi.push(E.para(ang.map((m) => m.nama).join(', '), { rata: x.AlignmentType.CENTER, setelah: 60 })); const afi = [...new Set(ang.map((m) => m.afiliasi).filter(Boolean))]; afi.forEach((af) => isi.push(E.para(af, { rata: x.AlignmentType.CENTER, run: { italics: true, size: pt(ctx.f.ukuran - 1) }, setelah: 0 }))); isi.push(E.kosong(1)[0]); }
@@ -153,7 +196,7 @@
       if (!u.draf && !o.sertakanKosong) return;
       if (u.kunci === 'abstrak') {
         isi.push(E.para('Abstract', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
-        U.mdKeBlok(u.draf).forEach((b) => { const m = (b.teks || '').match(/^\**(Purpose|Design\/methodology\/approach|Findings|Research limitations\/implications|Practical implications|Social implications|Originality\/value)\**\s*[:–-]?\s*(.*)$/i); if (m) isi.push(new x.Paragraph({ alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 80 }, children: [E.run(m[1] + ' – ', { bold: true })].concat(E.runs(m[2])) })); else if (b.teks) isi.push(E.para(b.teks)); });
+        U.mdKeBlok(u.draf).forEach((b) => { if (b.teks) b.teks = E.gantiRujukan(b.teks, ctx); const m = (b.teks || '').match(/^\**(Purpose|Design\/methodology\/approach|Findings|Research limitations\/implications|Practical implications|Social implications|Originality\/value)\**\s*[:–-]?\s*(.*)$/i); if (m) isi.push(new x.Paragraph({ alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 80 }, children: [E.run(m[1] + ' – ', { bold: true })].concat(E.runs(m[2])) })); else if (b.teks) isi.push(E.para(b.teks)); });
         return;
       }
       if (u.kunci === 'katakunci') { isi.push(new x.Paragraph({ spacing: { after: 120 }, children: [E.run('Keywords: ', { bold: true }), E.run(u.draf.replace(/\n+/g, '; ').replace(/;\s*;/g, ';'))] })); if (a.jel && p.kartu.jel) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('JEL Classifications: ', { bold: true }), E.run(p.kartu.jel)] })); if (a.jenisPaper) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('Paper type: ', { bold: true }), E.run(p.kartu.jenisPaper || 'Research paper')] })); return; }
@@ -173,6 +216,14 @@
   E.buku = (p, bank, opsi) => {
     const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t);
     const penulis = tim(p, bank).map((m) => m.nama).join(', ') || '[Nama Penulis]';
+    // Buku berbab banyak: nomor tabel/gambar per bab (Tabel 1.1, 2.1), sama dengan templat buku akademik LARAYA.
+    // Book chapter (satu bab) tetap Tabel 1, Tabel 2.
+    ctx.perBab = p.unit.filter((u) => u.pembukaBab).length > 1;
+    { const pg = p.unit.find((u) => u.kunci === 'pengantar'); const pf = p.unit.find((u) => u.kunci === 'profil'); const urut = [];
+      if (pg) urut.push({ teks: pg.draf || '' });
+      p.unit.filter((u) => u.kunci.startsWith('bab')).forEach((u) => urut.push(u.pembukaBab ? { babBaru: u.nomorBab, teks: u.draf || '' } : { teks: u.draf || '' }));
+      if (pf) urut.push({ teks: pf.draf || '' });
+      E.siapkanRujukan(ctx, urut); }
     const sek = [];
     if (opsi && opsi.latar) sek.push({ properties: halaman(ctx.f, { tanpaMargin: true }), children: [E.latarMelayang(opsi.latar, ctx.f.kertas)] });
     sek.push({ properties: halaman(ctx.f), children: [...E.kosong(6), E.para((p.judul || '').toUpperCase(), { rata: x.AlignmentType.CENTER, run: { bold: true, size: pt(16) } }), E.para(p.kartu.subjudul ? '(' + p.kartu.subjudul + ')' : '', { rata: x.AlignmentType.CENTER, run: { size: pt(13) } }), ...E.kosong(8), E.para('Penulis:', { rata: x.AlignmentType.CENTER, run: { bold: true } }), E.para(penulis, { rata: x.AlignmentType.CENTER })] });
@@ -205,6 +256,9 @@
     const anggota = tim(p, bank); const ketua = anggota[0]; const tahun = p.kartu.tahun || new Date().getFullYear();
     const tahapNama = { proposal: 'PROPOSAL', pendahuluan: 'LAPORAN PENDAHULUAN', kemajuan: 'LAPORAN KEMAJUAN', akhir: 'LAPORAN AKHIR' }[p.tahap] || 'LAPORAN AKHIR';
     const judulDok = p.jenis === 'pkm' ? tahapNama + '\nPENGABDIAN KEPADA MASYARAKAT' : tahapNama;
+    { const akt = MAS.proyek.unitAktif(p); const urut = p.unit.filter((u) => u.bagianDepan && akt.includes(u)).map((u) => ({ teks: u.draf || '' }));
+      akt.filter((u) => u.kunci.startsWith('bab')).forEach((u) => urut.push(u.level === 1 ? { babBaru: u.nomorBab, teks: '' } : { teks: u.draf || '' }));
+      E.siapkanRujukan(ctx, urut); }
     const sek = [];
     // --- sampul
     const putih = !!o.latar && cv.gaya !== 'logo-tengah'; const warnaTeks = putih ? 'FFFFFF' : '000000';
@@ -256,7 +310,7 @@
     const x = X(); const o = opsi || {}; const t = MAS.proyek.templat(bank.templat, versi.templat || 'pb-standar') || {}; const cv = Object.assign({ warna: '#2f5d86', aksen: '#f0b866' }, t.cover || {}, versi.cover || {});
     const f = Object.assign({ kertas: 'F4', margin: [2, 2, 2, 2], font: 'Lato', ukuran: 10, spasi: 1.15 }, t.format || {});
     const ctx = Object.assign(E.konteks(p, t), { f, gayaTabel: 'kisi' }); const W = (cv.warna || '#2f5d86').replace('#', ''); const AK = (cv.aksen || '#f0b866').replace('#', '');
-    const teks = versi.teks || ''; const blok = U.mdKeBlok(teks);
+    const teks = versi.teks || ''; E.siapkanRujukan(ctx, [{ teks }]); const blok = U.mdKeBlok(teks).map((b) => (b.teks ? Object.assign(b, { teks: E.gantiRujukan(b.teks, ctx) }) : b));
     const judul = (blok.find((b) => b.t === 'h1') || {}).teks || p.judul || 'Policy Brief'; const subjudul = (blok.find((b) => b.t === 'h2' && /subjudul/i.test(b.teks)) ? '' : (versi.subjudul || '')) || versi.subjudul || '';
     const label = (o.labelAtas || `POLICY BRIEF  |  ${(p.kartu.lokus || '').toUpperCase()}`).trim();
     const PUTIH = o.latar ? 'FFFFFF' : W; // tanpa latar: teks sampul memakai warna utama
@@ -290,6 +344,7 @@
     const x = X(); const o = opsi || {}; const t = MAS.proyek.templat(bank.templat, o.templat || 're-standar') || {};
     const f = Object.assign({ kertas: 'A4', margin: [2.5, 2.5, 2.5, 2.5], font: 'Times New Roman', ukuran: 11, spasi: 1.5 }, t.format || {}, o.format || {});
     const ctx = Object.assign(E.konteks(p, t), { f, gayaTabel: 'kisi' }); const W = ((t.cover || {}).warna || '#2f5d86').replace('#', '');
+    E.siapkanRujukan(ctx, [{ teks: teks || '' }]);
     const sek = [];
     if (o.latar) sek.push({ properties: { page: Object.assign(halaman(f).page, { margin: { top: cm(2.5), bottom: cm(2), left: cm(2.2), right: cm(2.2) } }) }, children: [E.latarMelayang(o.latar, f.kertas), E.para(judul.toUpperCase(), { rata: x.AlignmentType.LEFT, run: { bold: true, size: pt(14), color: 'F0B866' }, setelah: 200 }), E.para(p.judul || '', { rata: x.AlignmentType.LEFT, run: { bold: true, size: pt(16), color: 'FFFFFF' } }), ...E.kosong(20), E.para(o.kaki || '', { rata: x.AlignmentType.LEFT, run: { bold: true, size: pt(10), color: 'FFFFFF' } }), E.para(String(p.kartu.tahun || new Date().getFullYear()), { rata: x.AlignmentType.LEFT, run: { bold: true, color: 'F0B866' } })] });
     sek.push({ properties: halaman(f, { nomor: x.NumberFormat.DECIMAL, mulai: 1 }), footers: { default: footer(o.latar ? judul : null, null, W) }, children: [E.para(judul.toUpperCase(), { rata: x.AlignmentType.LEFT, run: { bold: true, size: pt(14), color: W }, setelah: 200 }), ...E.blokUnit(teks || '', Object.assign(ctx, { geserHeading: 0 }))] });

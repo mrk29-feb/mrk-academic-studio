@@ -176,7 +176,7 @@
   };
   R.olahKebutuhan = (reg, teks, meta) => {
     const m = meta || {}; reg.tabel = reg.tabel || []; reg.gambar = reg.gambar || [];
-    const baris = String(teks || '').split('\n'); const keluar = []; const baru = []; const diisi = [];
+    const baris = String(teks || '').split('\n'); const keluar = []; const baru = []; const diisi = []; const idBaru = [];
     // ambil baris tabel tepat di bawah sebuah penanda (sampai [/TABEL] atau baris kosong setelah tabel)
     const ambilIsi = (i) => {
       let j = i + 1; while (j < baris.length && !baris[j].trim()) j++;
@@ -219,16 +219,16 @@
         const lama = samaJudul(reg.tabel, judul, m);
         if (lama) {
           if (rows.length && !lama.baris.length) { lama.baris = rows; lama.status = 'terisi'; if (!lama.sumber) lama.sumber = sumberBawaan(m); diisi.push(lama.id); }
-          keluar.push(`[TABEL ${lama.id}]`); continue;
+          keluar.push(`[TABEL ${lama.id}]`); idBaru.push(lama.id); continue;
         }
         const t = R.buatTabel(reg, rows, { judul, sumber: rows.length ? sumberBawaan(m) : '', bab: m.bab || '' });
         t.kebutuhan = ket; t.unit = m.unit || ''; t.status = rows.length ? 'terisi' : 'menunggu'; t.jenis = t.jenis || (rows.length ? 'lain' : 'output');
-        keluar.push(`[TABEL ${t.id}]`); baru.push({ jenis: 'tabel', id: t.id, judul, terisi: !!rows.length });
+        keluar.push(`[TABEL ${t.id}]`); idBaru.push(t.id); baru.push({ jenis: 'tabel', id: t.id, judul, terisi: !!rows.length });
       } else {
         const lama = samaJudul(reg.gambar, judul, m);
-        if (lama) { keluar.push(`[GAMBAR ${lama.id}]`); continue; }
+        if (lama) { keluar.push(`[GAMBAR ${lama.id}]`); idBaru.push(lama.id); continue; }
         const g = { id: R.idBaru(reg, 'GBR-', 'gambar'), judul, sumber: '', keterangan: ket, kebutuhan: ket, unit: m.unit || '', bab: m.bab || '' };
-        reg.gambar.push(g); keluar.push(`[GAMBAR ${g.id}]`); baru.push({ jenis: 'gambar', id: g.id, judul, terisi: false });
+        reg.gambar.push(g); keluar.push(`[GAMBAR ${g.id}]`); idBaru.push(g.id); baru.push({ jenis: 'gambar', id: g.id, judul, terisi: false });
       }
     }
     // blok ISI: bila naskah sudah punya penanda [TABEL Tn], blok cukup dibuang; bila belum, penanda dipasang di tempat blok itu
@@ -236,8 +236,23 @@
     const rapi = []; keluar.forEach((x) => { if (typeof x === 'string') { rapi.push(x); return; } if (!adaPenanda.has(x.isiId)) { rapi.push(`[TABEL ${x.isiId}]`); adaPenanda.add(x.isiId); } });
     // satu tabel/gambar hanya ditempatkan sekali: penanda yang sama berikutnya dibuang (cegah tabel dobel di Word)
     const sudah = new Set(); for (let k = 0; k < rapi.length; k++) { const mm = rapi[k].match(/^\s*\[(TABEL|TABLE|GAMBAR|FIGURE)\s+([^\]:|]+)\]\s*$/i); if (!mm) continue; const kunci = (/^(TABEL|TABLE)$/i.test(mm[1]) ? 't:' : 'g:') + mm[2].trim(); if (sudah.has(kunci)) { rapi.splice(k, 1); k--; } else sudah.add(kunci); }
-    return { teks: rapi.join('\n').replace(/\n{3,}/g, '\n\n'), baru, diisi: [...new Set(diisi)] };
+    // rujukan di kalimat: [[BARU-n]] menunjuk penanda BARU ke-n di jawaban ini; [[Tabel T1]] dirapikan jadi [[T1]]
+    const teksAkhir = R.rapikanRujukan(rapi.join('\n'), idBaru);
+    return { teks: teksAkhir.replace(/\n{3,}/g, '\n\n'), baru, diisi: [...new Set(diisi)] };
   };
+
+  // ------------------------------------------------------------------
+  // RUJUKAN DI KALIMAT: [[T1]], [[GBR-1]] → diganti nomor resmi (Tabel 2.1) saat ekspor
+  // ------------------------------------------------------------------
+  R.rapikanRujukan = (teks, idBaru) => String(teks || '')
+    .replace(/\[\[\s*(?:TABEL|TABLE|GAMBAR|FIGURE)\s+([^\[\]\n:]+?)\s*\]\]/gi, '[[$1]]')
+    .replace(/\[\[\s*(?:BARU|NEW)[\s-]*(\d+)\s*\]\]/gi, (m, n) => { const id = (idBaru || [])[Number(n) - 1]; return id ? `[[${id}]]` : m; });
+  R.rujukanDi = (teks) => {
+    const out = []; const re = /\[\[\s*([^\[\]\n]+?)\s*\]\]/g; let m;
+    while ((m = re.exec(String(teks || '')))) { if (/:\s*(belum ditempatkan|tidak ditemukan)$/.test(m[1])) continue; out.push(m[1].replace(/^(?:tabel|table|gambar|figure)\s+/i, '').trim()); }
+    return out;
+  };
+  R.adaId = (reg, id) => (reg.tabel || []).some((z) => z.id === id) || (reg.gambar || []).some((z) => z.id === id);
   // daftar tabel/gambar yang dirujuk sebuah teks beserta statusnya
   R.dirujuk = (reg, teks) => {
     const out = []; const t = String(teks || '');
@@ -270,6 +285,11 @@
     });
     (String(teksSemua).match(/\[(?:GAMBAR|FIGURE)\s+([^\]]+)\]/gi) || []).forEach((m) => { const id = m.replace(/^\[(GAMBAR|FIGURE)\s+|\]$/gi, '').trim(); if (!(reg.gambar || []).some((g) => g.id === id)) t.push({ tingkat: 'kuning', kode: 'gambar-asing', pesan: `Placeholder ${m} tidak ada di registri gambar.`, cuplikan: m }); });
     (String(teksSemua).match(/\[(?:TABEL|TABLE)\s+([^\]]+)\]/gi) || []).forEach((m) => { const id = m.replace(/^\[(TABEL|TABLE)\s+|\]$/gi, '').trim(); if (!(reg.tabel || []).some((g) => g.id === id)) t.push({ tingkat: 'kuning', kode: 'tabel-asing', pesan: `Placeholder ${m} tidak ada di registri tabel.`, cuplikan: m }); });
+    // rujukan [[Tn]] / [[GBR-n]]: harus menunjuk tabel/gambar yang ditempatkan; tabel/gambar yang ditempatkan sebaiknya dirujuk
+    const ditempatkan = new Set(); String(teksSemua).split('\n').forEach((b) => { const mm = b.match(/^\s*\[(?:TABEL|TABLE|GAMBAR|FIGURE)\s+([^\]:|]+)\]\s*$/i); if (mm) ditempatkan.add(mm[1].trim()); });
+    const dirujuk = new Set(R.rujukanDi(teksSemua));
+    dirujuk.forEach((id) => { if (R.adaId(reg, id) && !ditempatkan.has(id)) t.push({ tingkat: 'kuning', kode: 'rujukan-tak-ditempatkan', pesan: `Rujukan [[${id}]] ada di teks, tetapi ${id} belum ditempatkan dengan baris [TABEL ${id}] atau [GAMBAR ${id}]. Di Word rujukan ini tampil sebagai penanda, bukan nomor.`, cuplikan: `[[${id}]]` }); });
+    ditempatkan.forEach((id) => { if (R.adaId(reg, id) && !dirujuk.has(id)) t.push({ tingkat: 'abu', kode: 'tidak-dirujuk', pesan: `${id} ditempatkan tetapi tidak pernah dirujuk di kalimat. Tambahkan [[${id}]] di kalimat yang membahasnya agar nomornya muncul di teks.`, cuplikan: id }); });
     return t;
   };
 })(typeof window !== 'undefined' ? window : globalThis);

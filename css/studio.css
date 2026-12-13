@@ -80,3 +80,7 @@ canvas.prev,img.prev{max-width:100%;border:1px solid var(--garis);border-radius:
 #gerbang button{width:100%}
 .sticky{position:sticky;top:8px}
 mark{background:#fde8b0;padding:0 1px}
+
+/* rujukan [[T1]] di pratinjau draf (v1.2) */
+.rujukan{display:inline-block;padding:0 6px;border-radius:9px;background:#e6edf3;color:#1f3b57;font-size:.85em;font-weight:600;white-space:nowrap}
+.rujukan.asing{background:#fde2e1;color:#9b1c1c}
