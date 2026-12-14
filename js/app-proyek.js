@@ -9,7 +9,7 @@
   const T = {};
   const TAB = {
     artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['output', 'Output'], ['temuan', 'Temuan']],
-    buku: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Tabel & Gambar'], ['outline', 'Struktur'], ['naskah', 'Naskah'], ['output', 'Output'], ['temuan', 'Temuan']],
+    buku: [['kartu', 'Kartu'], ['rps', 'RPS'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Tabel & Gambar'], ['outline', 'Struktur'], ['naskah', 'Naskah'], ['output', 'Output'], ['temuan', 'Temuan']],
     riset: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['referensi', 'Referensi'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['output', 'Output & Turunan'], ['keuangan', 'RAB & SPJ'], ['temuan', 'Temuan']]
   };
   TAB['artikel-pkm'] = TAB.artikel; TAB.pkm = TAB.riset;
@@ -53,6 +53,11 @@
       else if (u.jenisSub && !MAS.rujukan.butuh(p, u)) c.pustaka = '';
     }
     if (p.kartu.titikAwal === 'laporan' && p.turunan) c.sumberLaporan = p.turunan.ringkasanSumber;
+    // RPS: subbab hanya membawa bagian RPS yang dicentang; ideasi/struktur membawa versi ringkas
+    if (p.jenis === 'buku' && MAS.rps.ada(p)) {
+      if (u) { const r = MAS.rps.untukUnit(p, u); if (r.teks) { c.rps = r.teks; c.rpsLabel = r.label; } }
+      else c.rpsRingkas = MAS.rps.ringkas(p);
+    }
     return c;
   };
 
@@ -79,12 +84,12 @@
     const k = p.kartu; const jTpl = { artikel: 'jurnal', 'artikel-pkm': 'jurnal-pkm', buku: 'buku', riset: 'laporan', pkm: 'pkm' }[p.jenis];
     const tpls = S.bank.templat.filter((t) => t.jenis === jTpl || (p.jenis === 'artikel-pkm' && t.jenis === 'jurnal'));
     const inp = (jalur, nama, tipe) => `<div><label>${nama}</label><input type="${tipe || 'text'}" data-p="kartu.${jalur}" value="${esc(k[jalur] == null ? '' : k[jalur])}"></div>`;
-    return `<div class="kartu"><h3>Kartu Proyek</h3><div class="kisi k3">
+    return `${S.spandukRps(p)}<div class="kartu"><h3>Kartu Proyek</h3><div class="kisi k3">
       <div><label>Templat / target</label><select data-ganti="gantiTarget">${tpls.map((t) => `<option value="${t.id}" ${k.target === t.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div>
       <div><label>Metode</label><select data-p="kartu.metode" data-render="1">${Object.entries(D.METODE).map(([a, v]) => `<option value="${a}" ${k.metode === a ? 'selected' : ''}>${esc(v.nama)}</option>`).join('')}</select></div>
       <div><label>Bahasa naskah</label><select data-p="kartu.bahasa"><option value="en" ${k.bahasa === 'en' ? 'selected' : ''}>English</option><option value="id" ${k.bahasa === 'id' ? 'selected' : ''}>Indonesia</option></select></div>
       ${inp('lokus', 'Lokus')}${inp('tahun', 'Tahun', 'number')}<div><label>Titik awal</label><select data-p="kartu.titikAwal"><option value="tema">Tema</option><option value="data" ${k.titikAwal === 'data' ? 'selected' : ''}>Data</option><option value="laporan" ${k.titikAwal === 'laporan' ? 'selected' : ''}>Laporan</option></select></div></div>
-      <div class="kisi k2" style="margin-top:10px"><div><label>Topik / konteks</label><textarea data-p="kartu.topik">${esc(k.topik)}</textarea></div><div><label>Data yang tersedia</label><textarea data-p="kartu.data">${esc(k.data)}</textarea></div></div>
+      <div class="kisi k2" style="margin-top:10px"><div><label>Topik / konteks</label><textarea data-p="kartu.topik">${esc(k.topik)}</textarea>${p.jenis === 'buku' ? '<div class="kecil">Kolom ini ikut di setiap prompt, jadi cukup beberapa kalimat. RPS ditempel di tab <a href="#/proyek/' + p.id + '/rps">RPS</a>.</div>' : ''}</div><div><label>Data yang tersedia</label><textarea data-p="kartu.data">${esc(k.data)}</textarea></div></div>
       <label style="margin-top:10px">Bidang</label><div>${S.bank.bidang.map((b) => `<span class="chip ${(k.bidang || []).includes(b) ? 'pilih' : ''}" data-a="chipBidangP" data-x="${esc(b)}">${esc(b)}</span>`).join('')}</div>
       <label style="margin-top:10px">Tim (urutan klik = urutan penulis/ketua)</label><div>${S.bank.tim.map((t) => `<span class="chip ${(k.tim || []).includes(t.id) ? 'pilih' : ''}" data-a="chipTimP" data-x="${t.id}">${(k.tim || []).includes(t.id) ? (k.tim.indexOf(t.id) + 1) + '. ' : ''}${esc(t.nama)}</span>`).join('') || '<span class="kecil">Tambahkan di <a href="#/bank/tim">Profil Tim</a>.</span>'}</div>
       ${p.jenis === 'artikel' ? `<div class="kisi k3" style="margin-top:10px">${inp('jel', 'Kode JEL (bila jurnal meminta)')}${inp('jenisPaper', 'Paper type (Emerald)')}</div>` : ''}
@@ -100,12 +105,70 @@
   A.gantiTarget = (el) => { const p = S.p(); p.kartu.target = el.value; const t = MAS.proyek.templat(S.bank.templat, el.value); p.kartu.targetNama = t ? t.nama : ''; S.simpanP(p); S.toast('Target diganti. Tekan "Bentuk ulang bagian" bila struktur perlu mengikuti templat baru.'); };
   A.bentukUlang = () => {
     const p = S.p(); const lama = p.unit; const baru = MAS.proyek.bentukUnit(p, S.bank.templat);
-    baru.forEach((u) => { const x = lama.find((l) => (U.normal(l.judul) === U.normal(u.judul) && (l.nomorBab || 0) === (u.nomorBab || 0)) || (l.kunci === u.kunci && l.kunci && !/^bab/.test(l.kunci))); if (x) Object.assign(u, { draf: x.draf, outline: x.outline || u.outline, status: x.status, temuan: x.temuan, riwayat: x.riwayat, refPilih: x.refPilih, perangkat: (x.perangkat && x.perangkat.length) ? x.perangkat : u.perangkat, sumberData: x.sumberData || u.sumberData }); });
+    baru.forEach((u) => { const x = lama.find((l) => (U.normal(l.judul) === U.normal(u.judul) && (l.nomorBab || 0) === (u.nomorBab || 0)) || (l.kunci === u.kunci && l.kunci && !/^bab/.test(l.kunci))); if (x) Object.assign(u, { draf: x.draf, outline: x.outline || u.outline, status: x.status, temuan: x.temuan, riwayat: x.riwayat, refPilih: x.refPilih, perangkat: (x.perangkat && x.perangkat.length) ? x.perangkat : u.perangkat, sumberData: x.sumberData || u.sumberData, rpsMinggu: (u.rpsMinggu && u.rpsMinggu.length) ? u.rpsMinggu : (x.rpsMinggu || []) }); });
     const hilang = lama.filter((l) => l.draf && !baru.some((u) => u.draf === l.draf));
     if (hilang.length && !confirm(`${hilang.length} bagian berisi draf tidak punya padanan di struktur baru dan akan disimpan sebagai riwayat proyek. Lanjutkan?`)) return;
     p.arsip = (p.arsip || []).concat(hilang.map((h) => ({ judul: h.judul, draf: h.draf, tanggal: U.tanggal() })));
     p.unit = baru; S.simpanP(p, true); S.toast('Bagian dibentuk ulang.'); S.render();
   };
+
+  // ------------------------------------------------------------------
+  // RPS (khusus buku): disimpan terpisah, dipecah per minggu, dicentang per subbab
+  // ------------------------------------------------------------------
+  S.spandukRps = (p) => {
+    const kd = MAS.rps.kandidat(p); if (!kd.length) return '';
+    return `<div class="spanduk peringatan"><b>Teks panjang di kartu proyek ikut di setiap prompt.</b> ${kd.map((k) => `<div class="baris" style="margin-top:6px"><span>${esc(k.label)}: ${k.kata.toLocaleString('id-ID')} kata${k.rps ? ', tampak seperti RPS' : ''}.</span><button class="kecil utama" data-a="pindahRps" data-x="${k.kolom}">Pindahkan ke RPS</button></div>`).join('')}<div class="kecil" style="margin-top:6px">Teks dipindah utuh ke tab RPS dan dipecah per minggu. Kalimat pengantar singkat sebelum RPS tetap di kolomnya. Bisa dikembalikan kapan saja dari tab RPS. Draf yang sudah ditulis tidak berubah.</div></div>`;
+  };
+  A.pindahRps = (el) => {
+    const p = S.p(); const h = MAS.rps.pindahkan(p, el.dataset.x); if (!h) return;
+    S.simpanP(p, true); S.toast(`${h.kata.toLocaleString('id-ID')} kata dipindah ke RPS dan dipecah menjadi ${p.rps.unit.length} bagian. Centang dasar RPS tiap subbab di tab RPS.`);
+    S.ke(`#/proyek/${p.id}/rps`);
+  };
+  A.kembalikanRps = (el) => {
+    const p = S.p(); const a = (p.rps.asal || [])[Number(el.dataset.i)]; if (!a) return;
+    if (!confirm(`Kembalikan teks ke kolom "${a.label}"? Teks itu akan ikut lagi di setiap prompt.`)) return;
+    const h = MAS.rps.kembalikan(p, Number(el.dataset.i)); S.simpanP(p, true);
+    S.toast(h && h.utuh ? 'Teks dikembalikan ke kartu proyek dan dikeluarkan dari RPS.' : 'Teks dikembalikan ke kartu proyek. Teks RPS sudah disunting, jadi dibiarkan apa adanya.'); S.render();
+  };
+  A.pecahRps = () => {
+    const p = S.p(); const r = MAS.rps.siapkan(p);
+    if (r.unit.some((x) => x.disunting) && !confirm('Beberapa bagian RPS sudah Bapak sunting langsung. Pecah ulang akan membentuk bagian dari teks lengkap lagi. Lanjutkan?')) return;
+    const n = MAS.rps.pecahUlang(p).length; S.simpanP(p, true); S.toast(n ? `RPS dipecah menjadi ${n} bagian.` : 'Teks RPS kosong.', !n); S.render();
+  };
+  A.gabungRps = (el) => {
+    const p = S.p(); const r = p.rps; const i = Number(el.dataset.i); const a = r.unit[i]; const b = r.unit[i + 1]; if (!a || !b) return;
+    a.isi = (a.isi + '\n' + b.isi).trim(); a.disunting = true; r.unit.splice(i + 1, 1);
+    p.unit.forEach((u) => { if ((u.rpsMinggu || []).includes(b.id)) u.rpsMinggu = [...new Set(u.rpsMinggu.map((x) => x === b.id ? a.id : x))]; });
+    S.simpanP(p); S.render();
+  };
+  A.hapusRps = (el) => {
+    const p = S.p(); const i = Number(el.dataset.i); const x = p.rps.unit[i]; if (!x) return;
+    if (!confirm(`Hapus bagian "${x.label}" dari daftar? Teks lengkap RPS tidak berubah.`)) return;
+    p.rps.unit.splice(i, 1); p.unit.forEach((u) => { if (u.rpsMinggu) u.rpsMinggu = u.rpsMinggu.filter((y) => y !== x.id); }); S.simpanP(p); S.render();
+  };
+  A.tambahRps = () => { const p = S.p(); const r = MAS.rps.siapkan(p); let k = 1; while (r.unit.some((x) => x.id === 'x' + k)) k++; r.unit.push({ id: 'x' + k, label: 'Bagian tambahan ' + k, isi: '', disunting: true }); S.simpanP(p); S.render(); };
+  A.chipRps = (el) => {
+    const p = S.p(); const u = p.unit.find((x) => x.id === el.dataset.u); if (!u) return; const id = el.dataset.x;
+    u.rpsMinggu = (u.rpsMinggu || []).includes(id) ? u.rpsMinggu.filter((x) => x !== id) : (u.rpsMinggu || []).concat(id);
+    const urut = (p.rps.unit || []).map((x) => x.id); u.rpsMinggu.sort((a, b) => urut.indexOf(a) - urut.indexOf(b));
+    S.simpanP(p); S.render();
+  };
+  // chip RPS untuk satu bagian naskah
+  S.chipRpsUnit = (p, u) => p.rps.unit.map((x) => `<span class="chip ${(u.rpsMinggu || []).includes(x.id) ? 'pilih' : ''}" data-a="chipRps" data-u="${u.id}" data-x="${esc(x.id)}" title="${esc(x.label)}">${esc(MAS.rps.kode(x.id))}</span>`).join('');
+  T.rps = (p) => {
+    const r = MAS.rps.siapkan(p); const kataTeks = U.kata(r.teks); const bagian = p.unit.filter((u) => u.pembukaBab || (u.level === 2 && u.nomorBab));
+    const tanpa = bagian.filter((u) => u.level === 2 && !u.draf && !(u.rpsMinggu || []).length).length;
+    return `${S.spandukRps(p)}
+      ${(r.asal || []).length ? `<div class="kartu"><h3>Teks yang dipindah dari kartu proyek</h3>${r.asal.map((a, i) => `<div class="baris kecil" style="margin:4px 0">${esc(a.tanggal)} • dari "${esc(a.label)}" • ${U.kata(a.dipindah).toLocaleString('id-ID')} kata <button class="kecil" data-a="kembalikanRps" data-i="${i}">Kembalikan ke kartu</button></div>`).join('')}</div>` : ''}
+      <div class="kisi k2"><div class="kartu"><h3>1. Teks RPS lengkap</h3><p class="kecil">Tempel seluruh RPS di sini (boleh langsung dari Word). Teks ini <b>tidak</b> dikirim utuh ke Claude. Setiap prompt subbab hanya membawa bagian RPS yang dicentang untuk subbab itu.</p>
+        <textarea class="teks" data-p="rps.teks" style="min-height:260px" placeholder="Tempel RPS: identitas mata kuliah, CPL, CPMK, lalu rencana per minggu/pertemuan.">${esc(r.teks)}</textarea>
+        <div class="baris" style="margin-top:6px"><button class="utama" data-a="pecahRps">Pecah per minggu</button><span class="kecil">${kataTeks.toLocaleString('id-ID')} kata</span></div>
+        <div class="kecil" style="margin-top:4px">Dashboard mencari baris yang diawali "Minggu ke-n", "Pertemuan n", atau nomor minggu di kolom pertama tabel. Tanpa minggu, RPS dipecah per CPMK. Bila hasilnya kurang tepat, sisipkan baris seperti <code>### Minggu 5</code> atau <code>### Sub-CPMK 2</code> di teks lengkap pada setiap awal bagian, lalu tekan Pecah lagi. Centang yang sudah dibuat tetap berlaku selama nomor minggunya sama.</div></div>
+      <div class="kartu"><h3>2. Bagian RPS (${r.unit.length})</h3>${r.unit.length ? `<table class="data"><tr><th>Kode</th><th>Bagian</th><th>Kata</th><th>Dipakai</th><th></th></tr>${r.unit.map((x, i) => `<tr><td><b>${esc(MAS.rps.kode(x.id))}</b></td><td><input type="text" data-p="rps.unit.${i}.label" value="${esc(x.label)}"><details><summary class="kecil">Lihat atau sunting isi</summary><textarea data-p="rps.unit.${i}.isi" data-ganti="suntingRps" data-i="${i}" style="min-height:120px">${esc(x.isi)}</textarea></details></td><td>${U.kata(x.isi)}</td><td>${MAS.rps.dipakaiOleh(p, x.id)} subbab</td><td style="white-space:nowrap">${i + 1 < r.unit.length ? `<button class="kecil" data-a="gabungRps" data-i="${i}" title="Gabungkan dengan bagian di bawahnya">Gabung ↓</button>` : ''}<button class="kecil bahaya" data-a="hapusRps" data-i="${i}">Hapus</button></td></tr>`).join('')}</table>` : '<p class="kosong">Belum ada bagian. Tempel RPS lalu tekan "Pecah per minggu".</p>'}<button class="kecil" data-a="tambahRps" style="margin-top:6px">+ Bagian</button></div></div>
+      ${r.unit.length ? `<div class="kartu"><h3>3. Dasar RPS tiap subbab ${tanpa ? `<span class="lencana kuning">${tanpa} subbab yang belum ditulis belum dicentang</span>` : ''}</h3><p class="kecil">Centang sekali bagian RPS yang menjadi dasar tiap subbab. Prompt subbab hanya membawa bagian itu. Pembuka bab tanpa centang memakai gabungan centang subbabnya. Subbab yang sudah ditulis tidak berubah; centangnya hanya berlaku bila Bapak menyalin prompt baru untuk subbab itu. Struktur buku dari Claude yang memuat tanda [RPS: ...] mengisi centang ini otomatis.</p>
+        <table class="data"><tr><th>Bagian buku</th><th>Bagian RPS</th><th>Ikut di prompt</th></tr>${bagian.map((u) => { const x = MAS.rps.untukUnit(p, u); return `<tr><td>${u.pembukaBab ? `<b>BAB ${u.nomorBab}. ${esc(u.judul)}</b>` : `&nbsp;&nbsp;${u.hurufSub ? u.hurufSub + '. ' : ''}${esc(u.judul)}`}${u.draf ? ' <span class="lencana hijau">sudah ditulis</span>' : ''}</td><td>${S.chipRpsUnit(p, u)}</td><td class="kecil" style="white-space:nowrap">${x.kata ? x.kata.toLocaleString('id-ID') + ' kata' + (x.dariSubbab ? ' (dari subbab)' : '') : '-'}</td></tr>`; }).join('')}</table></div>` : ''}`;
+  };
+  A.suntingRps = (el) => { const p = S.p(); const x = (p.rps.unit || [])[Number(el.dataset.i)]; if (x) { x.disunting = true; S.simpanP(p); } };
 
   // ------------------------------------------------------------------
   // IDEASI
@@ -241,6 +304,7 @@
       <div><div class="kartu"><div class="baris" style="justify-content:space-between"><div><h2 style="margin:0">${esc(u.judul)}</h2><div class="kecil">Target ${u.target || '-'} kata • tertulis ${nKata} kata${u.angka ? ' • memakai registri' : ''}${p.tahap ? ' • tahap ' + esc(p.tahap) : ''}</div></div>
         <select data-p="unit.${i}.status" style="width:auto"><option value="kosong" ${u.status === 'kosong' ? 'selected' : ''}>kosong</option><option value="draf" ${u.status === 'draf' ? 'selected' : ''}>draf</option><option value="periksa" ${u.status === 'periksa' ? 'selected' : ''}>sedang diperiksa</option><option value="final" ${u.status === 'final' ? 'selected' : ''}>final</option></select></div>
         <div class="baris" style="margin-top:10px"><button class="utama" data-a="salinPrompt" data-x="draf" data-u="${u.id}">Salin prompt draf</button>${u.terpotong ? `<button class="aksen" data-a="salinPrompt" data-x="lanjutan" data-u="${u.id}">Salin prompt lanjutan</button>` : ''}${pendek ? `<button class="aksen" data-a="salinPrompt" data-x="perluas" data-u="${u.id}">Salin prompt perluas (kurang ${Math.round(u.target * 0.9) - nKata} kata)</button>` : ''}${perlu ? `<button data-a="salinPrompt" data-x="perbaikan" data-u="${u.id}">Salin prompt perbaikan (${perlu} temuan)</button>` : ''}${rencana ? `<button data-a="salinPrompt" data-x="realisasi" data-u="${u.id}">Salin prompt realisasi</button>` : ''}</div>
+        ${S.panelRpsNaskah(p, u)}
         ${u.outline ? `<details style="margin-top:8px"><summary>Outline bagian ini</summary><textarea data-p="unit.${i}.outline" style="min-height:70px">${esc(u.outline)}</textarea></details>` : ''}
         ${pendek ? `<div class="spanduk peringatan">Draf ${nKata} kata, di bawah 75% target ${u.target} kata. Salin prompt perluas, kirim ke Claude, lalu tempel jawabannya dengan "Terima sebagai draf". Penanda tabel dan gambar tetap di tempatnya.</div>` : ''}
         ${u.terpotong ? '<div class="spanduk peringatan">Jawaban terakhir tampaknya terpotong (penanda ===SELESAI=== tidak ada). Salin prompt lanjutan, lalu tempel hasilnya dengan tombol "Tambahkan di akhir draf (lanjutan)".</div>' : ''}</div>
@@ -254,6 +318,16 @@
           ${S.ui.pratinjau ? `<div class="pratinjau">${S.mdHtml(u.draf, p) || '<p class="kosong">Kosong.</p>'}</div>` : `<textarea class="teks" data-p="unit.${i}.draf" style="min-height:360px">${esc(u.draf)}</textarea>`}
           ${(u.riwayat || []).length ? `<details style="margin-top:6px"><summary class="kecil">Riwayat (${u.riwayat.length})</summary>${u.riwayat.map((r, j) => `<div class="baris kecil" style="margin:4px 0">${esc(r.tanggal)} • ${U.kata(r.draf)} kata <button class="kecil" data-a="pulihVersi" data-x="${u.id}" data-i="${j}">Pulihkan</button></div>`).join('')}</details>` : ''}</div>
         <div class="kartu"><h3>Temuan ${S.lencanaTemuan(u.temuan)}</h3><div class="kecil">Semua temuan hanya peringatan. "Catat dan lanjut" untuk melewati; tahap tidak pernah dikunci.</div>${S.htmlTemuan(u.temuan, { lewati: true })}</div></div></div>`;
+  };
+
+  S.panelRpsNaskah = (p, u) => {
+    if (p.jenis !== 'buku') return '';
+    const kd = MAS.rps.kandidat(p); let kataPrompt = 0; try { kataPrompt = U.kata(MAS.prompt.draf(p, u, S.ctxPrompt(p, u))); } catch (e) { kataPrompt = 0; }
+    const ukuran = kataPrompt ? `<span class="kecil">Prompt draf sekitar ${kataPrompt.toLocaleString('id-ID')} kata</span>` : '';
+    if (kd.length) return `<div class="spanduk peringatan" style="margin-top:8px">${ukuran ? ukuran + '. ' : ''}${kd.map((k) => esc(k.label) + ' (' + k.kata.toLocaleString('id-ID') + ' kata)').join(', ')} ikut di setiap prompt. <button class="kecil utama" data-a="pindahRps" data-x="${kd[0].kolom}">Pindahkan ke RPS</button></div>`;
+    if (!MAS.rps.ada(p) || !(u.pembukaBab || u.level === 2)) return ukuran ? `<div style="margin-top:6px">${ukuran}</div>` : '';
+    const x = MAS.rps.untukUnit(p, u);
+    return `<div style="margin-top:8px"><span class="kecil">Dasar RPS:</span> ${S.chipRpsUnit(p, u)} <span class="kecil">${x.kata ? '• ' + x.label + ' (' + x.kata.toLocaleString('id-ID') + ' kata RPS' + (x.dariSubbab ? ', dari subbab' : '') + ')' : '• <span class="lencana kuning">belum dicentang</span> prompt tidak membawa RPS'} • ${ukuran}</span></div>`;
   };
 
   // ---- tabel & gambar: kebutuhan dari jawaban Claude, diisi penulis

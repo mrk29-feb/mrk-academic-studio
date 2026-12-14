@@ -1,4 +1,4 @@
-# MRK Academic Studio (v1.2)
+# MRK Academic Studio (v1.3)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -41,12 +41,14 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v1.3**: proyek buku punya tab **RPS** tersendiri. RPS dipecah per minggu/pertemuan (atau per CPMK), tiap subbab mencentang bagian RPS yang menjadi dasarnya, dan prompt subbab hanya membawa bagian itu, bukan seluruh RPS. Prompt struktur buku membawa RPS ringkas dan meminta tanda [RPS: M3] per subbab agar centang terisi otomatis. Proyek yang sudah berjalan: teks panjang mirip RPS di kartu proyek ditandai dengan tombol **Pindahkan ke RPS** (bisa dikembalikan). Mode Dashboard tidak berubah.
 - **v1.2**: buku dengan lebih dari satu bab menomori tabel dan gambar per bab (Tabel 1.1, Tabel 2.1), walaupun pola templat hanya "Tabel {n}"; book chapter (satu bab), artikel, dan laporan mengikuti pola templatnya. Rujukan di kalimat ditulis [[T1]] atau [[GBR-1]] dan diganti nomor resmi saat ekspor; [[BARU-n]] dari jawaban Claude dipetakan ke ID tabel/gambar baru. Pemeriksaan mencatat rujukan yang tidak cocok, rujukan ke tabel yang belum ditempatkan, dan tabel yang tidak pernah dirujuk. Mode Dashboard punya aturan 4 baru (salin ulang ke ketiga Project).
 - **v1.1**: panjang draf per paragraf, prompt perluas, kotak isi per tabel/gambar.
 
 ## Uji
 
 ```
+node tests/uji_rps.js                                      # RPS terpisah, centang per subbab, pindah dari kartu
 node tests/uji_ekspor.js                                   # butuh paket docx (npm)
 python3 -m http.server 8765 & python3 tests/browser_smoke.py   # alur penuh di browser (Playwright)
 ```

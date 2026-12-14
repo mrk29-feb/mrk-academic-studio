@@ -130,7 +130,7 @@
       </div>
       <label style="margin-top:10px">Bidang (boleh lebih dari satu)</label><div>${S.bank.bidang.map((b) => `<span class="chip ${u.bidang.includes(b) ? 'pilih' : ''}" data-a="chipBaru" data-x="${esc(b)}">${esc(b)}</span>`).join('')}</div>
       <div class="kisi k2" style="margin-top:10px">
-        <div><label>Topik / konteks</label><textarea data-ui="baru.topik" style="min-height:70px">${esc(u.topik || '')}</textarea></div>
+        <div><label>Topik / konteks</label><textarea data-ui="baru.topik" style="min-height:70px">${esc(u.topik || '')}</textarea>${jenis === 'buku' ? '<div class="kecil">Cukup beberapa kalimat; kolom ini ikut di setiap prompt. RPS ditempel di kolom RPS di bawah.</div>' : ''}</div>
         <div><label>Data yang tersedia</label><textarea data-ui="baru.data" style="min-height:70px">${esc(u.data || '')}</textarea></div>
       </div>
       <div class="kisi k4" style="margin-top:10px">
@@ -140,6 +140,7 @@
         <div><label>Titik awal</label><select data-ui="baru.titikAwal"><option value="tema">Mulai dari tema</option><option value="data" ${u.titikAwal === 'data' ? 'selected' : ''}>Mulai dari data</option></select><div class="kecil">Dari laporan: pakai menu Turunan di proyek laporan.</div></div>
       </div>
       ${jenis === 'buku' ? `<div style="margin-top:10px;max-width:320px"><label>Jenis buku</label><select data-ui="baru.jenisBuku"><option value="referensi">Buku referensi</option><option value="ajar" ${u.jenisBuku === 'ajar' ? 'selected' : ''}>Buku ajar / modul praktikum (statistik, dll.)</option></select></div><div class="kisi k4" style="margin-top:10px"><div><label>Jumlah bab</label><input type="number" data-ui="baru.jumlahBab" value="${u.jumlahBab}"></div><div><label>Kata per bab</label><input type="number" data-ui="baru.kataPerBab" value="${u.kataPerBab}"></div><div><label>Subbab per bab</label><input type="number" data-ui="baru.subbabPerBab" value="${u.subbabPerBab}"></div><div><label>Referensi per bab</label><input type="number" data-ui="baru.refPerBab" value="${u.refPerBab || 12}"></div></div><div class="kecil">Bawaan diambil dari buku StarDigital (9 bab, ~26.000 kata). Rencana Teori Pengambilan Keputusan: 14 bab × 7.500 kata.</div>` : ''}
+      ${jenis === 'buku' ? `<div style="margin-top:10px"><label>RPS mata kuliah (opsional)</label><textarea data-ui="baru.rps" style="min-height:90px" placeholder="Tempel seluruh RPS di sini, bukan di Topik.">${esc(u.rps || '')}</textarea><div class="kecil">RPS disimpan terpisah dan dipecah per minggu. Setiap prompt subbab hanya membawa minggu yang dicentang untuk subbab itu.</div></div>` : ''}
       <label style="margin-top:10px">Tim (urutan klik = urutan penulis)</label><div>${S.bank.tim.length ? S.bank.tim.map((t) => `<span class="chip ${u.tim.includes(t.id) ? 'pilih' : ''}" data-a="chipTim" data-x="${t.id}">${u.tim.includes(t.id) ? (u.tim.indexOf(t.id) + 1) + '. ' : ''}${esc(t.nama)}</span>`).join('') : '<span class="kecil">Belum ada profil tim. Tambahkan di <a href="#/bank/tim">Profil Tim</a>.</span>'}</div>
       <div style="margin-top:10px"><label>Catatan</label><input type="text" data-ui="baru.catatan" value="${esc(u.catatan || '')}"></div>
       <div class="baris" style="margin-top:14px"><button class="utama" data-a="buatProyek">Buat proyek</button></div>
@@ -152,6 +153,7 @@
     const kartu = { bidang: u.bidang, topik: u.topik || '', data: u.data || '', metode: u.metode, lokus: u.lokus || '', bahasa: u.bahasa, titikAwal: u.titikAwal, tim: u.tim, catatan: u.catatan || '', target: u.target, targetNama: t ? t.nama : '', jumlahBab: u.jumlahBab, kataPerBab: u.kataPerBab, subbabPerBab: u.subbabPerBab, refPerBab: u.refPerBab || 12, jenisBuku: u.jenisBuku || 'referensi', refPerSub: 4, tahun: new Date().getFullYear() };
     if (t && t.cover) Object.assign(kartu, { pemberiDana: t.cover.pemberi || '', pelaksana: t.cover.pelaksana || '' });
     const p = MAS.proyek.baru(u.jenis, kartu, u.judul || '');
+    if (u.jenis === 'buku' && (u.rps || '').trim()) { MAS.rps.siapkan(p).teks = u.rps.trim(); MAS.rps.pecahUlang(p); }
     p.unit = MAS.proyek.bentukUnit(p, S.bank.templat);
     S.proyek.push(p); await St.simpanProyek(p); S.ui.baru = null;
     S.ke(`#/proyek/${p.id}/ideasi`);

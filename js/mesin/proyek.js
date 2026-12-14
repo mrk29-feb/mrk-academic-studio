@@ -46,14 +46,14 @@
       const k = p.kartu; const ajar = k.jenisBuku === 'ajar'; const out = [unit({ kunci: 'pengantar', judul: 'Kata Pengantar', target: 350, butuhRef: false })];
       const struktur = p.strukturBuku && p.strukturBuku.length ? p.strukturBuku : Array.from({ length: Number(k.jumlahBab) || 9 }, (_, i) => ({ n: i + 1, judul: 'Judul Bab ' + (i + 1), sub: Array.from({ length: Number(k.subbabPerBab) || 3 }, (__, j) => 'Subbab ' + String.fromCharCode(65 + j)) }));
       struktur.forEach((b) => {
-        const bab = unit({ kunci: 'bab' + b.n, judul: b.judul, level: 1, tanpaDraf: false, target: 150, outline: [b.fungsi ? (ajar ? 'Teknik analisis: ' : 'Fungsi argumentatif: ') + b.fungsi : '', b.pertanyaan ? (ajar ? 'Perangkat lunak: ' : 'Pertanyaan kunci: ') + b.pertanyaan : ''].filter(Boolean).join('\n'), nomorBab: b.n, pembukaBab: true, butuhRef: false, perangkat: b.perangkat || [], sumberData: 'claude' });
+        const bab = unit({ kunci: 'bab' + b.n, judul: b.judul, level: 1, tanpaDraf: false, target: 150, outline: [b.fungsi ? (ajar ? 'Teknik analisis: ' : 'Fungsi argumentatif: ') + b.fungsi : '', b.pertanyaan ? (ajar ? 'Perangkat lunak: ' : 'Pertanyaan kunci: ') + b.pertanyaan : ''].filter(Boolean).join('\n'), nomorBab: b.n, pembukaBab: true, butuhRef: false, perangkat: b.perangkat || [], sumberData: 'claude', rpsMinggu: ajar ? [] : (b.rps || []).slice() });
         out.push(bab);
         const kataBab = (Number(k.kataPerBab) || 2800) - 150;
         if (ajar) {
-          D().SUB_AJAR.forEach((sb, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: sb.judul, level: 2, induk: bab.id, target: Math.round(kataBab * sb.porsi / 10) * 10, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), jenisSub: sb.jenis, butuhRef: sb.ref, angka: sb.jenis === 'interpretasi', kodeRef: `B${b.n}.${j + 1}` })));
+          D().SUB_AJAR.forEach((sb, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: sb.judul, level: 2, induk: bab.id, target: Math.round(kataBab * sb.porsi / 10) * 10, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), jenisSub: sb.jenis, butuhRef: sb.ref, angka: sb.jenis === 'interpretasi', kodeRef: `B${b.n}.${j + 1}`, rpsMinggu: (b.rps || []).slice() })));
         } else {
           const per = Math.round(kataBab / Math.max(1, b.sub.length) / 10) * 10;
-          b.sub.forEach((s2, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: s2, level: 2, induk: bab.id, target: per, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), butuhRef: true, kodeRef: `B${b.n}.${j + 1}` })));
+          b.sub.forEach((s2, j) => out.push(unit({ kunci: `bab${b.n}-${j + 1}`, judul: s2, level: 2, induk: bab.id, target: per, nomorBab: b.n, hurufSub: String.fromCharCode(65 + j), butuhRef: true, kodeRef: `B${b.n}.${j + 1}`, rpsMinggu: ((b.subRps || [])[j] || []).slice() })));
         }
       });
       out.push(unit({ kunci: 'profil', judul: 'Profil Penulis', target: 200, butuhRef: false }));

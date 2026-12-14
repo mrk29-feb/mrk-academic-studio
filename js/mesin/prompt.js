@@ -62,6 +62,7 @@
     let tambahan = '';
     if (titik === 'data') tambahan = '\nTITIK AWAL: DATA. Ide harus bisa dijawab dengan data yang tersedia di kartu proyek. Jangan menjanjikan variabel yang tidak ada.\n';
     if (titik === 'laporan' && ctx && ctx.sumberLaporan) tambahan = `\nTITIK AWAL: LAPORAN. Turunkan artikel dari laporan berikut. Artikel BUKAN ringkasan laporan: pertanyaannya harus lebih tajam, punya kebaruan, dan dibingkai literatur internasional. Hipotesis dan pertanyaan harus setia pada rancangan awal laporan (cegah HARKing).\nRINGKASAN LAPORAN SUMBER\n${ctx.sumberLaporan}\n`;
+    if (j === 'buku' && ctx && ctx.rpsRingkas) tambahan += `\nRPS MATA KULIAH (ringkas per bagian; buku harus mencakup seluruh RPS)\n${ctx.rpsRingkas}\n`;
     if (ctx && ctx.pustaka) tambahan += `\nREFERENSI YANG SUDAH ADA DI PUSTAKA (boleh dipakai untuk menimbang kebaruan)\n${ctx.pustaka}\n`;
     return kepala(p, tugas) + '\n' + P.kartu(p, ctx && ctx.tim) + '\n' + tambahan + aturan(p) + format(isi);
   };
@@ -72,17 +73,21 @@
   };
 
   // ------------------------------------------------------------------
+  // RPS ringkas untuk prompt struktur buku + permintaan tanda [RPS: ...] per subbab
+  const rpsStruktur = (ctx, ajar) => ctx && ctx.rpsRingkas ? `\nRPS MATA KULIAH (ringkas per bagian, kode dalam kurung siku)\n${ctx.rpsRingkas}\n\nPEMETAAN RPS: di akhir setiap baris ${ajar ? 'BAB' : 'subbab'}, tulis tanda [RPS: kode] berisi kode bagian RPS yang menjadi dasarnya, misalnya [RPS: M3, M4]. Seluruh bagian RPS (kecuali bagian umum dan bagian akhir) sebaiknya terpetakan ke minimal satu ${ajar ? 'bab' : 'subbab'}.\n` : '';
   P.outline = (p, ctx) => {
     const unit = p.unit.filter((u) => !u.tanpaDraf);
     if (p.jenis === 'buku' && p.kartu.jenisBuku === 'ajar') {
       const k = p.kartu; const pk = P.versiPerangkat(p);
-      const isi = `BAB 1 | Judul bab | Teknik analisis yang dipraktikkan | Perangkat lunak (pilih dari: ${Object.values(pk).join('; ')})\nBAB 2 | ...\n...`;
-      return kepala(p, `Susun kerangka buku ajar / modul praktikum: ${k.jumlahBab} bab. Setiap bab mengajarkan satu teknik analisis dengan subbab tetap (tujuan, konsep dan rumus, contoh kasus dan dataset, langkah di perangkat lunak, interpretasi output, latihan soal, rangkuman). Urutkan dari teknik dasar ke lanjut. Satu bab boleh memakai lebih dari satu perangkat lunak bila relevan.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + aturan(p) + format(isi);
+      const tandaA = ctx && ctx.rpsRingkas ? ' [RPS: M1, M2]' : '';
+      const isi = `BAB 1 | Judul bab | Teknik analisis yang dipraktikkan | Perangkat lunak (pilih dari: ${Object.values(pk).join('; ')})${tandaA}\nBAB 2 | ...\n...`;
+      return kepala(p, `Susun kerangka buku ajar / modul praktikum: ${k.jumlahBab} bab. Setiap bab mengajarkan satu teknik analisis dengan subbab tetap (tujuan, konsep dan rumus, contoh kasus dan dataset, langkah di perangkat lunak, interpretasi output, latihan soal, rangkuman). Urutkan dari teknik dasar ke lanjut. Satu bab boleh memakai lebih dari satu perangkat lunak bila relevan.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + rpsStruktur(ctx, true) + aturan(p) + format(isi);
     }
     if (p.jenis === 'buku') {
       const k = p.kartu;
-      const isi = `BAB 1 | Judul bab | Fungsi argumentatif | Pertanyaan kunci\n- A. Judul subbab\n- B. Judul subbab\n- C. Judul subbab\nBAB 2 | ...\n...`;
-      return kepala(p, `Susun kerangka buku: ${k.jumlahBab} bab, masing-masing sekitar ${k.kataPerBab} kata dan ${k.subbabPerBab} subbab, dengan busur argumen kumulatif.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + aturan(p) + format(isi);
+      const tanda = ctx && ctx.rpsRingkas ? [' [RPS: M1]', ' [RPS: M2, M3]', ' [RPS: M4]'] : ['', '', ''];
+      const isi = `BAB 1 | Judul bab | Fungsi argumentatif | Pertanyaan kunci\n- A. Judul subbab${tanda[0]}\n- B. Judul subbab${tanda[1]}\n- C. Judul subbab${tanda[2]}\nBAB 2 | ...\n...`;
+      return kepala(p, `Susun kerangka buku: ${k.jumlahBab} bab, masing-masing sekitar ${k.kataPerBab} kata dan ${k.subbabPerBab} subbab, dengan busur argumen kumulatif.`) + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) + rpsStruktur(ctx, false) + aturan(p) + format(isi);
     }
     const daftar = unit.map((u) => `## ${u.judul}${u.target ? ' (target sekitar ' + u.target + ' kata)' : ''}\n- poin utama\n- poin utama`).join('\n');
     return kepala(p, 'Susun outline per bagian. Tulis 3 sampai 6 poin isi per bagian, termasuk sitasi kunci yang akan dipakai.') + '\n' + P.kartu(p, ctx && ctx.tim) + ringkasan(p) +
@@ -98,10 +103,11 @@
   // Urai outline buku → [{judul, fungsi, pertanyaan, sub:[...]}]
   P.uraiOutlineBuku = (teks) => {
     const t = U.bacaJawaban(teks).teks; const out = []; let kini = null;
-    t.split('\n').forEach((b) => {
+    t.split('\n').forEach((b0) => {
+      const tnd = MAS.rps ? MAS.rps.uraiTanda(b0) : { baris: b0, ids: [] }; const b = tnd.baris;
       const m = b.match(/^\s*BAB\s+(\d+)\s*\|\s*([^|]+)(?:\|\s*([^|]*))?(?:\|\s*(.*))?$/i);
-      if (m) { kini = { n: Number(m[1]), judul: m[2].trim(), fungsi: (m[3] || '').trim(), pertanyaan: (m[4] || '').trim(), sub: [] }; kini.perangkat = Object.keys(root.MAS_DATA.PERANGKAT).filter((x) => new RegExp(x === 'smartpls' ? 'smart\\s*pls' : x, 'i').test(kini.pertanyaan)); out.push(kini); return; }
-      const s = b.match(/^\s*[-*]\s*([A-Z])\.\s+(.+)$/); if (s && kini) kini.sub.push(s[2].trim());
+      if (m) { kini = { n: Number(m[1]), judul: m[2].trim(), fungsi: (m[3] || '').trim(), pertanyaan: (m[4] || '').trim(), sub: [], rps: tnd.ids, subRps: [] }; kini.perangkat = Object.keys(root.MAS_DATA.PERANGKAT).filter((x) => new RegExp(x === 'smartpls' ? 'smart\\s*pls' : x, 'i').test(kini.pertanyaan)); out.push(kini); return; }
+      const s = b.match(/^\s*[-*]\s*([A-Z])\.\s+(.+)$/); if (s && kini) { kini.sub.push(s[2].trim()); kini.subRps.push(tnd.ids); }
     });
     return out;
   };
@@ -140,10 +146,12 @@
     if ((c.gambarMenunggu || []).length) khusus += '\nGAMBAR YANG SUDAH PUNYA NOMOR UNTUK BAGIAN INI (jangan dibuat ulang dengan [GAMBAR BARU]): ' + c.gambarMenunggu.map((g) => `${g.id} (${g.judul || 'tanpa judul'})`).join('; ') + '. Tempatkan dengan baris tersendiri [GAMBAR GBR-n] dan rujuk di kalimat dengan [[GBR-n]].';
     if (!['abstrak', 'katakunci', 'deklarasi'].includes(u.kunci)) khusus += '\nTABEL DAN GAMBAR: pakai tabel atau gambar bila benar-benar membantu pembaca. Yang sudah ada di REGISTRI ditempatkan dengan baris tersendiri [TABEL Tn] atau [GAMBAR GBR-n]. Bila butuh yang BELUM ada, tulis baris tersendiri [TABEL BARU: Judul tabel | isi atau data yang dibutuhkan] atau [GAMBAR BARU: Judul gambar | apa yang harus ditampilkan]. Tabel konseptual (perbandingan, ringkasan teori, definisi variabel) boleh langsung kamu isi: tulis tabel dengan pemisah | tepat di bawah penanda, lalu tutup dengan baris [/TABEL]. Tabel hasil uji statistik atau data penulis JANGAN diisi; cukup penanda, penulis yang memasukkan outputnya. Jangan menulis nomor tabel atau gambar sendiri (bukan "Tabel 1" atau "Tabel 2.1"). RUJUKAN DI KALIMAT: rujuk setiap tabel dan gambar yang kamu tempatkan di kalimat yang membahasnya dengan penanda [[Tn]] atau [[GBR-n]] (misalnya "seperti terlihat pada [[T1]]" atau "[[GBR-2]] memperlihatkan ..."). Untuk tabel atau gambar BARU, tulis [[BARU-1]] untuk penanda BARU pertama di jawabanmu, [[BARU-2]] untuk yang kedua, dan seterusnya (tabel dan gambar dihitung bersama). Dashboard mengganti penanda itu dengan nomor resmi (misalnya Tabel 2.1) saat ekspor.';
     if (c.refPilih) khusus += `\nREFERENSI untuk bagian ini sudah dipilih (lihat daftar). Gunakan sebagian besar di antaranya; targetkan sekitar ${c.targetSitasi} sitasi berbeda. Cocokkan klaim dengan temuan Scite yang tercantum.`;
+    if (c.rps) khusus += '\nRPS: cakupan bagian ini mengikuti bagian RPS yang dilampirkan (Sub-CPMK, indikator, dan materi pembelajarannya). Pastikan semuanya terbahas secara substantif. RPS adalah rujukan cakupan, bukan teks untuk disalin: jangan menyalin kalimat RPS apa adanya dan jangan menyebut nomor minggu atau pertemuan di naskah.';
     if (u.audiens) khusus += `\nAudiens dokumen ini: ${u.audiens}. Sesuaikan sudut pandang dan saran tindak lanjut untuk audiens tersebut.`;
     const sebelum = c.sebelum ? `\nAKHIR BAGIAN SEBELUMNYA (untuk kesinambungan, jangan diulang)\n${c.sebelum}\n` : '';
     const outline = u.outline ? `\nOUTLINE BAGIAN INI\n${u.outline}\n` : '';
-    return kepala(p, tugas) + '\n' + P.kartu(p, c.tim) + ringkasan(p) + outline + sebelum +
+    const rps = c.rps ? `\nRPS YANG MENJADI DASAR BAGIAN INI (${c.rpsLabel})\n${c.rps}\n` : '';
+    return kepala(p, tugas) + '\n' + P.kartu(p, c.tim) + ringkasan(p) + outline + rps + sebelum +
       (c.registri ? `\nREGISTRI (angka resmi; hanya ini yang boleh dikutip)\n${c.registri}\n` : '') +
       (c.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${c.pustaka}\n` : '') +
       (khusus ? `\nINSTRUKSI KHUSUS\n${khusus}\n` : '') + aturan(p) +
@@ -182,6 +190,7 @@
     return kepala(p, `Perluas bagian "${u.judul}" sampai sesuai target panjang. Tulis ulang SELURUH bagian, bukan hanya tambahannya.`) +
       `\nPANJANG\n- Draf sekarang: ${n} kata. Target: ${pj.target} kata. Kurang sekitar ${kurang} kata dari batas minimal.\n- Hasil akhir WAJIB ${pj.min} sampai ${pj.maks} kata, dalam ${pj.paragraf} paragraf isi yang masing-masing 110 sampai 130 kata. Penanda tabel atau gambar dan subjudul tidak dihitung.\n- Perdalam setiap poin dengan penjelasan, bukti dari referensi, contoh, dan implikasi. Jangan menambah kalimat pengisi atau mengulang gagasan.\n` +
       (rencana ? `\nRENCANA PARAGRAF\n${rencana}\n` : '') +
+      (c.rps ? `\nRPS YANG MENJADI DASAR BAGIAN INI (${c.rpsLabel}; rujukan cakupan, jangan disalin)\n${c.rps}\n` : '') +
       `\nYANG HARUS DIPERTAHANKAN\n- Semua sitasi di draf tetap ada, ditulis persis sama. Sitasi tambahan hanya dari daftar referensi di pesan ini.\n- Semua angka di draf tetap persis sama.\n${penanda.length ? `- Penanda berikut tetap ada, masing-masing di baris tersendiri, di posisi yang setara dalam alur teks: ${penanda.join(', ')}.\n` : ''}${penanda.length ? `- Rujuk setiap tabel dan gambar itu di kalimat yang membahasnya dengan ${penanda.map((x) => '[[' + x.replace(/^\[(?:TABEL|TABLE|GAMBAR|FIGURE)\s+|\]$/gi, '').trim() + ']]').join(', ')}. Penanda rujukan [[...]] yang sudah ada di draf tetap dipertahankan. Jangan menulis nomor seperti "Tabel 1" sendiri.\n` : ''}- JANGAN membuat [TABEL BARU] atau [GAMBAR BARU], dan jangan menulis isi tabel di dalam teks.\n` +
       (c.registri ? `\nREGISTRI (angka resmi; hanya ini yang boleh dikutip)\n${c.registri}\n` : '') +
       (c.pustaka ? `\nREFERENSI YANG BOLEH DIPAKAI\n${c.pustaka}\n` : '') +
