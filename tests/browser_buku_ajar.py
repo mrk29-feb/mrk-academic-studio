@@ -53,7 +53,7 @@ with sync_playwright() as pw:
     reg = page.evaluate("(()=>{const r=MAS_UI.p().registri;return [r.tabel.filter(t=>t.kebutuhan!=null).map(t=>[t.id,t.baris.length]), r.gambar.filter(g=>g.kebutuhan!=null).map(g=>g.id)]})()")
     cek(len(reg[0]) == 2 and reg[0][0][1] == 2 and reg[0][1][1] == 0 and len(reg[1]) == 1, f'kebutuhan tabel/gambar didaftarkan {reg}')
     cek(page.locator('text=Tabel & gambar bagian ini').count() >= 1 and page.locator('text=2 menunggu').count() >= 1, 'panel tabel & gambar bagian ini ' + str([page.locator('text=Tabel & gambar bagian ini').count(), page.locator('text=2 menunggu').count()]))
-    tid = reg[0][1][0]; page.fill(f'[data-ui="isiTabel.{tid}"]', 'Indikator\tLoading\nX1.1\t0.812\nX1.2\t0.774'); page.click(f'button[data-a="isiTabelId"][data-x="{tid}"]'); page.wait_for_timeout(300)
+    tid = reg[0][1][0]; page.fill(f'[data-ui="isiTabel.{tid}"]', 'Indikator\tLoading\nX1.1\t0.812\nX1.2\t0.774'); page.click(f'button[data-a="pratinjauTabelId"][data-x="{tid}"]'); page.wait_for_timeout(300); page.click(f'button[data-a="isiTabelId"][data-x="{tid}"]'); page.wait_for_timeout(300)
     cek(page.evaluate(f"MAS_UI.p().registri.tabel.find(t=>t.id==='{tid}').baris.length") == 3, 'isi tabel lewat panel')
     import base64; open('/tmp/gbr.png', 'wb').write(base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=='))
     gid = reg[1][0]

@@ -677,12 +677,13 @@
     return t;
   };
 
+  const naskahPrompt = (r) => ((r.sumber || {}).jenis === 'pdf' ? MAS.pdf.denganLokasi(r.naskah || '', r.sumber.lokasi) : r.naskah || '');
   S.reviewView = (p) => {
     const r = p.review; const prof = profilReview(r); const a = prof.aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; const L = LBL(r, a);
     r.jawabQ = r.jawabQ || {}; r.perKriteria = r.perKriteria || {}; r.isian = r.isian || {}; r.saran = r.saran || {}; if (r.modeAI == null) r.modeAI = r.kebijakanAI !== 'tidak'; if (!r.bahasa) r.bahasa = a.bahasaLaporan || 'en';
     const ep = a.formatLaporan === 'editor-penulis'; const putaran = (r.putaran || 1) > 1; const ka = r.kebijakanAI || a.kebijakanAI || 'periksa';
     const kriteriaIndo = k.length && k.filter((x) => S.skorIndonesia(x) > 0.08).length >= Math.ceil(k.length / 2);
-    const prom = r.modeAI ? MAS.prompt.review(p, prof, { naskah: r.naskah ? r.naskah.slice(0, 60000) : '', catatan: r.catatan }) : '';
+    const prom = r.modeAI ? MAS.prompt.review(p, prof, { naskah: naskahPrompt(r).slice(0, 60000), catatan: r.catatan }) : '';
     const cek = S.cekReview(p, prof); const cekN = S.cekNaskah(r, a);
     const ta = (jalur, ph, tinggi) => `<textarea class="teks" data-p="review.${jalur}" style="min-height:${tinggi || 80}px" placeholder="${esc(ph || '')}">${esc(S.ambilJalur(r, jalur) || '')}</textarea>`;
     return `<div class="baris" style="justify-content:space-between"><div><input type="text" data-p="judul" value="${esc(p.judul)}" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent"><div class="kecil">Review • ${esc(prof.nama)} • ${r.mode === 'sendiri' ? 'naskah sendiri' : 'naskah orang lain'} • putaran ${r.putaran || 1}</div></div><div class="baris"><button class="kecil" data-a="putaranBerikutnya">Buat putaran berikutnya</button><button class="kecil bahaya" data-a="hapusProyek">Hapus</button></div></div>
@@ -697,7 +698,7 @@
         ${/f1000/i.test(prof.nama + ' ' + (prof.penerbit || '')) && !semuaKolom(a).some((x) => x.id === 'signif') ? `<div class="spanduk info">Profil ini belum memuat halaman formulir F1000 terbaru (Article Approval Status, area riset, Potential Importance). <button class="kecil" data-a="tambahHalamanF1000" data-x="${esc(prof.id)}">Perbarui halaman formulir F1000</button></div>` : ''}
         ${(a.pedoman || []).length ? `<div class="kecil">${a.pedoman.length} pedoman internal dikirim ke Claude sebagai cara menulis, tidak dicetak di laporan.</div>` : ''}</div>
       ${putaran ? T.putaranReview(p, prof) : ''}
-      <div class="kisi k2"><div class="kartu"><h3>Naskah${putaran ? ' revisi' : ''}</h3><button class="kecil" data-a="reviewDocx">Buka .docx</button>${ta('naskah', 'Tempel naskah (disimpan dan diperiksa di browser ini saja)', 150)}<label style="margin-top:6px">Catatan awal Bapak</label>${ta('catatan', '', 60)}${cekN.length ? `<h3 style="margin-top:8px">Kepatuhan terhadap instruksi penulis</h3><div class="kecil">Dihitung lokal di browser.</div>${S.htmlTemuan(cekN)}` : ''}</div>
+      <div class="kisi k2"><div class="kartu"><h3>Naskah${putaran ? ' revisi' : ''}</h3><button class="kecil" data-a="reviewBerkas">Buka .docx / .pdf</button>${S.panelSumberNaskah(p)}${ta('naskah', 'Tempel naskah (disimpan dan diperiksa di browser ini saja)', 150)}<label style="margin-top:6px">Catatan awal Bapak</label>${ta('catatan', '', 60)}${cekN.length ? `<h3 style="margin-top:8px">Kepatuhan terhadap instruksi penulis</h3><div class="kecil">Dihitung lokal di browser.${(r.sumber || {}).jenis === 'pdf' ? ' Dari PDF, angkanya perkiraan.' : ''}</div>${S.htmlTemuan(cekN)}` : ''}</div>
         ${r.modeAI ? `<div class="kartu"><h3>Prompt review</h3><div class="prompt">${esc(prom.slice(0, 2400))}${prom.length > 2400 ? '\n… (naskah lengkap ikut tersalin)' : ''}</div><button class="utama" data-a="salinReview" style="margin-top:6px">Salin prompt</button><label style="margin-top:8px">Tempel jawaban Claude</label><textarea data-p="review.jawaban" style="min-height:110px">${esc(r.jawaban || '')}</textarea><button class="kecil" data-a="terimaReview" style="margin-top:4px">Masukkan ke laporan</button></div>` : '<div class="kartu kosong">Alur Claude dimatikan untuk review ini.</div>'}</div>
       ${ep ? `<div class="kartu"><h3>${esc(L.editor)}</h3><div class="kecil">Konflik kepentingan, temuan integritas, penilaian keseluruhan, alasan rekomendasi. Tidak dibaca penulis.</div>${ta('editor', '', 100)}</div>` : ''}
       <div class="kartu"><h3>${esc(L.ringkas)}</h3>${ta('ringkas', '', 80)}${ep && !putaran ? `<label style="margin-top:6px">${esc(L.kekuatan)}</label>${ta('kekuatan', '', 60)}` : ''}</div>
@@ -779,8 +780,57 @@
   };
 
   // ---- prompt, terima jawaban, susun laporan
-  A.salinReview = () => { const p = S.p(); S.salin(MAS.prompt.review(p, profilReview(p.review), { naskah: p.review.naskah, catatan: p.review.catatan })); };
-  A.reviewDocx = async () => { const p = S.p(); const [f] = await S.pilihBerkas('.docx'); if (!f) return; const d = await U.bacaDocx(await S.bacaBerkas(f)); p.review.naskah = U.blokKeTeks(d.blok); S.simpanP(p); S.render(); };
+  A.salinReview = () => { const p = S.p(); S.salin(MAS.prompt.review(p, profilReview(p.review), { naskah: naskahPrompt(p.review), catatan: p.review.catatan })); };
+  // ---- naskah .docx / .pdf; PDF dibaca lokal, OCR hanya bila diminta
+  let pdfAktif = null; // { pid, dok, halaman } untuk OCR selama tab terbuka
+  const pasangPdf = (p, nama, halaman, ocr) => {
+    const h = MAS.pdf.susun(halaman); p.review.naskah = h.teks;
+    p.review.sumber = { jenis: 'pdf', nama, halaman: h.halaman, tanpaTeks: h.tanpaTeks, nomorBaris: h.nomorBaris, duaKolom: h.duaKolom, lokasi: h.lokasi, ocr: ocr || null };
+    S.simpanP(p); return h;
+  };
+  A.reviewBerkas = async () => {
+    const p = S.p(); const [f] = await S.pilihBerkas('.docx,.pdf'); if (!f) return;
+    if ((p.review.naskah || '').trim() && !confirm('Ganti teks naskah yang sudah ada?')) return;
+    const buf = await S.bacaBerkas(f);
+    if (!/\.pdf$/i.test(f.name)) { const d = await U.bacaDocx(buf); p.review.naskah = U.blokKeTeks(d.blok); p.review.sumber = { jenis: 'docx', nama: f.name }; S.simpanP(p); S.render(); return; }
+    S.toast('Membaca PDF…');
+    try {
+      const dok = await MAS.pdf.buka(buf); const halaman = await MAS.pdf.ambil(dok); if (pdfAktif) pdfAktif.dok.destroy();
+      pdfAktif = { pid: p.id, dok, halaman }; const h = pasangPdf(p, f.name, halaman);
+      if (h.tanpaTeks.length > h.halaman / 2) S.toast('PDF ini tampaknya hasil scan: teksnya tidak bisa dibaca langsung.', true); else S.toast(`${h.halaman} halaman terbaca.`);
+    } catch (e) { S.toast(e.message || 'PDF gagal dibaca.', true); }
+    S.render();
+  };
+  let ocrJalan = null;
+  A.batalOcr = () => { if (ocrJalan) { ocrJalan.batal = true; S.toast('OCR dihentikan setelah halaman ini.'); } };
+  A.ocrNaskah = async () => {
+    const p = S.p(); const sb = p.review.sumber || {}; if (ocrJalan) { S.toast('OCR masih berjalan.', true); return; }
+    if (!pdfAktif || pdfAktif.pid !== p.id) { S.toast('Buka lagi berkas PDF-nya, lalu tekan OCR.', true); return; }
+    const akt = pdfAktif; const ini = ocrJalan = { pid: p.id, batal: false, pesan: 'Menyiapkan mesin OCR…' }; const bhs = S.ui.bahasaOcr || (p.review.bahasa === 'id' ? 'ind' : 'eng');
+    const lapor = (t) => { ini.pesan = t; const el = document.getElementById('ocr-status'); if (el) el.textContent = t; };
+    // tidak ditunggu di sini, supaya tombol Batalkan dan bagian lain tetap bisa dipakai
+    (async () => {
+      try {
+        const salinan = akt.halaman.slice(); const mulai = Date.now();
+        const h = await MAS.pdf.ocr(akt.dok, salinan, { bahasa: bhs === 'ind' ? ['ind', 'eng'] : ['eng'], nomor: sb.tanpaTeks.slice(), batal: () => ini.batal, progres: (k, n, hal) => { const sisa = k ? Math.round((Date.now() - mulai) / k * (n - k) / 1000) : 0; lapor(`Membaca halaman ${hal} (${k + 1} dari ${n})${sisa ? `, sisa sekitar ${sisa > 90 ? Math.round(sisa / 60) + ' menit' : sisa + ' detik'}` : ''}`); } });
+        if (!h) S.toast('OCR dibatalkan. Teks naskah tidak berubah.');
+        else { akt.halaman = salinan; pasangPdf(p, sb.nama, salinan, { yakin: h.yakin, halaman: sb.tanpaTeks.slice() }); S.toast('OCR selesai. Periksa angka dan simbol statistiknya.'); }
+      } catch (e) { S.toast('OCR gagal: ' + ((e && e.message) || e), true); }
+      ocrJalan = null; S.render();
+    })();
+    S.render();
+  };
+  S.panelSumberNaskah = (p) => {
+    const b = p.review.sumber; if (!b) return ''; if (b.jenis !== 'pdf') return `<div class="kecil" style="margin-top:4px">Sumber: ${esc(b.nama)}</div>`;
+    const n = b.tanpaTeks.length; const scan = n > b.halaman / 2; const jalan = ocrJalan && ocrJalan.pid === p.id;
+    let o = `<div class="kecil" style="margin-top:4px">Sumber: ${esc(b.nama)}, ${b.halaman} halaman${b.nomorBaris ? ', nomor baris dikenali dan dipisahkan dari teks' : ''}.</div>`;
+    if (b.ocr) o += `<div class="spanduk peringatan">Teks ${b.ocr.halaman.length === b.halaman ? 'naskah ini' : `halaman ${b.ocr.halaman.join(', ')}`} berasal dari OCR (keyakinan mesin ${b.ocr.yakin}%). Angka, rumus, dan simbol bisa salah baca; cocokkan dengan PDF aslinya sebelum dikritik di laporan.</div>`;
+    if (b.duaKolom) o += '<div class="spanduk peringatan">PDF ini tampaknya bertata letak dua kolom. Urutan kalimat bisa tercampur antarkolom.</div>';
+    if (jalan) o += `<div class="spanduk"><span id="ocr-status">${esc(ocrJalan.pesan)}</span> <button class="kecil" data-a="batalOcr">Batalkan</button></div>`;
+    else if (n) o += `<div class="spanduk peringatan">${scan ? 'PDF ini tampaknya hasil scan (berupa gambar), jadi teksnya tidak terbaca.' : `Halaman ${b.tanpaTeks.join(', ')} tidak berisi teks (mungkin gambar atau halaman kosong).`} ${scan ? 'Bila ada, pakai versi PDF asli atau .docx. Kalau tidak ada:' : ''}
+      <div class="baris" style="margin-top:6px"><button class="kecil" data-a="ocrNaskah">Coba baca dengan OCR (${n} halaman)</button><select data-ui="bahasaOcr" style="width:auto"><option value="eng">Naskah berbahasa Inggris</option><option value="ind" ${(S.ui.bahasaOcr || (p.review.bahasa === 'id' ? 'ind' : 'eng')) === 'ind' ? 'selected' : ''}>Naskah berbahasa Indonesia</option></select></div><div class="kecil">Berjalan di browser ini, beberapa detik per halaman. Biarkan tab tetap terbuka.</div></div>`;
+    return o;
+  };
   A.terimaReview = () => {
     const p = S.p(); const r = p.review; const prof = profilReview(r); const a = prof.aturan || {}; const q = a.pertanyaan || []; const k = a.kriteria || []; const L = LBL(r, a);
     const t = U.bacaJawaban(r.jawaban).teks; const bag = []; let kini = null;
