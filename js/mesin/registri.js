@@ -152,11 +152,11 @@
   const sisi = (s) => U.normal(String(s).replace(/[_()]/g, ' ')).replace(/\s+/g, ' ').trim();
   // Pengenal variabel di kalimat: mengembalikan nomor variabel menurut urutan kemunculannya
   R.pengenal = (vars) => {
-    const kembar = new Set(); const v = (vars || []).filter((x) => x.nama || x.singkatan).filter((x) => { const k = sisi(x.singkatan || x.nama); const n = sisi(x.nama || x.singkatan); if (kembar.has(k) || kembar.has(n)) return false; kembar.add(k); kembar.add(n); return true; }).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return () => [];
+    const kembar = new Set(); const v = (vars || []).map((x, no) => Object.assign({}, x, { no })).filter((x) => x.nama || x.singkatan).filter((x) => { const k = sisi(x.singkatan || x.nama); const n = sisi(x.nama || x.singkatan); if (kembar.has(k) || kembar.has(n)) return false; kembar.add(k); kembar.add(n); return true; }).map((x) => ({ no: x.no, k: [x.singkatan, x.nama, x.inggris].filter((z) => String(z || '').trim().length > 1).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return () => [];
     // kata khas satu variabel ("authenticity" untuk Perceived authenticity) ikut dikenali bila tidak dipakai variabel lain
     v.forEach((x) => x.w.filter((w) => !/^(perceived|customer|consumer|social|total|level|index|value|quality|persepsi|tingkat|nilai)$/.test(w) && !v.some((y) => y !== x && y.w.includes(w))).forEach((w) => (x.khas = x.khas || []).push(w)));
     // kata khas hanya dipakai bila nama lengkap atau singkatan tidak cukup mengenali kalimatnya
-    const cari = (kunci) => (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(1e9, ...kunci(x).map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
+    const cari = (kunci) => (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x) => ({ i: x.no, p: Math.min(1e9, ...kunci(x).map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
     const pasti = cari((x) => x.k); const longgar = cari((x) => x.k.concat(x.khas || [])); return (teks, sisiJalur) => { const a = pasti(teks); return a.length >= (sisiJalur ? 1 : 2) ? a : longgar(teks); };
   };
   R.hubungkan = (reg, vars) => {

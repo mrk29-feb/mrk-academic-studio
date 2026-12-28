@@ -252,6 +252,15 @@
   // ------------------------------------------------------------------
   // LAPORAN RISET / PKM
   // ------------------------------------------------------------------
+  // Isian proposal hibah (mis. BIMA): tanpa sampul dan BAB, bagian berhuruf, sitasi bernomor
+  E.formulir = (p, bank) => {
+    const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t); const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id)); const bernomor = (a.referensi || {}).gaya === 'Vancouver'; const nom = MAS.pustaka.penomor(pool); const huruf = (n) => String.fromCharCode(64 + n);
+    const aktif = MAS.proyek.unitAktif(p).filter((u) => u.kunci.startsWith('bab')); E.siapkanRujukan(ctx, aktif.filter((u) => u.level === 2).map((u) => ({ teks: u.draf || '' })));
+    const H = (s) => E.para(s, { heading: x.HeadingLevel.HEADING_1, rata: x.AlignmentType.LEFT, keepNext: true }); const isi = [H('A. JUDUL'), E.para(p.judul || '')]; let n = 1;
+    aktif.forEach((u) => { if (u.level === 1) { n++; isi.push(H(`${huruf(n)}. ${u.judul.toUpperCase()}`)); return; } const saudara = aktif.filter((z) => z.induk === u.induk); if (saudara.length > 1) isi.push(E.para(`${huruf(n)}.${saudara.indexOf(u) + 1} ${u.judul}`, { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT, keepNext: true })); isi.push(...E.blokUnit(u.draf ? (bernomor ? nom.ubah(u.draf) : u.draf) : '[Belum ditulis]', Object.assign(ctx, { geserHeading: 1 }))); });
+    n++; isi.push(H(`${huruf(n)}. DAFTAR PUSTAKA`)); const dp = bernomor ? nom.daftar() : null; if (dp) { dp.forEach((d) => isi.push(new x.Paragraph({ style: 'Pustaka', children: E.runs(d) }))); if (!dp.length) isi.push(E.para('[Belum ada sitasi di naskah]', { run: { color: 'C00000' } })); } else isi.push(...daftarPustaka(p, bank, 'APA7', '', {}).slice(1));
+    return new x.Document({ creator: 'MRK Academic Studio', title: p.judul, styles: E.gaya(ctx.f), sections: [{ properties: halaman(ctx.f), children: isi }] });
+  };
   E.laporan = (p, bank, opsi) => {
     const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const cv = Object.assign({}, t.cover || {}, p.cover || {}); const ctx = E.konteks(p, t); const o = opsi || {};
     const anggota = tim(p, bank); const ketua = anggota[0]; const tahun = p.kartu.tahun || new Date().getFullYear();

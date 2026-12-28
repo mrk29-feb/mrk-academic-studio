@@ -82,19 +82,21 @@
   // Aksi lama memakai S.p(); pastikan proyeknya tetap yang memulai tugas walau Bapak sudah pindah halaman
   C.untuk = async (pid, f) => { const p = S.proyek.find((x) => x.id === pid); if (!p) throw new Error('Proyek sudah tidak ada.'); S._pPaksa = pid; try { await f(p); } finally { S._pPaksa = null; } S.render(); };
 
-  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan']);
-  const NAMA = { ideasi: 'Menyusun kandidat ide', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
+  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'skala', 'uji', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan']);
+  const NAMA = { ideasi: 'Menyusun kandidat ide', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', skala: 'Mencari sumber skala', uji: 'Menguji konsep', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
   A.kerjakan = async (el) => {
     const p = S.p(); const d = Object.assign({}, el.dataset); const j = d.asal === 'salinRencana' ? 'rencana' : d.asal === 'salinReview' ? 'review' : d.x; const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
     let gambar = []; if (j === 'nota') { const fs = await S.pilihBerkas('image/*', true); if (!fs.length) return; gambar = await C.gambarKirim(fs.slice(0, 8)); }
     if (j === 'analisis') { gambar = (S.ui.gambarAnalisis || {})[p.id] || []; if (!((S.ui.analisis || {})[p.id] || '').trim() && (((p.analisis || {}).riwayat) || []).length && !gambar.length) { S.toast('Tulis pertanyaan atau tempel keluaran dulu.', true); return; } }
     const isi = S.teksPrompt(p, Object.assign({}, d, { x: j })); const pid = p.id; const tanya = j === 'analisis' ? ((S.ui.analisis || {})[pid] || '') : '';
-    C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: j === 'harga', gambar, terima: (h, model) => C.untuk(pid, async (p2) => {
+    C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: j === 'harga' || j === 'skala' || j === 'uji', gambar, terima: (h, model) => C.untuk(pid, async (p2) => {
       const klik = (nama, dt) => A[nama]({ dataset: dt || {} });
       if (j === 'ideasi') { p2.ideasi.jawaban = h; await klik('uraiIdeasi'); if (!p2.ideasi.kandidat.length) throw new Error('kandidat tidak terbaca, salin teksnya ke ringkasan.'); }
       else if (j === 'outline') { p2.outlineJawaban = h; await klik('terapkanOutline'); }
       else if (j === 'kontrak') { p2.kontrakJawaban = h; await klik('terapkanKontrak'); }
       else if (j === 'instrumen') { p2.instrumenJawaban = h; await klik('terapkanInstrumen'); if (!MAS.instrumen.ada(p2)) throw new Error('konstruk tidak terbaca.'); }
+      else if (j === 'uji') { p2.ujiJawaban = h; await klik('terimaUji'); }
+      else if (j === 'skala') { p2.skalaJawaban = h; await klik('terapkanSkala'); }
       else if (j === 'penilaian') { p2.penilaianJawaban = h; await klik('terimaPenilaian'); }
       else if (j === 'analisis') { S.terimaAnalisis(p2, tanya, h, gambar.length); }
       else if (j === 'rencana') { p2.rencanaJawaban = h; await klik('terapkanRencana'); }
@@ -112,7 +114,7 @@
   C.kaDataUrl = (s) => { const m = s.match(/^data:([^;,]+)(;base64)?,([\s\S]*)$/); const b = m[2] ? atob(m[3]) : decodeURIComponent(m[3]); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: m[1] }); };
 
   // Tombol "dengan Claude" menggantikan tombol salin sebagai tombol utama
-  const LABEL = { ideasi: 'Cari kandidat ide dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
+  const LABEL = { ideasi: 'Cari kandidat ide dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', skala: 'Cari sumber skala dengan Claude', uji: 'Uji konsep dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
   S.setelahHtml = (m) => {
     if (!S.tersambung) return;
     m.querySelectorAll('[data-a="salinPrompt"],[data-a="salinRencana"],[data-a="salinReview"]').forEach((b) => {

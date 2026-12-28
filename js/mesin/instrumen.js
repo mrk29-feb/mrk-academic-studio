@@ -16,14 +16,22 @@
   };
   N.butir = (p) => [].concat(...((p.instrumen || {}).konstruk || []).map((k) => (k.butir || []).map((b) => Object.assign({ konstruk: k }, b))));
 
-  // Ambil bagian artikel yang memuat butir skala saja, supaya permintaan tidak membengkak
+  // Baris yang berbunyi seperti butir kuesioner: kalimat pernyataan, kode butir (ATT1), atau diakhiri angka loading
+  N.sepertiButir = (x) => { const n = U.kata(x); if (n < 3 || n > 45) return false; const kode = /(?:^|[\s(])[A-Z]{1,6}[-_]?\d{1,2}\b/.test(x); const awal = /^\W*(?:[A-Z]{1,6}[-_]?\d{1,2}[.:)]?\s+)?\W*(?:I|I['’]m|My|We|Our|The|This|These|It|People|Most|Many|In general|For me|Overall|When|If|Even|Major|Saya|Penjual|Menurut|Orang)\b/.test(x); const angka = /(?:^|\s)0?\.\d{2,3}\*{0,3}(?:\s|$)/.test(x); const orang = /\b(?:I|my|me|company|brand|seller|vendor|product|people|saya)\b/i.test(x); const sitasi = /\(\d{4}\)|\bet al\b|\[\d+(?:[,–-]\d+)*\]/.test(x); return !sitasi && ((awal && orang && (angka || kode || n <= 26)) || (kode && n >= 5 && orang) || (angka && n >= 5 && orang)); };
+  // Butir yang ditulis di dalam paragraf: beberapa kalimat bertanda kutip, atau beberapa kode butir dalam kurung
+  N.butirDalam = (x) => { const s = String(x || ''); const kode = (s.match(/\([A-Z]{1,6}[-_]?\d{1,2}\)/g) || []).length; const kutip = (s.match(/[“"‘][^”"’]{15,200}[”"’]/g) || []).filter((q) => /\b(?:I|my|me|company|brand|seller|vendor|product|people|saya)\b/i.test(q)).length; const n = Math.max(kode, kutip); return n >= 2 ? n : 0; };
+  N.butirTerbaca = (teks) => String(teks || '').split('\n').reduce((n, x) => n + (N.butirDalam(x) || (N.sepertiButir(x.trim()) ? 1 : 0)), 0);
+  // Ambil bagian artikel yang memuat butir skala: tabel dan lampiran dulu, baru paragraf pengukuran, supaya tabel tidak terpotong batas ukuran
   N.cuplik = (teks) => {
-    const par = String(teks || '').split(/\n/).map((x) => x.trim()); const re = /\b(items?|scales?|likert|measur\w+|questionnaire|construct|instrument|appendix|loadings?|kuesioner|skala|butir|indikator|pernyataan)\b/i; const ambil = new Set();
-    par.forEach((x, i) => { if (re.test(x)) for (let j = Math.max(0, i - 1); j <= Math.min(par.length - 1, i + 8); j++) ambil.add(j); });
-    const iR = par.findIndex((x) => /^(references|daftar pustaka)\s*$/i.test(x)); const iA = par.findIndex((x) => /^appendix/i.test(x)); if (iA >= 0) for (let j = iA; j < Math.min(par.length, iA + 80); j++) ambil.add(j);
-    const pilih = [...ambil].sort((a, b) => a - b).filter((j) => iR < 0 || j < iR || (iA > iR && j >= iA)).map((j) => par[j]).filter(Boolean).join('\n'); return (pilih.length > 400 ? pilih : par.filter(Boolean).join('\n')).slice(0, 18000);
+    const par = String(teks || '').split(/\n/).map((x) => x.trim()); const L = par.length; const iR = par.findIndex((x, i) => i > L * 0.4 && /^(references|daftar pustaka)\s*$/i.test(x)); const akhir = iR < 0 ? L : iR; const nilai = new Map(); const beri = (a, b, v) => { for (let j = Math.max(0, a); j < Math.min(L, b); j++) if (par[j]) nilai.set(j, Math.max(nilai.get(j) || 0, v)); };
+    const jd = /^(?:table|tabel|appendix|lampiran)\s*[A-Z]?\d*[.:]?/i; const bab = /^\d+(?:\.\d+)*\.?\s+[A-Z][A-Za-z ]{3,60}$/;
+    par.forEach((x, i) => { if (!jd.test(x) || U.kata(x) > 40) return; let z = i + 1; while (z < L && z < i + 140 && !(z > i + 2 && ((jd.test(par[z]) && U.kata(par[z]) < 40) || bab.test(par[z]) || /^references\s*$/i.test(par[z])))) z++; const n = par.slice(i, z).filter(N.sepertiButir).length; const kunci = /\b(items?|scales?|measure\w*|construct|questionnaire|loadings?|reliab\w*|appendix|butir|skala|kuesioner)\b/i.test(x); if (n >= 3) beri(i - 1, z, 4); else if (kunci) beri(i - 1, Math.min(z, i + 40), 2); });
+    for (let i = 0; i < akhir; i++) if (N.sepertiButir(par[i]) && [i - 2, i - 1, i + 1, i + 2].filter((j) => par[j] && N.sepertiButir(par[j])).length >= 1) beri(i - 2, i + 3, 3);
+    for (let i = 0; i < akhir; i++) if (N.butirDalam(par[i]) >= 2) beri(i, i + 1, 3);
+    const re = /\b(items?|likert|questionnaire|were measured|was measured|adapted from|kuesioner|butir|diukur)\b/i; for (let i = 0; i < akhir; i++) if (re.test(par[i])) beri(i, i + 3, 1);
+    const ambil = new Set(); let sisa = 18000; [4, 3, 2, 1].forEach((v) => [...nilai.entries()].filter(([, x]) => x === v).sort((a, b) => a[0] - b[0]).forEach(([j]) => { if (sisa > 0) { ambil.add(j); sisa -= par[j].length + 1; } }));
+    const pilih = [...ambil].sort((a, b) => a - b).map((j) => par[j]).join('\n'); return (pilih.length > 300 ? pilih : par.filter(Boolean).join('\n')).slice(0, 18500);
   };
-
   // Butir yang ditempel dari tabel atau lampiran artikel: disimpan apa adanya, teks pendek pun diterima
   N.tambahTempelan = (p, nama, konstruk, teks) => { const t = String(teks || '').trim(); if (U.kata(t) < 5 || !String(nama || '').trim()) return null; const s = N.siapkan(p); const b = { no: s.berkas.reduce((m, x) => Math.max(m, x.no), 0) + 1, nama: String(nama).trim(), konstruk: String(konstruk || '').trim(), teks: t.slice(0, 18000), tempel: true }; s.berkas.push(b); return b; };
   N.BARU = 'Developed for this study';
@@ -31,15 +39,29 @@
   // ---- jawaban Claude → instrumen
   N.urai = (p, teks) => {
     const t = U.bacaJawaban(teks).teks; const bag = []; let kini = null; t.split('\n').forEach((b) => { const m = b.match(/^##\s+(.+?)\s*$/); if (m) { kini = { j: m[1], isi: [] }; bag.push(kini); } else if (kini) kini.isi.push(b); });
-    const g = (re) => { const x = bag.find((z) => re.test(z.j)); return x ? x.isi.join('\n').trim() : ''; }; const kk = bag.filter((z) => /^(konstruk|construct)\s*:/i.test(z.j)); if (!kk.length) return 0; const s = N.siapkan(p);
+    const g = (re) => { const x = bag.find((z) => re.test(z.j)); return x ? x.isi.join('\n').trim() : ''; }; const kk = bag.filter((z) => /^(konstruk|construct)\s*:/i.test(z.j)); if (!kk.length) return 0; const s = N.siapkan(p); const lama = s.konstruk || [];
     s.konstruk = kk.map((z) => {
       const [nama, singkatan, jenis, sumber] = z.j.replace(/^\w+\s*:\s*/, '').split('|').map((x) => x.trim()); const df = z.isi.map((x) => x.match(/^\s*(?:Definisi|Definition)\s*:\s*(.+)$/i)).find(Boolean);
       const butir = z.isi.map((x) => x.match(/^\s*[-•]\s*(.+)$/)).filter(Boolean).map((m) => m[1].split('|').map((y) => y.trim())).filter((r) => r.length >= 3).map((r) => { const ks = r.slice(3).join(' | '); const a = ks.match(/\bS(\d+)\b/); return { kode: r[0].replace(/[^\w.]/g, ''), id: r[1], en: r[2], asal: a ? 'S' + a[1] : 'baru', balik: /balik\s*:\s*ya|reverse\w*\s*:\s*yes/i.test(ks) }; });
       return { nama: nama || '', singkatan: (singkatan || '').replace(/\W/g, ''), jenis: /formatif|formative/i.test(jenis || '') ? 'formatif' : 'reflektif', sumber: sumber || '[CEK SUMBER]', definisi: df ? df[1] : '', butir };
     });
     [['pengantar', /^pengantar/i], ['persetujuan', /^persetujuan/i], ['penyaring', /^penyaring/i], ['profil', /^profil/i], ['sampel', /^sampel/i], ['uji', /^(rencana )?uji/i]].forEach(([k, re]) => { const v = g(re); if (v) s[k] = v; });
+    // Nama, singkatan, dan jumlah konstruk mengikuti Kontrak, apa pun yang ditulis di jawaban
+    const vk = ((p.kontrak || {}).variabel || []).filter((v) => v.nama); s.konstruk.forEach((k) => { const v = vk.find((x) => x.singkatan && U.normal(x.singkatan) === U.normal(k.singkatan)) || vk.find((x) => U.normal(x.nama) === U.normal(k.nama)); if (v) { k.nama = v.nama; if (v.singkatan) k.singkatan = v.singkatan; } const l = lama.find((x) => U.normal(x.singkatan) === U.normal(k.singkatan)); if (l && l.definisi) k.definisi = l.definisi; if (l && l.sumber === N.BARU && /CEK SUMBER/i.test(k.sumber)) k.sumber = N.BARU; });
+    lama.filter((l) => l.nama && !s.konstruk.some((k) => U.normal(k.singkatan) === U.normal(l.singkatan))).forEach((l) => s.konstruk.push(l));
     return s.konstruk.length;
   };
+  // ---- calon artikel sumber skala (dari pencarian Claude)
+  N.perluSumber = (p) => { const vk = (p.kontrak || {}).variabel || []; const kk = (p.instrumen || {}).konstruk || []; const beri = (k) => { const v = vk.find((x) => x.singkatan && U.normal(x.singkatan) === U.normal(k.singkatan)) || {}; return { nama: k.nama, singkatan: k.singkatan, inggris: v.inggris || '', definisi: k.definisi || v.definisi || '' }; }; if (kk.length) { const kosong = kk.filter((k) => k.nama && (!k.sumber || /CEK SUMBER/i.test(k.sumber))); return kosong.map(beri); } return vk.filter((v) => v.nama && !/sekunder|dokumen|pengamatan/i.test(v.sumber || '')).map((v) => ({ nama: v.nama, singkatan: v.singkatan, inggris: v.inggris || '', definisi: v.definisi })); };
+  N.uraiSkala = (p, teks) => {
+    const t = U.bacaJawaban(teks).teks; const out = []; let kini = null;
+    t.split('\n').forEach((b) => { const m = b.match(/^#{2,4}\s+(.+)$/); if (m) { const [a, n] = m[1].split('|').map((x) => x.trim()); kini = { singkatan: n ? a.replace(/\W/g, '') : '', nama: n || a, daftar: [], dicari: true }; out.push(kini); return; } const r = kini && b.match(/^\s*[-•]\s*(.+)$/); if (!r) return; const s = r[1].split('|').map((x) => x.trim().replace(/^<|>$/g, '')); const url = (r[1].match(/https?:\/\/[^\s|)>\]]+/) || [''])[0]; if (s.length < 4 || !url) return; kini.daftar.push({ sitasi: s[0], judul: s[1], jurnal: s[2], url, letak: s[4] || '', butir: s[5] || '', cocok: /kuat/i.test(s[6] || '') ? 'kuat' : 'sebagian', alasan: s[7] || '' }); });
+    if (!out.length) return 0; const s = N.siapkan(p); const kunci = (x) => U.normal(x.singkatan || x.nama); s.calon = (s.calon || []).filter((x) => !out.some((y) => kunci(y) === kunci(x))).concat(out); return out.reduce((n, x) => n + x.daftar.length, 0);
+  };
+  // ---- Bank Skala: konstruk yang sudah beres dipakai lagi di proyek lain
+  N.keBank = (p, k) => { const b = p.instrumen.berkas.filter((f) => k.butir.some((x) => x.asal === 'S' + f.no)); const v = ((p.kontrak || {}).variabel || []).find((x) => x.singkatan && U.normal(x.singkatan) === U.normal(k.singkatan)) || {}; return { id: U.id('sk'), nama: k.nama, inggris: v.inggris || '', singkatan: k.singkatan, jenis: k.jenis, sumber: k.sumber, definisi: k.definisi, butir: U.salin(k.butir), berkas: b.map((f) => ({ no: f.no, nama: f.nama, teks: f.teks.slice(0, 6000) })), proyek: p.judul, tanggal: U.tanggal() }; };
+  N.dariBank = (p, i, sk) => { const s = N.siapkan(p); const k = s.konstruk[i]; const ganti = {}; (sk.berkas || []).forEach((f) => { const ada = s.berkas.find((x) => x.teks === f.teks || x.nama === f.nama); if (ada) { ganti['S' + f.no] = 'S' + ada.no; return; } const no = s.berkas.reduce((m, x) => Math.max(m, x.no), 0) + 1; s.berkas.push({ no, nama: f.nama, konstruk: k.nama, teks: f.teks }); ganti['S' + f.no] = 'S' + no; }); k.butir = sk.butir.map((b, j) => Object.assign({}, b, { kode: (k.singkatan || sk.singkatan || 'X') + (j + 1), asal: ganti[b.asal] || b.asal })); k.sumber = sk.sumber; k.jenis = sk.jenis; if (!k.definisi) k.definisi = sk.definisi; return k; };
+  N.miripBank = (bank, k, p) => { const v = ((p.kontrak || {}).variabel || []).find((x) => x.singkatan && U.normal(x.singkatan) === U.normal(k.singkatan)) || {}; const w = new Set(U.normal([k.nama, v.inggris].join(' ')).match(/[a-z]{4,}/g) || []); return (bank || []).map((s) => ({ s, n: [...new Set(U.normal([s.nama, s.inggris].join(' ')).match(/[a-z]{4,}/g) || [])].filter((z) => w.has(z)).length })).sort((a, b) => b.n - a.n).map((x) => Object.assign({ mirip: x.n > 0 }, { s: x.s })); };
   // "- pertanyaan | a; b; c" → {tanya, opsi[]}
   N.tanya = (teks) => String(teks || '').split('\n').map((x) => x.replace(/^\s*(?:[-•]|\d+[.)])\s*/, '').trim()).filter(Boolean).map((x) => { const [a, ...b] = x.split('|'); return { tanya: a.trim(), opsi: b.join('|').split(/[;|]/).map((y) => y.trim()).filter(Boolean) }; });
 
@@ -83,8 +105,9 @@
   N.sampelDaya = (k, f2) => { k = Math.round(Number(k)); f2 = Number(f2); if (!(k >= 1 && k <= 30) || !(f2 >= 0.01 && f2 <= 2)) return null; let lo = k + 2, hi = 4000; if (N.daya(hi, k, f2) < 0.8) return null; while (lo < hi) { const m = (lo + hi) >> 1; if (N.daya(m, k, f2) >= 0.8) hi = m; else lo = m + 1; } return lo; };
   // Prediktor terbanyak yang menuju satu variabel, dibaca dari hipotesis di Kontrak
   N.prediktor = (p) => {
-    const kenal = MAS.registri.pengenal(((p.kontrak || {}).variabel || []).concat((p.instrumen || {}).konstruk || [])); const ke = new Map(); const tambah = (y, x) => { if (!ke.has(y)) ke.set(y, new Set()); ke.get(y).add(x); };
-    MAS.kontrak.hipotesis(p).forEach((h) => { const m = kenal(h.pernyataan); if (m.length < 2) return; const lewat = h.pernyataan.split(/\b(?:melalui|through|via)\b/i); if (lewat.length === 2) { const a = kenal(lewat[0]); const z = kenal(lewat[1]); if (a.length >= 2 && z.length) { const akhir = a[a.length - 1]; a.slice(0, -1).forEach((x) => { tambah(akhir, x); z.forEach((md) => tambah(md, x)); }); z.forEach((md) => tambah(akhir, md)); return; } } const y = m[m.length - 1]; m.slice(0, -1).forEach((x) => tambah(y, x)); if (/moderat|weaken|strengthen|memoderasi|(?:mem|me)?per(?:lemah|kuat)|m?elemahkan|(?:me)?nguatkan|interact/i.test(h.pernyataan)) tambah(y, m.slice(0, -1).join('×')); if (/^\W*\S.*\bmediat|memediasi/i.test(h.pernyataan) && m.length === 3) tambah(m[0], m[1]); });
+    const vk = (p.kontrak || {}).variabel || []; const pakai = vk.some((v) => v.nama) ? vk : (p.instrumen || {}).konstruk || []; const ke = new Map(); const tambah = (y, x) => { if (!ke.has(y)) ke.set(y, new Set()); ke.get(y).add(x); };
+    MAS.kontrak.jalur(p, pakai).forEach((h) => { if (h.ke == null) return; h.dari.forEach((x) => { tambah(h.ke, x); h.lewat.forEach((md) => tambah(md, x)); }); h.lewat.forEach((md) => tambah(h.ke, md)); if (h.moderator != null) { tambah(h.ke, h.moderator); tambah(h.ke, h.moderator + '×' + h.dari.join()); } });
+    if (pakai === vk) { const pr = MAS.kontrak.peran(p); const kontrol = pr.map((v, n) => (v.peran === 'kontrol' ? n : -1)).filter((n) => n >= 0); [...ke.keys()].filter((y) => pr[y].peran === 'terikat').forEach((y) => kontrol.forEach((c) => tambah(y, c))); }
     return [...ke.values()].reduce((a, s) => Math.max(a, s.size), 0);
   };
   // Ringkasan sampel: metode yang berlaku, angka terbesar, dan target setelah cadangan

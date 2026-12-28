@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.7.0)
+# MRK Academic Studio (v2.8.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.8.0**: Uji konsep di tab Ideasi (syarat per metode, jurnal, dan hibah; semua kelemahan disebut sebelum Kontrak disusun). Isian proposal BIMA Penelitian Dasar (batas kata per bagian, sitasi bernomor). Peta penelitian. Konsep awal mengikat: hipotesis dipindahkan apa adanya ke Kontrak, setiap variabel punya peran sejak awal, perubahan inti harus disetujui, dan ketidakselarasan ditandai. Pencarian sumber skala dengan Claude (atau salin-tempel) dan Bank Skala.
 - **v2.7.0**: butir skala bisa ditempel dari artikel; konstruk bisa ditandai dikembangkan untuk studi ini; tabel variabel di Kontrak tidak lagi terbelah di titik koma (kontrak lama dipulihkan sendiri).
 - **v2.6.0**: ukuran sampel di tab Instrumen memakai dua metode (akar kuadrat terbalik dan uji daya a priori setara G*Power), target dengan cadangan, dan kalimat siap pakai beserta rujukannya.
 - **v2.5.0**: versi Claude mencari langsung di Scite lewat konektor. Satu tombol menjalankan semua pertanyaan bagian yang siap; hasil disaring Scopus, dicentang sesuai kuota, lalu disetujui. Daftar pustaka diambil dari Scite, bukan disusun ulang.

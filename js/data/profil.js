@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const D = {};
-  D.VERSI = '2.7.0';
+  D.VERSI = '2.8.0';
 
   // ------------------------------------------------------------------
   // BIDANG (tag; bisa ditambah di Bank > Aturan)
@@ -231,6 +231,23 @@
       format: { kertas: 'B5 buku (15,5 x 23)', margin: [2.2, 2, 2, 2], font: 'Cambria', ukuran: 11, spasi: 1.15, footerJudul: true }
     },
 
+    // ---------------- PROPOSAL HIBAH ----------------
+    {
+      id: 'bima-dasar', jenis: 'laporan', nama: 'Proposal BIMA: Penelitian Dasar (Dosen Pemula, Fundamental)', penerbit: 'Kemdiktisaintek', induk: null, sumber: 'panduan', bawaan: true, rev: 1,
+      catatan: 'Mengikuti isian substansi panduan 2026. Cocokkan dengan panduan tahun usulan sebelum dikirim.',
+      aturan: { bahasa: 'id', formulir: true, judulMaks: 20, bagianDepan: [],
+        bab: [
+          { judul: 'RINGKASAN', sub: ['Ringkasan Penelitian'], kata: [300], batas: 300, tanpaRef: true },
+          { judul: 'KATA KUNCI', sub: ['Kata Kunci (maksimal 5, dipisah titik koma)'], kata: [12], batasItem: 5, tanpaRef: true },
+          { judul: 'PENDAHULUAN', sub: ['Latar Belakang dan Rumusan Permasalahan', 'Pendekatan Pemecahan Masalah', 'State of the Art dan Kebaruan', 'Peta Jalan Penelitian 5 Tahun'], kata: [380, 180, 290, 150], batas: 1000 },
+          { judul: 'METODE', sub: ['Rancangan, Data, dan Tahapan Penelitian (dengan diagram alir)', 'Teknik Analisis dan Indikator Capaian', 'Luaran dan Pembagian Tugas Tim'], kata: [450, 330, 220], batas: 1000 },
+          { judul: 'JADWAL PENELITIAN', sub: ['Jadwal Penelitian'], kata: [120], tanpaRef: true }
+        ],
+        bagianBelakang: ['Daftar Pustaka'], penomoran: 'huruf', labelGambar: 'Gambar {n}.', labelTabel: 'Tabel {n}.', tahapProposal: [1, 2, 3, 4, 5], referensi: { gaya: 'Vancouver' },
+        syarat: ['Target TKT 1 sampai 3 untuk penelitian dasar', 'Luaran wajib: artikel sesuai skema (Dosen Pemula: SINTA 1 sampai 4 atau internasional bereputasi; Fundamental: internasional bereputasi tiap tahun)', 'Anggaran mengikuti Standar Biaya Masukan, tanpa honorarium tim, dan biaya publikasi tidak melebihi batas skema', 'Peta jalan minimal 5 tahun menunjukkan posisi penelitian ini'] },
+      format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.15 }
+    },
+
     // ---------------- LAPORAN RISET ----------------
     {
       id: 'lap-brida-lppm', jenis: 'laporan', nama: 'Laporan akhir riset (BRIDA Kaltim & LP2M Unmul)', penerbit: 'BRIDA Prov. Kaltim', induk: null, sumber: 'templat', bawaan: true,
@@ -403,7 +420,7 @@
       { nama: 'Honorarium', maks: null }, { nama: 'Bahan habis pakai', maks: null }, { nama: 'Perjalanan', maks: null },
       { nama: 'Pengumpulan data', maks: null }, { nama: 'Analisis data', maks: null }, { nama: 'Pelaporan dan luaran', maks: null }, { nama: 'Lain-lain', maks: null }] },
     { id: 'skema-bima', nama: 'BIMA (isi batas sesuai panduan tahun berjalan)', kategori: [
-      { nama: 'Honorarium', maks: null }, { nama: 'Bahan', maks: null }, { nama: 'Pengumpulan data', maks: null },
+      { nama: 'Bahan', maks: null }, { nama: 'Pengumpulan data', maks: null },
       { nama: 'Sewa peralatan', maks: null }, { nama: 'Analisis data', maks: null }, { nama: 'Pelaporan dan luaran wajib', maks: null }, { nama: 'Luaran tambahan', maks: null }] }
   ];
 

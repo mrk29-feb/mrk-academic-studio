@@ -80,7 +80,7 @@
   if (root.MAS_ARTEFAK) document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#/"]'); if (a) { e.preventDefault(); S.ke(a.getAttribute('href')); } }); else root.addEventListener('hashchange', () => S.render());
   const NAV = [
     ['grup', 'Kerja'], ['#/beranda', 'Beranda'], ['#/baru', 'Proyek baru'], ['#/scribo', 'SCRIBO'],
-    ['grup', 'Bank'], ['#/bank/pustaka', 'Pustaka Referensi'], ['#/bank/templat', 'Templat'], ['#/bank/artikel', 'Artikel Saya'], ['#/bank/tim', 'Profil Tim'], ['#/bank/logo', 'Logo'], ['#/bank/aturan', 'Aturan'], ['#/bank/biaya', 'Harga, Biaya & Pajak'],
+    ['grup', 'Bank'], ['#/bank/pustaka', 'Pustaka Referensi'], ['#/bank/templat', 'Templat'], ['#/bank/artikel', 'Artikel Saya'], ['#/bank/skala', 'Bank Skala'], ['#/bank/tim', 'Profil Tim'], ['#/bank/logo', 'Logo'], ['#/bank/aturan', 'Aturan'], ['#/bank/biaya', 'Harga, Biaya & Pajak'],
     ['grup', 'Lainnya'], ['#/cadangan', 'Cadangan'], ['#/panduan', 'Panduan']
   ];
   S.render = async () => {

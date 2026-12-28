@@ -185,6 +185,7 @@
   // ------------------------------------------------------------------
   const inisialRapat = (g) => g.replace(/\s+/g, '');
   P.format = (r, gaya) => {
+    if (gaya === 'Vancouver') { const nm = (r.penulis || []).map((p) => `${p.family}${p.given ? ' ' + p.given.replace(/[^\p{Lu}]/gu, '') : ''}`); return `${nm.slice(0, 6).join(', ')}${nm.length > 6 ? ', et al' : ''}. ${r.judul}. ${r.jurnal}. ${r.tahun}${r.volume ? `;${r.volume}${r.isu ? `(${r.isu})` : ''}` : ''}${r.halaman ? `:${r.halaman}` : ''}.${r.doi ? ` https://doi.org/${r.doi}` : ''}`.replace(/\.\./g, '.'); }
     if (gaya === 'Emerald' && r.penulis && r.penulis[0].given) {
       const nm = r.penulis.map((p) => `${p.family}, ${inisialRapat(p.given)}`);
       const daftar = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
@@ -198,6 +199,17 @@
     let s = r.apa || '';
     if (r.doi && !/doi\.org/i.test(s)) s = s.replace(/\.?\s*$/, `. https://doi.org/${r.doi}`);
     return s;
+  };
+  // Sitasi bernomor menurut urutan kemunculan: (Smith, 2020; Lee, 2021) menjadi [1,2]; Smith (2020) menjadi Smith [1]
+  P.penomor = (pool) => {
+    const urut = []; const no = (id) => { let i = urut.indexOf(id); if (i < 0) { urut.push(id); i = urut.length - 1; } return i + 1; };
+    const ubah = (teks) => {
+      const t = String(teks || ''); const kena = []; let m; const re = /\(([^()]*?\b\d{4}[a-z]?\b[^()]*?)\)/g;
+      while ((m = re.exec(t))) { if (!/[A-Za-zÀ-ž]{2,}/.test(m[1])) continue; const ids = m[1].split(';').map((x) => P.periksa(`(${x.trim()})`, pool).dipakai); if (ids.length && ids.every((x) => x.length)) kena.push({ i: m.index, n: m[0].length, ids: [].concat(...ids), depan: '' }); }
+      let dari = 0; P.sitasiDiTeks(t).filter((s) => !s.teks.startsWith('(')).forEach((s) => { const i = t.indexOf(s.teks, dari); if (i < 0) return; dari = i + s.teks.length; const id = P.periksa(s.teks, pool).dipakai; if (id.length) kena.push({ i, n: s.teks.length, ids: id, depan: s.teks.replace(/\s*\(\d{4}[a-z]?[^)]*\)$/, ' ') }); });
+      let out = '', k = 0; kena.sort((a, b) => a.i - b.i).forEach((x) => { if (x.i < k) return; out += t.slice(k, x.i) + x.depan + '[' + [...new Set(x.ids.map(no))].sort((a, b) => a - b).join(',') + ']'; k = x.i + x.n; }); return out + t.slice(k);
+    };
+    return { ubah, daftar: () => urut.map((id, i) => `[${i + 1}] ` + P.format(pool.find((r) => r.id === id), 'Vancouver')) };
   };
   P.daftar = (kumpulan, idDipakai, gaya) => {
     const set = idDipakai ? new Set(idDipakai) : null;

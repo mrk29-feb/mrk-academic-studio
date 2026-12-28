@@ -66,9 +66,9 @@
       depan.forEach((x) => out.push(unit({ kunci: U.normal(x).replace(/\s+/g, '-'), judul: x, target: /pengantar/i.test(x) ? 300 : 400, bagianDepan: true, butuhRef: false, tahap: /pengantar/i.test(x) ? 'proposal' : 'akhir' })));
       const prop = a.tahapProposal || [1, 2, 3];
       (a.bab || []).forEach((b, i) => {
-        const n = i + 1; const bab = unit({ kunci: 'bab' + n, judul: b.judul, level: 1, tanpaDraf: true, nomorBab: n, tahap: prop.includes(n) ? 'proposal' : 'akhir' });
+        const n = i + 1; const bab = unit({ kunci: 'bab' + n, judul: b.judul, level: 1, tanpaDraf: true, nomorBab: n, batas: b.batas || 0, batasItem: b.batasItem || 0, tahap: prop.includes(n) ? 'proposal' : 'akhir' });
         out.push(bab);
-        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']), kodeRef: `S${n}.${j + 1}`, butuhRef: !/jadwal|lokasi|sistematika|profil responden|gambaran umum|cakupan data|tahapan pelaksanaan|deskripsi profil|kesimpulan|saran|rekomendasi|agenda/i.test(s) })));
+        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: b.kata ? Math.round(b.kata[j] * 0.92) : 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']), kodeRef: `S${n}.${j + 1}`, butuhRef: !b.tanpaRef && !/jadwal|lokasi|sistematika|profil responden|gambaran umum|cakupan data|tahapan pelaksanaan|deskripsi profil|kesimpulan|saran|rekomendasi|agenda/i.test(s) })));
       });
       return out;
     }
@@ -152,6 +152,10 @@
     const dipakai = new Set(); p.unit.forEach((u) => MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => dipakai.add(i)));
     const tp = PR.templat(bank.templat, p.kartu.target); const rr = tp && tp.aturan && tp.aturan.referensi;
     if (rr && rr.min && dipakai.size && (dipakai.size < rr.min || (rr.max && dipakai.size > rr.max))) { const lengkap = MAS.rujukan.unitButuh(p).every((u) => u.draf); const kurang = lengkap && dipakai.size < rr.min; t.push({ tingkat: kurang ? 'kuning' : 'abu', kode: 'jumlah-ref', pesan: `${dipakai.size} referensi terpakai; profil ${rr.min} sampai ${rr.max || '-'}.`, unit: 'Referensi', cuplikan: '', saran: kurang ? 'Lihat referensi terpilih yang belum disitasi di tiap bagian, lalu minta Claude memperluas bagian itu.' : '' }); }
+    // batas isian formulir hibah: dihitung per bagian, bukan per subbagian
+    p.unit.filter((b) => b.batas || b.batasItem).forEach((b) => { const s = p.unit.filter((u) => u.induk === b.id && u.draf); if (!s.length) return; if (b.batasItem) { const k = s.map((u) => u.draf).join(';').split(/[;,\n]/).map((x) => x.trim()).filter(Boolean).length; if (k > b.batasItem) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `${b.judul}: ${k} isian, batas ${b.batasItem}.`, unit: b.judul, cuplikan: '' }); return; } const n = s.reduce((z, u) => z + U.kataNaskah(u.draf), 0); if (n > b.batas) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `${b.judul}: ${n} kata, batas ${b.batas}. Kelebihan ${n - b.batas} kata.`, unit: b.judul, cuplikan: '', saran: 'Ringkas sebelum disalin ke formulir.' }); });
+    { const jm = tp && tp.aturan && tp.aturan.judulMaks; if (jm && U.kata(p.judul) > jm) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `Judul ${U.kata(p.judul)} kata, batas ${jm}.`, unit: 'Judul', cuplikan: p.judul }); }
+    t = t.concat(MAS.kontrak.selaras(p).map((x) => Object.assign({ unit: 'Peta penelitian' }, x)));
     return { temuan: t, dipakai: [...dipakai] };
   };
 

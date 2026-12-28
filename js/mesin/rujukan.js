@@ -110,7 +110,7 @@
 
   // ---- rencana referensi (pertanyaan terarah + Boolean query dari Claude)
   // Artikel: beberapa pertanyaan pendek per bagian (I1, I2, ...). Buku dan laporan: satu pertanyaan per subbab.
-  R.jumlahTanya = (p, u, bank) => { if (!R.artikel(p)) return 1; const k = (R.kodeUnit(p, u) || '')[0]; if (u.kunci === 'robust') return 1; const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); if (k === 'D' || (k === 'R' && !adaD)) return Math.min(6, Math.max(3, ((p.registri || {}).hipotesis || []).length)); if (k === 'R') return 2; return Math.max(3, Math.min(5, Math.ceil(R.kuota(p, u, bank) / 3))); };
+  R.jumlahTanya = (p, u, bank) => { if (!R.artikel(p)) return 1; const k = (R.kodeUnit(p, u) || '')[0]; if (u.kunci === 'robust') return 1; const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); if (k === 'D' || (k === 'R' && !adaD)) return Math.min(6, Math.max(3, ((p.registri || {}).hipotesis || []).length, Math.ceil(R.kuota(p, u, bank) / 3))); if (k === 'R') return 2; return Math.max(3, Math.min(5, Math.ceil(R.kuota(p, u, bank) / 3))); };
   // fase 'awal' = bagian yang bisa dicari sekarang; 'hasil' = hasil dan pembahasan, disusun dari temuan
   R.promptRencana = (p, bank, tim, fase) => {
     const art = R.artikel(p); const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); const tahap = (u) => /^(hasil|robust|diskusi)$/.test(u.kunci); let units = R.unitButuh(p); if (art) units = units.filter((u) => (fase === 'hasil' ? tahap(u) : !tahap(u)));

@@ -182,7 +182,7 @@
     return `<div class="kisi k2"><div class="kartu"><h3>1. Cari ide</h3><p class="kecil hanya-sambung">Claude membuat 3 sampai 5 kandidat dari Kartu Proyek dan referensi yang ada.</p><p class="kecil manual">Prompt ideasi: salin ke Project <b>${esc(MAS.prompt.PROJECT[p.jenis])}</b>. Prompt mengikuti alur Project dan meminta 3 sampai 5 kandidat.</p><div class="prompt manual">${esc(pr)}</div><button class="utama" style="margin-top:8px" data-a="salinPrompt" data-x="ideasi">Salin prompt</button></div>
       <div class="kartu manual"><h3>2. Tempel jawaban Claude</h3><textarea data-p="ideasi.jawaban" style="min-height:220px">${esc(p.ideasi.jawaban || '')}</textarea><button style="margin-top:6px" data-a="uraiIdeasi">Urai kandidat</button></div></div>
       ${(p.ideasi.kandidat || []).length ? `<div class="kartu"><h3>3. Pilih kandidat</h3>${p.ideasi.kandidat.map((k, i) => `<details ${p.ideasi.dipilih === i ? 'open' : ''}><summary>${p.ideasi.dipilih === i ? '✓ ' : ''}${esc(k.judul)}</summary><div class="pratinjau" style="white-space:pre-wrap;max-height:300px">${esc(k.isi)}</div><button class="kecil ${p.ideasi.dipilih === i ? '' : 'utama'}" data-a="pilihKandidat" data-x="${i}" style="margin:6px 0">Pilih kandidat ini</button></details>`).join('')}</div>` : ''}
-      <div class="kartu"><h3>4. Ringkasan proyek (dibawa ke semua prompt berikutnya)</h3><textarea class="teks" data-p="ringkasan" style="min-height:160px">${esc(p.ringkasan || '')}</textarea><div class="kecil">Boleh disunting. Isi ini menjadi jangkar agar semua bagian konsisten dan hipotesis tidak berubah mengikuti hasil.</div></div>`;
+      <div class="kartu"><h3>4. Ringkasan proyek (dibawa ke semua prompt berikutnya)</h3><textarea class="teks" data-p="ringkasan" style="min-height:160px">${esc(p.ringkasan || '')}</textarea><div class="kecil">Boleh disunting. Isi ini menjadi jangkar agar semua bagian konsisten dan hipotesis tidak berubah mengikuti hasil.</div></div>${S.panelUji(p)}`;
   };
   A.salinPrompt = async (el) => { const p = S.p(); S.salin(S.teksPrompt(p, el.dataset), 'Prompt disalin. Tempel ke Project ' + (MAS.prompt.PROJECT[p.jenis] || '') + '.'); };
   S.ctxPenuh = (p) => { const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(poolTulis(p), null, 70) : ''; if (p.registri.tabel.length || p.registri.nilai.length) c.registri = MAS.registri.untukPrompt(p.registri) + (MAS.instrumen.ada(p) ? '\n' + MAS.instrumen.ringkas(p) : ''); c.profil = [t.nama ? `- Nama: ${t.nama}${t.penerbit ? ' (' + t.penerbit + ')' : ''}` : '', a.batasKata ? `- Batas kata: ${a.batasKata.min} sampai ${a.batasKata.max}` : '', a.referensi ? `- Referensi: ${a.referensi.min || '-'} sampai ${a.referensi.max || '-'}` : '', a.abstrak ? `- Abstrak maksimal ${a.abstrak.batasKata || 250} kata` : '', t.catatan ? `- Catatan: ${t.catatan}` : ''].filter(Boolean).join('\n'); return c; };
@@ -193,6 +193,8 @@
     if (jenis === 'review') return MAS.prompt.review(p, profilReview(p.review), { naskah: naskahPrompt(p.review), catatan: p.review.catatan });
     if (jenis === 'kontrak') return MAS.prompt.kontrak(p, S.ctxPenuh(p));
     if (jenis === 'instrumen') { const c = S.ctxPenuh(p); c.temuan = MAS.instrumen.periksa(p).filter((t) => t.tingkat !== 'abu').map((t) => `- ${t.pesan} ${t.cuplikan}`).join('\n'); return MAS.prompt.instrumen(p, c); }
+    if (jenis === 'uji') { const c = S.ctxPenuh(p); c.templat = MAS.proyek.templat(S.bank.templat, p.kartu.target); return MAS.prompt.uji(p, c); }
+    if (jenis === 'skala') return MAS.prompt.skala(p, S.ctxPenuh(p));
     if (jenis === 'analisis') return MAS.prompt.analisis(p, S.ctxPenuh(p), ((S.ui.analisis || {})[p.id] || '').trim());
     if (jenis === 'penilaian') { const c = S.ctxPenuh(p); c.bab = p.jenis === 'buku' ? p.nilaiBab : ''; c.temuan = MAS.proyek.cekGlobal(p, S.bank).temuan.filter((t) => t.tingkat !== 'abu' && !t.dilewati && t.kode !== 'penilai').slice(0, 40).map((t) => `- [${t.unit || ''}] ${t.pesan}`).join('\n'); if (c.bab) c.pustaka = ''; return MAS.prompt.penilaian(p, c); }
     if (jenis === 'ideasi') { const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(poolTulis(p), null, 25) : ''; teks = MAS.prompt.ideasi(p, c); }
@@ -533,6 +535,7 @@
     const p = S.p(); let doc; const lat = await S.latarProyek(p);
     if (p.jenis === 'artikel' || p.jenis === 'artikel-pkm') doc = MAS.ekspor.artikel(p, S.bank, { anonim: S.ui.anonim });
     else if (p.jenis === 'buku') doc = MAS.ekspor.buku(p, S.bank, { latar: p.cover.gambar ? lat : null });
+    else if (((MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}).aturan || {}).formulir) doc = MAS.ekspor.formulir(p, S.bank);
     else doc = MAS.ekspor.laporan(p, S.bank, { latar: lat });
     MAS.ekspor.unduh(await MAS.ekspor.blob(doc), U.namaBerkas(p.judul || 'naskah') + '.docx'); S.toast('Saat dibuka di Word, pilih "Ya" untuk memperbarui daftar isi.');
   };
