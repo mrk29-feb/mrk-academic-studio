@@ -224,6 +224,10 @@
     const p0 = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null; const opsi = p0 ? { sah: MAS.rujukan.kodeSah(p0), tanya: Object.fromEntries((p0.rencanaRef || []).map((x) => [x.kode, x.pertanyaan])) } : {};
     const h = MAS.pustaka.imporScite(teks, label, el.dataset.kode || '', opsi);
     if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di teks ini.', true); return false; }
+    return S.masukkanRekaman(h, kodeDefault, pid);
+  };
+  S.masukkanRekaman = async (h, kodeDefault, pid) => {
+    const el = { dataset: { kode: kodeDefault, x: pid } };
     h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await S.labeli(true); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;
     if (p) {

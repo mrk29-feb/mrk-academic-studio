@@ -3,7 +3,7 @@
 import sys, re, zipfile, base64, itertools
 from io import BytesIO
 from playwright.sync_api import sync_playwright
-METODE = sys.argv[1] if len(sys.argv) > 1 else 'pls-sem'; BASE = 'http://localhost:8766/index.html'; galat = []; DB = {}; UNDUH = []; KIRIM = []
+METODE = sys.argv[1] if len(sys.argv) > 1 else 'pls-sem'; PAKAI_SCITE = 'scite' in sys.argv; SJR = '/home/claude/uji-sjr/scimagojr 2025.csv'; PANGGIL = []; RUSAK = {}; BASE = 'http://localhost:8766/index.html'; galat = []; DB = {}; UNDUH = []; KIRIM = []
 def cek(k, p):
     print(('OK   ' if k else 'GAGAL ') + p); galat.append(p) if not k else None
 SEM = METODE == 'pls-sem'
@@ -50,6 +50,21 @@ def sample(inp, opts):
     else: r = draf(t)
     return {'text': r, 'truncated': False}
 STUB = re.search(r"STUB = r'''(.*?)'''", open(__file__.replace('browser_contoh', 'browser_sambung')).read(), re.S).group(1)
+STUB += '''; { const lama = window.claude.use; window.claude.use = async (n) => (n === 'mcp' ? (window.PAKAI_SCITE ? { callTool: async (s, t, i) => { const r = await window.pyMcp(s, t, i || {}); if (r.galat) throw Object.assign(new Error(r.pesan || r.galat), { code: r.galat, retryable: !!r.ulang, retryAfterMs: 50 }); return { content: [], payload: r }; } } : null) : lama(n)); }'''
+APA = {}
+def pymcp(server, alat, i):
+    PANGGIL.append((server, alat, i))
+    if alat == 'manage_subscription': return {'plan': 'premium', 'limit': 250, 'remaining': 250 - len(PANGGIL), 'resets_at': '2027-01-18T00:00:00+00:00'}
+    if alat == 'bibliography': return {'format': 'apa', 'found': len(i['dois']), 'notFound': [], 'content': '\n'.join(APA[d] for d in i['dois'])}
+    n_ = len([1 for x in PANGGIL if x[1] == 'search_literature'])
+    if n_ == RUSAK.get('ke'): return {'galat': 'tool_error', 'pesan': 'monthly limit reached'}
+    if n_ == 4: return {'galat': 'server_unavailable', 'ulang': True}
+    hits = []; sedikit = n_ == 2
+    for k in range(i['limit']):
+        n = next(no); a, b2, c = NAMA[n % 26], NAMA[(n * 7 + 3) % 26], NAMA[(n * 11 + 5) % 26]; th = 2012 + n % 14; buruk = k % 5 == 4 or (sedikit and k > 0); j = 'jurnal ekonomi abal nusantara' if buruk else ['journal of business research', 'sustainability', 'current issues in tourism'][k % 3]; d = ('10.3390/su' if j == 'sustainability' else '10.1016/j.x') + str(10000 + n); jd = f'How {TOPIK[n % 8]} shape behaviour: evidence from sample {n}'
+        hits.append({'doi': d, 'title': jd, 'authors': [{'authorName': f'Ann {a}'}, {'authorName': f'Bob {b2}'}, {'authorName': f'Cy {c}'}], 'journal': j, 'year': th, 'volume': str(n), 'issue': '2', 'page': f'{n}-{n + 14}', 'abstract': 'This paper studies programs. The results show that trust raises participation. We discuss limits.', 'tally': {'supporting': 3, 'contrasting': 1, 'mentioning': 9}, 'fulltextStatus': 'excerpted', 'fulltextExcerpts': ['Trust has a significant effect on participation in public programs across regions and groups.'], **({'editorialNotices': [{'status': 'retracted', 'noticeDoi': 'x'}]} if k == 1 else {})})
+        APA[d] = f'{a}, A., {b2}, B., {c}, C., & Dvorak, D. ({th}). {jd}. *{j.title()}*, *{n}*(2), {n}-{n + 14}. https://doi.org/{d}'
+    return {'total': 5000, 'count': len(hits), 'hits': hits}
 def pydb(op, p, d):
     if op == 'get': return DB.get(p)
     if op == 'set': DB[p] = d
@@ -58,7 +73,7 @@ def pydb(op, p, d):
 with sync_playwright() as pw:
     b = pw.chromium.launch(); page = b.new_context(viewport={'width': 1400, 'height': 900}, permissions=['clipboard-read', 'clipboard-write']).new_page()
     page.on('console', lambda m: galat.append('console: ' + m.text) if m.type == 'error' and 'Failed to load' not in m.text else None); page.on('pageerror', lambda e: galat.append('pageerror: ' + str(e))); page.route('**fonts.g**', lambda r: r.abort())
-    page.expose_function('pySample', sample); page.expose_function('pyDb', pydb); page.expose_function('pyAset', lambda n: 'a1'); page.expose_function('pyUnduh', lambda n, s: UNDUH.append((n, base64.b64decode(s)))); page.add_init_script(STUB); page.goto(BASE); page.wait_for_selector('body.tersambung')
+    page.expose_function('pySample', sample); page.expose_function('pyDb', pydb); page.expose_function('pyAset', lambda n: 'a1'); page.expose_function('pyUnduh', lambda n, s: UNDUH.append((n, base64.b64decode(s)))); page.expose_function('pyMcp', pymcp); page.add_init_script(('window.PAKAI_SCITE = true;' if PAKAI_SCITE else '') + STUB); page.goto(BASE); page.wait_for_selector('body.tersambung')
     ke = lambda h: (page.evaluate('(h) => MAS_UI.ke(h)', h), page.wait_for_timeout(250)); isi = lambda: page.inner_text('#main'); q = lambda js: page.evaluate('(i) => { const p = MAS_UI.proyek.find((x) => x.id === i); const R = MAS.rujukan; const bank = MAS_UI.bank; return ' + js + ' }', pid)
     def beres(): page.wait_for_selector('#kerja-tutup:not([hidden])', timeout=20000); st = page.inner_text('#kerja-status'); 'Selesai dan sudah' in st or cek(False, 'jawaban diterapkan: ' + SEKARANG[0] + ' ' + st); page.click('#kerja-tutup')
     def minta(j, sel): SEKARANG[0] = j; page.locator(sel).first.click(); page.wait_for_timeout(80); page.click('#dialog-ya') if page.is_visible('#dialog-ya') else None; beres(); page.wait_for_timeout(150)
@@ -75,16 +90,30 @@ with sync_playwright() as pw:
             if not n: break
             page.locator('[data-a="salinBatch"]').first.click(); page.wait_for_timeout(100); pr = page.evaluate('navigator.clipboard.readText()'); PANJANG.append(len(pr)); page.evaluate("([t, i]) => MAS_UI.prosesScite(t, 'x', '', i)", [scite(pr), pid]); page.wait_for_timeout(300)
             if page.locator('[data-a="salinBatch"]').count() >= n: cek(False, 'batch tidak berkurang setelah impor'); break
+    def cari_langsung(uji=False):
+        page.locator('[data-a="cariScite"]').click(); page.wait_for_selector('#scite-setuju', timeout=20000); page.wait_for_timeout(200)
+        if uji:
+            cek('Hentikan' not in isi() and page.locator('[data-a="cariScite"]').count() == 1, 'berhenti saat kuota habis, hasil sebelumnya tersimpan'); RUSAK.clear(); page.locator('[data-a="cariScite"]').click(); page.wait_for_function("!document.querySelector('[data-a=\"cariScite\"]') && document.querySelector('#scite-setuju')", timeout=20000); page.wait_for_timeout(200)
+            d = q('p.sciteTemu.daftar'); cek(all(x['indeks']['s'] == 'scopus' and not x['tarik'] for x in d if x.get('pilih')) and any(x['tarik'] for x in d) and any(x['indeks']['s'] == 'bukan' for x in d), f"yang tercentang hanya Scopus dan tidak ditarik ({sum(1 for x in d if x.get('pilih'))} dari {len(d)})"); cek(q('Object.values(p.sciteTemu.catatan).some((x) => x.umum)'), 'versi umum dipakai otomatis bila hasil kurang'); cek('sisa' in isi().lower(), 'sisa kuota tampil'); page.screenshot(path='/tmp/s1.png', full_page=True)
+            page.locator('[data-ganti="pilihScite"]:checked').first.uncheck(); page.wait_for_timeout(100)
+        page.click('#scite-setuju'); page.wait_for_function("!document.querySelector('#scite-setuju')", timeout=20000); page.wait_for_timeout(400)
+    if PAKAI_SCITE:
+        ke('#/bank/pustaka')
+        with page.expect_file_chooser() as fc: page.click('text=Unggah daftar SCImago')
+        fc.value.set_files(SJR); page.wait_for_selector('text=SCImago 2025', timeout=30000)
     PANJANG = []; ke(f'#/proyek/{pid}/referensi'); cek(page.locator('[data-fase="hasil"]').count() == 0, 'rencana hasil belum terbuka sebelum ada tabel'); minta('rencana', 'text=Susun rencana referensi dengan Claude')
     kode = q('p.rencanaRef.map((x) => x.kode)'); cek(len(kode) == 12 and not any(k[0] in 'RD' for k in kode), f'rencana awal {kode}')
-    page.locator('[data-a="longgarkan"]').first.click(); page.wait_for_timeout(150); cek('What explains authentic signals?' in page.evaluate('navigator.clipboard.readText()') and 'versi umum' in isi(), 'Longgarkan menyalin versi umum'); page.screenshot(path='/tmp/c1.png', full_page=True)
-    cari(); cek(max(PANJANG) < 700, f'prompt Scite pendek (terpanjang {max(PANJANG)} huruf)'); st = q("R.cakupan(p, bank).map((c) => [c.u.kunci, c.kuota, c.unik, c.status])"); print('     ', st); cek(all(x[3] == ('menunggu hasil' if x[0] in ('hasil', 'robust', 'diskusi') else 'cukup') for x in st), 'cakupan: yang bisa dicari sudah cukup, sisanya menunggu hasil')
+    if PAKAI_SCITE: cek('Cari I, L dan M di Scite (12 pertanyaan)' in isi() and not page.is_visible('[data-a="salinBatch"]'), 'satu tombol untuk I, L, dan M'); RUSAK['ke'] = 7; page.screenshot(path='/tmp/s0.png'); cari_langsung(True)
+    else:
+     page.locator('[data-a="longgarkan"]').first.click(); page.wait_for_timeout(150); cek('What explains authentic signals?' in page.evaluate('navigator.clipboard.readText()') and 'versi umum' in isi(), 'Longgarkan menyalin versi umum'); page.screenshot(path='/tmp/c1.png', full_page=True)
+    if not PAKAI_SCITE: cari(); cek(max(PANJANG) < 700, f'prompt Scite pendek (terpanjang {max(PANJANG)} huruf)')
+    st = q("R.cakupan(p, bank).map((c) => [c.u.kunci, c.kuota, c.unik, c.status])"); print('     ', st); cek(all(x[3] == ('menunggu hasil' if x[0] in ('hasil', 'robust', 'diskusi') else 'cukup') for x in st), 'cakupan: yang bisa dicari sudah cukup, sisanya menunggu hasil')
     # 3) tabel analisis dan hipotesis otomatis
     ke(f'#/proyek/{pid}/registri')
     for jd, tb in TABEL.items(): page.fill('[data-ui="tempelTabel"]', tb); page.click('[data-a="tambahTabel"]'); page.wait_for_timeout(200); page.evaluate('([i, j]) => { const p = MAS_UI.proyek.find((x) => x.id === i); const t = p.registri.tabel[p.registri.tabel.length - 1]; t.judul = j; MAS_UI.simpanP(p); MAS_UI.render(); }', [pid, jd])
     page.wait_for_timeout(200); kp = q('MAS.registri.ringkasHipotesis(p.registri).map((h) => h.id + " " + h.status)'); cek(kp == (['H1 didukung', 'H2 didukung', 'H3 tidak didukung', 'H4 didukung'] if SEM else ['H1 didukung', 'H2 didukung', 'H3 tidak didukung']), f'hipotesis terhubung sendiri {kp}'); page.screenshot(path='/tmp/c2.png', full_page=True)
     # 4) referensi fase hasil
-    ke(f'#/proyek/{pid}/referensi'); minta('rencana', 'text=Susun rencana hasil dan pembahasan dengan Claude'); cek('H3 (' in KIRIM[-1] and 'tidak didukung' in KIRIM[-1], 'rencana pembahasan membawa hasil hipotesis'); kode2 = q('p.rencanaRef.map((x) => x.kode)'); cek(kode2[:12] == kode and any(k[0] == 'D' for k in kode2), f'rencana awal tetap, ditambah {kode2[12:]}'); cari(); st = q('R.cakupan(p, bank).map((c) => [c.kode, c.kuota, c.unik, c.status])'); cek(all(x[3] == 'cukup' for x in st), f'semua bagian cukup {st}'); page.screenshot(path='/tmp/c3.png', full_page=True)
+    ke(f'#/proyek/{pid}/referensi'); minta('rencana', 'text=Susun rencana hasil dan pembahasan dengan Claude'); cek('H3 (' in KIRIM[-1] and 'tidak didukung' in KIRIM[-1], 'rencana pembahasan membawa hasil hipotesis'); kode2 = q('p.rencanaRef.map((x) => x.kode)'); cek(kode2[:12] == kode and any(k[0] == 'D' for k in kode2), f'rencana awal tetap, ditambah {kode2[12:]}'); cari_langsung() if PAKAI_SCITE else cari(); st = q('R.cakupan(p, bank).map((c) => [c.kode, c.kuota, c.unik, c.status])'); cek(all(x[3] == 'cukup' for x in st), f'semua bagian cukup {st}'); page.screenshot(path='/tmp/c3.png', full_page=True)
     un = q('R.unik(p, bank)'); cek(40 <= un['unik'] <= 60, f"{un['unik']} referensi unik terpilih")
     # 5) naskah
     ke(f'#/proyek/{pid}/naskah'); units = q("MAS.proyek.unitAktif(p).filter((u) => !u.tanpaDraf && u.kunci !== 'deklarasi').map((u) => [u.id, u.kunci])")
@@ -102,5 +131,6 @@ with sync_playwright() as pw:
     dx = [x for x in UNDUH if x[0].endswith('.docx')]; cek(bool(dx), 'berkas Word terunduh')
     if dx:
         open(f'/tmp/contoh-{METODE}.docx', 'wb').write(dx[-1][1]); x = zipfile.ZipFile(BytesIO(dx[-1][1])).read('word/document.xml').decode(); tx = re.sub(r'<[^>]+>', '', x.replace('</w:p>', '\n')); ref = tx.split('References')[-1]; nr = len(re.findall(r'https://doi\.org', ref)); sit = q("(() => { const s = new Set(); const a = R.semua(p, bank); p.unit.forEach((u) => u.draf && MAS.pustaka.periksa(u.draf, a).dipakai.forEach((z) => s.add(z))); return s.size })()"); cek(nr == sit and nr >= 30, f'Daftar Pustaka {nr} entri, sama dengan sitasi unik di naskah ({sit})'); cek(('0.312' if SEM else '0.284') in tx and x.count('<w:tbl>') >= 2 and '[TABEL' not in tx and '===MULAI' not in tx, 'tabel masuk Word, tanpa sisa penanda')
+    if PAKAI_SCITE: cek({x[0] for x in PANGGIL} == {'Scite'} and all(not x[2] for x in PANGGIL if x[1] == 'manage_subscription'), 'langganan Scite hanya dibaca'); r = q("bank.pustaka.find((x) => x.sumber === 'Scite')"); cek(len(r['penulis']) == 4 and 'trust raises' in r['pernyataan'][0]['teks'] and r['jurnal'][0].isupper(), f"penulis lengkap dari daftar pustaka: {r['kunci']}, {r['jurnal']}"); print('      panggilan Scite:', len([1 for x in PANGGIL if x[1] != 'manage_subscription']))
     b.close()
 print('\nGAGAL:' if galat else '\nSEMUA LULUS', *galat, sep='\n')

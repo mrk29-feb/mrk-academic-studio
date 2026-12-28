@@ -96,7 +96,7 @@ mark{background:#fde8b0;padding:0 1px}
 .dialog p{white-space:pre-wrap;margin:0 0 12px;max-height:50vh;overflow:auto}.dialog textarea{margin-bottom:12px}
 .hanya-sambung{display:none}
 .tersambung .hanya-sambung{display:block}
-.tersambung:not(.lihat-manual) .manual{display:none!important}
+.tersambung:not(.lihat-manual) .manual,.scite:not(.lihat-manual) .salin-scite{display:none!important}
 .sisi-bawah{margin:22px 6px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
 .sisi-bawah label,.sisi-bawah .kecil{color:#c6d2de}.sisi-bawah label{font-weight:400;margin-top:10px}.sisi-bawah select{color:var(--tinta)}
 #awan.galat{color:#f3c37a}
