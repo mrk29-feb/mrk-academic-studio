@@ -47,6 +47,7 @@
   // Baris hipotesis → {id, arah, pernyataan}
   K.hipotesis = (p) => String((((p.kontrak || {}).isi || {}).hipotesis) || '').split('\n').map((b) => b.match(/^\W*(H\d+[a-z]?)\s*(?:\(\s*([+\-−≠])\s*\))?\s*[:.]\s*(.+)$/i)).filter(Boolean).map((m) => ({ id: m[1].toUpperCase(), arah: (m[2] || '≠').replace('−', '-'), pernyataan: m[3].split('|')[0].trim() }));
   K.keRegistri = (p) => { let n = 0; K.hipotesis(p).forEach((h) => { const a = p.registri.hipotesis.find((x) => x.id === h.id); if (a) { a.pernyataan = h.pernyataan; a.arah = h.arah; } else { p.registri.hipotesis.push(Object.assign({ tabel: '', baris: '', kolKoef: '', kolP: '' }, h)); n++; } }); return n; };
+  K.hubungkan = (p) => (p.registri && (p.registri.hipotesis || []).length ? MAS.registri.hubungkan(p.registri, ((p.kontrak || {}).variabel || []).concat((p.instrumen || {}).konstruk || [])) : 0);
   // Matriks: hipotesis → uji → hasil → muncul di pembahasan & simpulan
   K.matriks = (p) => {
     const cari = (re) => p.unit.filter((u) => re.test(u.kunci || '') && u.draf).map((u) => u.draf).join('\n'); const hasil = cari(/^(hasil|robust|diskusi)/) || p.unit.filter((u) => /hasil|pembahasan/i.test(u.judul) && u.draf).map((u) => u.draf).join('\n');

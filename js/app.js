@@ -65,7 +65,7 @@
 
   // Simpan tertunda
   let tundaP = null, tundaB = {};
-  S.simpanP = (p, segera) => { p = p || S.p(); if (!p) return; clearTimeout(tundaP); const f = () => St.simpanProyek(p).catch((e) => S.toast('Gagal menyimpan: ' + e.message, true)); if (segera) return f(); tundaP = setTimeout(f, 400); };
+  S.simpanP = (p, segera) => { p = p || S.p(); if (!p) return; try { MAS.kontrak.hubungkan(p); } catch (e) { console.error(e); } clearTimeout(tundaP); const f = () => St.simpanProyek(p).catch((e) => S.toast('Gagal menyimpan: ' + e.message, true)); if (segera) return f(); tundaP = setTimeout(f, 400); };
   S.simpanB = (kunci) => { clearTimeout(tundaB[kunci]); tundaB[kunci] = setTimeout(() => St.simpanBank(S.bank, kunci).catch((e) => S.toast('Gagal menyimpan bank: ' + e.message, true)), 400); };
   S.pRute = () => S.proyek.find((x) => x.id === S.rute[1]);
   S.p = () => (S._pPaksa ? S.proyek.find((x) => x.id === S._pPaksa) : S.pRute());

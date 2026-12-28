@@ -96,11 +96,11 @@
         const pilih = u.refPilih || []; const tak = pilih.filter((id) => !cs.dipakai.includes(id));
         if (pilih.length && tak.length) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });
         const kuota = MAS.rujukan.kuota(p, u, bank);
-        if (cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
+        if (kuota > 2 && cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
       }
     }
     t = t.concat(MAS.mutu.teks(p, u), MAS.mutu.cekMirip(u.draf, PR.korpusSendiri(p, bank)), (u.catatanPenilai || []).map((x) => ({ tingkat: 'kuning', kode: 'penilai', pesan: 'Penilai: ' + x, cuplikan: '' })));
-    t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri)); // semua bagian: angka berpresisi wajib ada di registri
+    t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri, p.kartu.bahasa)); // semua bagian: angka berpresisi wajib ada di registri
     const n = U.kataNaskah(u.draf);
     if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '', saran: n < u.target * 0.75 ? 'Pakai tombol "Salin prompt perluas" di atas draf.' : '' });
     const tg = MAS.registri.dirujuk(p.registri, u.draf); const belum = tg.filter((x) => x.ada && !x.terisi); const hilang = tg.filter((x) => !x.ada);
@@ -151,7 +151,7 @@
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
     const dipakai = new Set(); p.unit.forEach((u) => MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => dipakai.add(i)));
     const tp = PR.templat(bank.templat, p.kartu.target); const rr = tp && tp.aturan && tp.aturan.referensi;
-    if (rr && rr.min && dipakai.size && (dipakai.size < rr.min || (rr.max && dipakai.size > rr.max))) t.push({ tingkat: 'abu', kode: 'jumlah-ref', pesan: `${dipakai.size} referensi terpakai; profil ${rr.min} sampai ${rr.max || '-'}.`, unit: 'Referensi', cuplikan: '' });
+    if (rr && rr.min && dipakai.size && (dipakai.size < rr.min || (rr.max && dipakai.size > rr.max))) { const lengkap = MAS.rujukan.unitButuh(p).every((u) => u.draf); const kurang = lengkap && dipakai.size < rr.min; t.push({ tingkat: kurang ? 'kuning' : 'abu', kode: 'jumlah-ref', pesan: `${dipakai.size} referensi terpakai; profil ${rr.min} sampai ${rr.max || '-'}.`, unit: 'Referensi', cuplikan: '', saran: kurang ? 'Lihat referensi terpilih yang belum disitasi di tiap bagian, lalu minta Claude memperluas bagian itu.' : '' }); }
     return { temuan: t, dipakai: [...dipakai] };
   };
 

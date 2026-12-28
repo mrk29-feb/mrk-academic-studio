@@ -118,7 +118,7 @@
     m.querySelectorAll('[data-a="salinPrompt"],[data-a="salinRencana"],[data-a="salinReview"]').forEach((b) => {
       const j = b.dataset.a === 'salinRencana' ? 'rencana' : b.dataset.a === 'salinReview' ? 'review' : b.dataset.x; if (!LABEL[j]) return;
       const n = document.createElement('button'); Object.assign(n.dataset, b.dataset, { a: 'kerjakan', asal: b.dataset.a }); const kr = b.textContent.match(/\((kurang [^)]+|\d+ temuan)\)/);
-      let lb = LABEL[j]; if (j === 'draf') { const u = (S.p() || { unit: [] }).unit.find((x) => x.id === b.dataset.u); if (u && u.draf) lb = 'Tulis ulang dengan Claude'; } if (j === 'instrumen' && MAS.instrumen.ada(S.p() || {})) lb = 'Perbaiki instrumen dengan Claude'; n.textContent = lb + (kr ? ` (${kr[1]})` : '');
+      let lb = LABEL[j]; if (j === 'draf') { const u = (S.p() || { unit: [] }).unit.find((x) => x.id === b.dataset.u); if (u && u.draf) lb = 'Tulis ulang dengan Claude'; } if (j === 'rencana' && b.dataset.fase === 'hasil') lb = 'Susun rencana hasil dan pembahasan dengan Claude'; if (j === 'instrumen' && MAS.instrumen.ada(S.p() || {})) lb = 'Perbaiki instrumen dengan Claude'; n.textContent = lb + (kr ? ` (${kr[1]})` : '');
       n.className = lb === 'Tulis ulang dengan Claude' ? '' : (b.classList.contains('aksen') ? 'aksen' : 'utama'); b.before(n); b.classList.remove('utama', 'aksen'); b.classList.add('manual'); if (b.parentElement.classList.contains('kartu')) n.style.margin = '8px 8px 0 0';
     });
   };

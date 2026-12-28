@@ -45,6 +45,7 @@
   // ------------------------------------------------------------------
   // Ekstrak sitasi di teks: kembalikan [{nama, tahun, akhiran, teks}]
   // ------------------------------------------------------------------
+  const BUKAN_NAMA = /^(January|February|March|April|May|June|July|August|September|October|November|December|Januari|Februari|Maret|Mei|Juni|Juli|Agustus|Oktober|Desember|Table|Tabel|Figure|Gambar|Section|Model|Panel|Appendix|Equation|Version|Stata|SmartPLS|SPSS|EViews|Hypothesis|Hipotesis|H\d+)\b/;
   P.sitasiDiTeks = (teks) => {
     const out = []; const t = String(teks || '');
     const reKurung = /\(([^()]*?\b\d{4}[a-z]?\b[^()]*?)\)/g; let m;
@@ -54,13 +55,14 @@
       isi.split(';').forEach((bag) => {
         const b = bag.replace(/^\s*(e\.g\.,?|see|cf\.|lihat|misalnya)\s*/i, '').trim();
         const mn = b.match(/^([A-ZÀ-Ž][\p{L}'’-]+(?:\s(?:de|van|der|von|da|del)\s[\p{L}'’-]+)?)/u);
-        if (!mn) return;
+        if (!mn || BUKAN_NAMA.test(b)) return; const utuh = (b.match(/^(.+?)(?=,?\s*(?:et al\.?|\d{4}|n\.d\.)|,\s|\s&|\sand\s|\sdan\s)/) || [])[1] || mn[1];
         const thn = b.match(/\b(\d{4})([a-z])?\b/g) || [];
-        thn.forEach((y) => { const mm = y.match(/(\d{4})([a-z])?/); out.push({ nama: mn[1], tahun: mm[1], akhiran: mm[2] || '', teks: '(' + isi + ')' }); });
+        thn.forEach((y) => { const mm = y.match(/(\d{4})([a-z])?/); out.push({ nama: mn[1], calon: [mn[1], utuh.trim()], tahun: mm[1], akhiran: mm[2] || '', teks: '(' + isi + ')' }); });
       });
     }
-    const reNarasi = /([A-ZÀ-Ž][\p{L}'’-]+)(?:\s(?:et al\.|and|&|dan|dkk\.)\s?(?:[A-ZÀ-Ž][\p{L}'’-]+)?)?\s\((\d{4})([a-z])?\)/gu;
-    while ((m = reNarasi.exec(t))) out.push({ nama: m[1], tahun: m[2], akhiran: m[3] || '', teks: m[0] });
+    // Narasi: "Smith (2020)", "Smith and Lee (2020)", "Hair, Risher, Sarstedt, and Ringle (2019)", "World Bank (2020)"
+    const NM = "[A-ZÀ-Ž][\\p{L}'’-]+(?:\\s(?:de|van|der|von|da|del|bin|al)(?=\\s))*(?:\\s[A-ZÀ-Ž][\\p{L}'’-]+)*"; const reNarasi = new RegExp(`(${NM}(?:,\\s${NM})*)(?:,?\\s(?:and|&|dan)\\s(${NM}))?(?:,?\\s(?:et al\\.?|dkk\\.?|and colleagues))?(?:[’']s?)?\\s\\((\\d{4})([a-z])?(?:,\\s*(?:pp?|hlm)\\.[^)]*)?\\)`, 'gu');
+    while ((m = reNarasi.exec(t))) { const a = m[1].split(/,\s/).map((x) => x.replace(/[’']s$/, '').trim()); const cl = []; a.forEach((x) => { cl.push(x); const w = x.split(' '); if (w.length > 1) { cl.push(w[w.length - 1]); cl.push(w.slice(1).join(' ')); } }); const akhir = a[a.length - 1].split(' ').pop(); out.push({ nama: a.length > 1 ? a[0] : akhir, calon: [...new Set(cl)], tahun: m[3], akhiran: m[4] || '', teks: m[0] }); }
     return out;
   };
 
@@ -120,7 +122,7 @@
       if (diRef) continue;
       const sit = P.sitasiDiTeks(x);
       sit.forEach((s) => {
-        const id = idxSitasi[nama(s.nama) + s.tahun + s.akhiran] || idxSitasi[nama(s.nama) + s.tahun];
+        const id = [s.nama].concat(s.calon || []).map((z) => idxSitasi[nama(z) + s.tahun + s.akhiran] || idxSitasi[nama(z) + s.tahun]).find(Boolean);
         const r = id && peta.get(id); if (!r) return;
         r.pernyataan = r.pernyataan || [];
         if (r.pernyataan.filter((p) => p.kode === (kode || kodeDefault || '-')).length < 4 && !r.pernyataan.some((p) => p.teks === x.slice(0, 420))) { r.pernyataan.push({ kode: kode || kodeDefault || '-', teks: x.slice(0, 420) }); jumlahPernyataan++; }
@@ -170,8 +172,7 @@
     });
     const dipakai = new Set();
     sit.forEach((s) => {
-      const k = nama(s.nama) + s.tahun;
-      const r = idx[k + s.akhiran] || idx[k];
+      const r = [s.nama].concat(s.calon || []).map((z) => nama(z) + s.tahun).map((k) => idx[k + s.akhiran] || idx[k]).find(Boolean);
       if (!r) { temuan.push({ tingkat: 'merah', kode: 'sitasi-luar', pesan: `Sitasi "${s.nama}, ${s.tahun}${s.akhiran}" tidak ada di kumpulan referensi proyek.`, cuplikan: s.teks, saran: 'Tambahkan ke kumpulan (bila memang dari Scite) atau ganti sitasinya.' }); return; }
       dipakai.add(r.id);
       if ((r.akhiran || '') !== s.akhiran) temuan.push({ tingkat: 'kuning', kode: 'akhiran', pesan: `Akhiran tahun tidak cocok: tertulis ${s.tahun}${s.akhiran}, seharusnya ${s.tahun}${r.akhiran || ''}.`, cuplikan: s.teks, saran: `Ganti menjadi ${r.kunci}.` });

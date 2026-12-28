@@ -36,8 +36,10 @@
     if (p.jenis === 'artikel' || p.jenis === 'artikel-pkm') {
       const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const rr = (t.aturan || {}).referensi || {};
       const total = rr.min && rr.max ? Math.round((rr.min + rr.max) / 2) : (rr.min || 30);
-      const sum = butuh.reduce((s, x) => s + (x.target || 500), 0) || 1;
-      return Math.max(2, Math.round(total * (u.target || 500) / sum));
+      // Porsi per kode: pendahuluan dan telaah pustaka memuat sebagian besar rujukan, hasil hanya ambang uji.
+      const kd = (x) => (R.kodeUnit(p, x) || '')[0]; const adaD = butuh.some((x) => kd(x) === 'D'); const adaL = butuh.some((x) => kd(x) === 'L'); const bobot = { I: adaL ? 10 : 18, L: 16, M: 8, R: adaD ? 3 : 11, D: adaL ? 8 : 14 };
+      const kods = [...new Set(butuh.map(kd))]; const sumB = kods.reduce((s, k) => s + (bobot[k] || 5), 0) || 1; const se = butuh.filter((x) => kd(x) === kd(u)); const sumT = se.reduce((s, x) => s + (x.target || 500), 0) || 1;
+      return Math.max(1, Math.round(total * (bobot[kd(u)] || 5) / sumB * (se.length > 1 ? (u.target || 500) / sumT : 1)));
     }
     return Number(p.kartu.refPerSub) || 4;
   };
@@ -76,49 +78,83 @@
   // Referensi proyek yang belum terhubung ke bagian mana pun, beserta bagian yang paling cocok
   R.belumTerhubung = (p, bank) => {
     const un = R.unitButuh(p); if (!un.length) return []; const sah = un.map((u) => R.kodeUnit(p, u)); const a = R.pool(p, bank).filter((r) => !R.kodeRef(p, r).some((k) => sah.some((s) => R.cocokKode(k, s)))); if (!a.length) return [];
-    const nilai = new Map(a.map((r) => [r.id, []])); un.forEach((u) => { const it = (p.rencanaRef || []).find((x) => x.kode === R.kodeUnit(p, u)); const q = [it ? it.pertanyaan + ' ' + it.boolean.replace(/AND|OR|NOT|[()"*]/g, ' ') : '', u.outline].join(' ').trim() || u.judul; const h = MAS.pustaka.saran(a, q, [], a.length); const maks = h.length ? h[0].skor : 1; h.forEach((x) => nilai.get(x.r.id).push({ kode: R.kodeUnit(p, u), skor: x.skor / Math.sqrt(maks) })); });
+    const nilai = new Map(a.map((r) => [r.id, []])); un.forEach((u) => { const q = [R.itemUnit(p, u).map((it) => it.pertanyaan + ' ' + it.boolean.replace(/AND|OR|NOT|[()"*]/g, ' ')).join(' '), u.outline].join(' ').trim() || u.judul; const h = MAS.pustaka.saran(a, q, [], a.length); const maks = h.length ? h[0].skor : 1; h.forEach((x) => nilai.get(x.r.id).push({ kode: R.kodeUnit(p, u), skor: x.skor / Math.sqrt(maks) })); });
     return a.map((r) => { const s = nilai.get(r.id).sort((x, y) => y.skor - x.skor)[0]; return { r, kode: s ? s.kode : '' }; });
+  };
+
+  // ---- fase: bagian hasil dan pembahasan dicari setelah tabel ada di Registri
+  R.itemUnit = (p, u) => { const k = R.kodeUnit(p, u); return (p.rencanaRef || []).filter((x) => R.cocokKode(x.kode, k)); };
+  R.adaHasil = (p) => !!p.hasilSiap || ((p.registri || {}).tabel || []).some((t) => t.baris && t.baris.length > 1 && t.jenis !== 'dataset' && !/^constructs, items|descriptive|deskriptif|definition|definisi|operasional/i.test(t.judul || ''));
+  R.menungguHasil = (p, u) => R.artikel(p) && /^(hasil|robust|diskusi)$/.test(u.kunci) && !R.adaHasil(p);
+
+  // Satu referensi hanya dihitung untuk satu bagian (pencocokan berkapasitas), supaya jumlahnya sama dengan entri unik di Daftar Pustaka
+  R.bagiUnik = (p, bank) => {
+    const pool = R.pool(p, bank); const un = R.unitButuh(p).map((u) => ({ id: u.id, kode: R.kodeUnit(p, u), kuota: R.kuota(p, u, bank), isi: [] }));
+    const bisa = new Map(pool.map((r) => [r.id, un.filter((x) => R.kodeRef(p, r).some((k) => R.cocokKode(k, x.kode)))]));
+    const tempatkan = (id, lihat) => { for (const x of bisa.get(id) || []) { if (lihat.has(x)) continue; lihat.add(x); if (x.isi.length < x.kuota) { x.isi.push(id); return true; } for (let i = 0; i < x.isi.length; i++) { const lama = x.isi[i]; if (tempatkan(lama, lihat)) { x.isi[x.isi.indexOf(lama)] = id; return true; } } } return false; };
+    let lebih = 0; pool.forEach((r) => { if (bisa.get(r.id).length && !tempatkan(r.id, new Set())) lebih++; });
+    return { per: new Map(un.map((x) => [x.id, x.isi.length])), lebih, total: un.reduce((s, x) => s + x.isi.length, 0) + lebih, kuota: un.reduce((s, x) => s + x.kuota, 0) };
   };
 
   // ---- peta cakupan
   R.cakupan = (p, bank) => {
-    const pool = R.pool(p, bank); const semua = R.semua(p, bank);
+    const pool = R.pool(p, bank); const semua = R.semua(p, bank); const bagi = R.bagiUnik(p, bank);
     return R.unitButuh(p).map((u) => {
       const kode = R.kodeUnit(p, u); const tersedia = pool.filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode))).length;
-      const dipakai = u.draf ? MAS.pustaka.periksa(u.draf, semua).dipakai.length : 0; const tersaring = semua.filter((r) => !pool.includes(r) && R.kodeRef(p, r).some((k) => R.cocokKode(k, kode))).length; const kuota = R.kuota(p, u, bank);
-      return { u, kode, kuota, tersedia, tersaring, dipilih: (u.refPilih || []).filter((id) => pool.some((r) => r.id === id)).length, dipakai, status: tersedia >= kuota ? 'cukup' : (tersedia ? 'kurang' : 'kosong') };
+      const dipakai = u.draf ? MAS.pustaka.periksa(u.draf, semua).dipakai.length : 0; const tersaring = semua.filter((r) => !pool.includes(r) && R.kodeRef(p, r).some((k) => R.cocokKode(k, kode))).length; const kuota = R.kuota(p, u, bank); const unik = bagi.per.get(u.id) || 0; const tunggu = R.menungguHasil(p, u);
+      return { u, kode, kuota, tersedia, unik, tunggu, tersaring, dipilih: (u.refPilih || []).filter((id) => pool.some((r) => r.id === id)).length, dipakai, status: unik >= kuota ? 'cukup' : tunggu ? 'menunggu hasil' : (tersedia ? 'kurang' : 'kosong') };
     });
   };
 
   R.namaUnit = (p, u) => { const ind = u.induk && p.unit.find((x) => x.id === u.induk); return ind ? `Bab ${u.nomorBab || ''} ${ind.judul}: ${u.judul}` : u.judul; };
 
   // ---- rencana referensi (pertanyaan terarah + Boolean query dari Claude)
-  R.promptRencana = (p, bank, tim) => {
-    const units = R.unitButuh(p);
-    const daftar = units.map((u) => `### ${R.kodeUnit(p, u)} | ${R.namaUnit(p, u)}${u.outline ? '\n' + u.outline.slice(0, 300) : ''}`).join('\n');
-    const isi = units.slice(0, 2).map((u) => `### ${R.kodeUnit(p, u)}\nPertanyaan: <satu pertanyaan terarah berbahasa Inggris untuk Scite Assistant>\nBoolean: <Boolean query untuk Scite/ScienceDirect>`).join('\n') + '\n...';
-    return `MODE DASHBOARD | MRK Academic Studio | Project: ${MAS.prompt.PROJECT[p.jenis] || ''}\nTugas: Susun rencana pencarian referensi Scite, SATU kebutuhan per bagian di bawah (pakai kodenya persis).\n\n${MAS.prompt.kartu(p, tim)}\n${p.ringkasan ? '\nRINGKASAN PROYEK (dikunci)\n' + p.ringkasan + '\n' : ''}\nBAGIAN YANG BUTUH REFERENSI\n${daftar}\n\nKETENTUAN\n- Pertanyaan harus spesifik pada klaim yang akan didukung di bagian itu, bukan topik umum.\n- Boolean query memakai AND/OR, tanda kutip untuk frasa, dan wildcard (*) bila perlu.\n- Jangan menyebut judul artikel atau penulis tertentu.\n\nFORMAT JAWABAN\nTulis seluruh jawaban di antara dua penanda berikut, tanpa teks lain di luar penanda:\n${U.MULAI}\n${isi}\n${U.SELESAI}\n`;
+  // Artikel: beberapa pertanyaan pendek per bagian (I1, I2, ...). Buku dan laporan: satu pertanyaan per subbab.
+  R.jumlahTanya = (p, u, bank) => { if (!R.artikel(p)) return 1; const k = (R.kodeUnit(p, u) || '')[0]; if (u.kunci === 'robust') return 1; const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); if (k === 'D' || (k === 'R' && !adaD)) return Math.min(6, Math.max(3, ((p.registri || {}).hipotesis || []).length)); if (k === 'R') return 2; return Math.max(3, Math.min(5, Math.ceil(R.kuota(p, u, bank) / 3))); };
+  // fase 'awal' = bagian yang bisa dicari sekarang; 'hasil' = hasil dan pembahasan, disusun dari temuan
+  R.promptRencana = (p, bank, tim, fase) => {
+    const art = R.artikel(p); const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); const tahap = (u) => /^(hasil|robust|diskusi)$/.test(u.kunci); let units = R.unitButuh(p); if (art) units = units.filter((u) => (fase === 'hasil' ? tahap(u) : !tahap(u)));
+    const awal = {}; const nomor = units.map((u) => { const k = R.kodeUnit(p, u); const n = R.jumlahTanya(p, u, bank); if (!art) return { u, k: [k] }; const m = awal[k] || 0; awal[k] = m + n; return { u, k: Array.from({ length: n }, (_, i) => k + (m + i + 1)) }; });
+    const daftar = nomor.map(({ u, k }) => `- ${k.join(', ')} | ${R.namaUnit(p, u)}${u.outline ? '\n' + u.outline.slice(0, 300) : ''}`).join('\n');
+    const hip = fase === 'hasil' ? MAS.registri.ringkasHipotesis(p.registri).filter((h) => h.pernyataan) : [];
+    const temuan = hip.length ? '\nHASIL HIPOTESIS (dari Registri)\n' + hip.map((h) => `- ${h.id} (${h.arah}): ${h.pernyataan} => ${h.status}${h.koef != null && !isNaN(h.koef) ? `, koefisien ${h.koef}` : ''}${h.p != null && !isNaN(h.p) ? `, p ${h.p}` : ''}`).join('\n') + '\n' : '';
+    const contoh = nomor.length ? nomor[0].k.slice(0, 2).concat(nomor[1] ? nomor[1].k[0] : []).slice(0, 3) : ['I1'];
+    const isi = contoh.map((k) => `### ${k}\nPertanyaan: <pertanyaan pendek berbahasa Inggris>\nLebih umum: <versi yang lebih luas>\nBoolean: <Boolean query>`).join('\n') + '\n...';
+    return `MODE DASHBOARD | MRK Academic Studio | Project: ${MAS.prompt.PROJECT[p.jenis] || ''}\nTugas: Susun rencana pencarian referensi untuk Scite Assistant. Pakai kode di bawah persis, satu pertanyaan per kode.\n\n${MAS.prompt.kartu(p, tim)}\n${p.ringkasan ? '\nRINGKASAN PROYEK (dikunci)\n' + p.ringkasan + '\n' : ''}${temuan}\nBAGIAN DAN KODENYA\n${daftar}\n\nKETENTUAN\n- Setiap pertanyaan PENDEK: paling banyak 16 kata, satu hubungan atau satu konsep saja. Jangan menumpuk syarat konteks, negara, metode, dan teori dalam satu pertanyaan; Scite gagal menemukan sumber bila syaratnya bertumpuk.\n${art ? '- Dalam satu bagian, urutkan dari yang umum ke yang khusus, dan jangan ada dua pertanyaan yang akan menghasilkan artikel yang sama.\n' : ''}- "Lebih umum" adalah versi cadangan: konteks sempit dibuang dan istilah diganti istilah yang lazim di literatur, paling banyak 12 kata.\n- Boolean query paling banyak dua atau tiga kelompok konsep, memakai AND/OR, tanda kutip untuk frasa, dan wildcard (*) bila perlu.\n- Jangan menyebut judul artikel atau penulis tertentu.\n${fase === 'hasil' ? `${adaD ? '- Kode R: acuan ambang uji atau cara membaca hasil metode ini.\n' : ''}- Kode ${adaD ? 'D' : 'R'}: satu pertanyaan per hipotesis. Untuk yang didukung, cari studi yang sejalan dan mekanismenya. Untuk yang TIDAK didukung, cari studi yang juga menemukan pengaruh lemah, nihil, atau berlawanan, beserta penjelasannya.\n` : ''}\nFORMAT JAWABAN\nTulis seluruh jawaban di antara dua penanda berikut, tanpa teks lain di luar penanda:\n${U.MULAI}\n${isi}\n${U.SELESAI}\n`;
   };
   R.uraiRencana = (teks, p) => {
     const t = U.bacaJawaban(teks).teks; const out = []; let kini = null;
     t.split('\n').forEach((b) => {
-      const m = b.match(/^#{2,4}\s*([A-Z]\d*(?:\.\d+)?)\b/);
-      if (m) { kini = { kode: m[1], pertanyaan: '', boolean: '', status: 'belum' }; out.push(kini); return; }
-      if (!kini) return; const q = b.match(/^\s*(Pertanyaan|Question)\s*:\s*(.+)$/i); const bo = b.match(/^\s*Boolean\s*:\s*(.+)$/i);
-      if (q) kini.pertanyaan = q[2].trim(); else if (bo) kini.boolean = bo[1].trim().replace(/^`|`$/g, '');
+      const m = b.match(/^#{2,4}\s*\**([A-Z]\d*(?:\.\d+)?)\b/);
+      if (m) { kini = { kode: m[1], pertanyaan: '', umum: '', boolean: '', status: 'belum' }; out.push(kini); return; }
+      if (!kini) return; const x = b.replace(/\*\*/g, ''); const q = x.match(/^\s*(?:Pertanyaan|Question)\s*:\s*(.+)$/i); const um = x.match(/^\s*(?:Lebih umum|Umum|Broader)\s*:\s*(.+)$/i); const bo = b.match(/^\s*\**Boolean\**\s*:\s*(.+)$/i);
+      if (q) kini.pertanyaan = q[1].trim(); else if (um) kini.umum = um[1].trim(); else if (bo) kini.boolean = bo[1].trim().replace(/^`|`$/g, '');
     });
     const lama = p.rencanaRef || [];
-    return out.filter((x) => x.pertanyaan || x.boolean).map((x) => { const l = lama.find((y) => y.kode === x.kode); return Object.assign(x, l ? { status: l.status } : {}); });
+    return out.filter((x) => x.pertanyaan || x.boolean).map((x) => { const l = lama.find((y) => y.kode === x.kode && (!R.artikel(p) || y.pertanyaan === x.pertanyaan)); return Object.assign(x, l ? { status: l.status } : {}); });
   };
+  // Rencana baru hanya mengganti baris untuk bagian yang ada di jawaban; bagian lain tetap
+  R.gabungRencana = (p, baru) => {
+    const un = R.unitButuh(p).map((u) => R.kodeUnit(p, u)); const milik = (k) => un.find((s) => R.cocokKode(k, s)) || k; const kena = new Set(baru.map((x) => milik(x.kode))); const urut = (k) => { const i = un.indexOf(milik(k)); return i < 0 ? 999 : i; };
+    p.rencanaRef = (p.rencanaRef || []).filter((x) => !kena.has(milik(x.kode))).concat(baru).map((x, i) => [x, i]).sort((a, b) => urut(a[0].kode) - urut(b[0].kode) || a[1] - b[1]).map((x) => x[0]); return p.rencanaRef;
+  };
+  // Versi longgar: dari rencana bila ada; rencana lama diturunkan dari dua konsep pertama Boolean query
+  R.umum = (x) => {
+    if (x.umum) return x.umum; const kl = String(x.boolean || '').split(/\s+AND\s+/).map((g) => (g.split(/\s+OR\s+/)[0] || '').replace(/[()"]/g, '').replace(/\*/g, '').trim()).filter(Boolean).slice(0, 2);
+    if (kl.length) return `What does research find about ${kl.join(' and ')}?`; return String(x.pertanyaan || '').split(/[,;:]|\s(?:and how|and whether|especially|particularly|in the context of|among)\s/)[0].trim().replace(/\??$/, '?');
+  };
+  R.tanya = (x) => (x.longgar ? R.umum(x) : x.pertanyaan || R.umum(x));
   R.kandidatGlobal = (p, item, bank) => MAS.pustaka.saran((bank.pustaka || []).filter((r) => MAS.indeks.boleh(p, r, bank)), item.pertanyaan + ' ' + item.boolean.replace(/AND|OR|NOT|[()"*]/g, ' '), p.pustaka, 10).filter((x) => x.skor >= 4).map((x) => x.r);
-  const SCOPUS = ' Use only articles published in journals indexed in Scopus; any quartile from Q1 to Q4 is acceptable. Do not use preprints or national and local journals that are not indexed in Scopus.';
   // jurnal Scopus (Q1 sampai Q4) yang sudah terbukti ada di pustaka dan paling dekat topiknya: titik awal, bukan pembatas
   R.jurnalSaran = (kueri, bank, n) => { const a = (bank.pustaka || []).filter((r) => MAS.indeks.status(r) === 'scopus' && (r.indeks || {}).jenis !== 'p'); const skor = new Map(); MAS.pustaka.saran(a, kueri, [], 80).forEach((x) => { const j = ((r) => (r.indeks || {}).judul || r.jurnal)(x.r).replace(/\s*\([^)]*\)\s*$/, ''); if (j) skor.set(j, (skor.get(j) || 0) + x.skor); }); const urut = [...skor.entries()].sort((x, y) => y[1] - x[1]); return urut.filter((x) => x[1] >= urut[0][1] * 0.35).slice(0, n || 12).map((x) => x[0]); };
-  const kalimatJurnal = (j) => (j.length >= 3 ? ` Journals such as ${j.join('; ')} are good starting points, but do not limit the search to them.` : '');
-  R.promptBatch = (items, scopus, bank) => `Please answer each of the following questions separately, citing peer-reviewed sources.${scopus ? SCOPUS + (bank ? kalimatJurnal(R.jurnalSaran(items.map((x) => x.pertanyaan + ' ' + x.boolean).join(' '), bank)) : '') : ''}\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nAfter all answers, give one combined list headed "References:" in APA 7th style, each entry with its DOI.\n\n${items.map((x) => `${x.kode}. ${x.pertanyaan}`).join('\n')}`;
-  R.promptSusulan = (p, u, bank) => {
-    const kode = R.kodeUnit(p, u); const it = (p.rencanaRef || []).find((x) => x.kode === kode); const ada = R.kandidat(p, u, bank).terpetakan; const semua = R.semua(p, bank).filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode)));
-    return `${kode}. ${it && it.pertanyaan ? it.pertanyaan : 'Find peer-reviewed evidence for: ' + u.judul + (u.outline ? ' (' + u.outline.replace(/\n/g, '; ').slice(0, 200) + ')' : '')}\nI need ${Math.max(1, R.kuota(p, u, bank) - ada.length)} additional sources that are NOT in this list: ${semua.map((r) => r.kunci).join('; ') || '-'}.${p.jenis === 'artikel' && p.kartu.saringScopus !== false ? SCOPUS + kalimatJurnal(R.jurnalSaran([it ? it.pertanyaan + ' ' + it.boolean : '', u.judul, u.outline, p.judul].join(' '), bank)) : ''}\nStart the answer with the code "${kode}." and finish with a "References:" list in APA 7th style with DOIs.${it && it.boolean ? '\nBoolean query (for database search): ' + it.boolean : ''}`;
+  // Prompt Scite sengaja pendek dan tanpa syarat indeks: syarat panjang membuat Scite tidak menemukan sumber. Penyaringan Scopus terjadi saat impor.
+  const EKOR = (k) => `Start the answer with "${k}." and end with a "References:" list in APA 7th style with DOIs.`;
+  R.promptSatu = (x) => `${x.kode}. ${R.tanya(x)}\n${EKOR(x.kode)}`;
+  R.promptBatch = (items) => (items.length === 1 ? R.promptSatu(items[0]) : `Answer each question separately with peer-reviewed sources.\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nEnd with one combined "References:" list in APA 7th style with DOIs.\n\n${items.map((x) => `${x.kode}. ${R.tanya(x)}`).join('\n')}`);
+  // Pertanyaan susulan: yang belum dicari dulu, lalu versi umum dari yang sudah, bergiliran tiap kali disalin
+  R.promptSusulan = (p, u, ke) => {
+    const it = R.itemUnit(p, u); const kode = R.kodeUnit(p, u); const a = it.filter((x) => x.status !== 'diimpor').map((x) => ({ kode: x.kode, pertanyaan: R.tanya(x) })).concat(it.filter((x) => !x.longgar).map((x) => ({ kode: x.kode, pertanyaan: R.umum(x) })));
+    if (!a.length) a.push({ kode, pertanyaan: `What are the key peer-reviewed studies on ${(p.kartu.topik || p.judul || u.judul).split(/[:.]/)[0].slice(0, 90)}?` }); return R.promptSatu(a[(ke || 0) % a.length]);
   };
 
   // ---- referensi terpilih untuk prompt draf (pernyataan Scite yang kodenya cocok didahulukan)

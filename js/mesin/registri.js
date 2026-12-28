@@ -77,15 +77,23 @@
   // ------------------------------------------------------------------
   // CEK TAFSIRAN: angka & klaim di teks Claude vs registri
   // ------------------------------------------------------------------
-  const RE_TIDAK = /tidak\s+(berpengaruh\s+)?signifikan|not\s+(statistically\s+)?significant|insignificant|non-?significant|tidak\s+bermakna/i;
+  const RE_TIDAK = /\b(?:tidak|belum|bukan|tanpa)\b[^.;,]{0,45}?(?:signifikan|bermakna)|\b(?:no|not|nor|neither|never|without|cannot|fail(?:s|ed)? to|lacks?|lacked)\b[^.;,]{0,45}?significan(?:t|ce|tly)|n[’']t\b[^.;,]{0,40}?significan|insignifican|non-?significan/i;
+  // Angka baku yang memang tidak ada di tabel hasil: ambang uji dan taraf signifikansi
+  const BAKU = new Set([0.001, 0.005, 0.01, 0.02, 0.05, 0.08, 0.1, 0.15, 0.19, 0.2, 0.25, 0.33, 0.35, 0.4, 0.5, 0.6, 0.67, 0.7, 0.708, 0.75, 0.8, 0.85, 0.9, 0.95, 1.28, 1.64, 1.645, 1.65, 1.96, 2.33, 2.57, 2.576, 2.58, 3.3, 3.33]);
+  const RE_AMBANG = /[<>≤≥]\s*$|\b(?:below|above|under|over|exceed\w*|surpass\w*|threshold\w*|cut-?offs?|criteri\w+|benchmark\w*|at least|at most|minimum|maximum|recommended|less than|greater than|lower than|higher than|more than|suggested|acceptable|liberal|conservative|stricter|di bawah|di atas|melebihi|minimal|maksimal|ambang|batas|kriteria|kurang dari|lebih dari|disarankan|significance level|level of|taraf)\b[^.;]{0,55}$/i;
+  R.angkaBaku = (kal, a) => { const v = Math.abs(a.v); if (!BAKU.has(v)) return false; const s = kal.slice(0, a.idx); const e = kal.slice(a.idx + a.s.length, a.idx + a.s.length + 32); return RE_AMBANG.test(s) || /^\s*(?:%\s*)?(?:\([^)]*\)\s*)?(?:significance\s+)?(?:level|threshold|cut-?off|criterion|taraf|ambang)/i.test(e); };
+  // Koefisien dibedakan dari statistik pendampingnya (p, t, SE, CI, R², N)
+  const RE_PENDAMPING = /(?:\b(?:p|t|z|f|q|se|s\.e\.|sd|ci|n|vif|srmr|htmt|ave|cr)|(?:adjusted\s+)?[rfq](?:²|2)|chi-?square|χ²|p-?values?|t-?(?:values?|statistics?)|standard errors?|std\.? err\w*)\s*(?:\([^)]*\)\s*)?(?:[=<>≤≥:]|is|was|of|adalah|sebesar)?\s*$/i;
   const RE_SIG = /signifikan|significant|bermakna/i;
   const RE_POS = /\bpositi(f|ve)\b|meningkatkan|increase[sd]?\b|higher\b|lebih tinggi/i;
   const RE_NEG = /\bnegati(f|ve)\b|menurunkan|decrease[sd]?\b|decline[sd]?\b|lower\b|lebih rendah/i;
-  R.angkaDiTeks = (teks) => {
+  R.angkaDiTeks = (teks, bahasa) => {
     const out = []; const re = /(?<![\w.,])[-−–]?\d+(?:[.,]\d+)+(?![\w])|(?<![\w.,])[-−–]?\d+(?:[.,]\d+)?(?=\s?%)/g; let m;
     while ((m = re.exec(teks))) {
       const s = m[0]; if (/^\d{4}$/.test(s)) continue;
-      if (/^\d{1,3}([.,]\d{3})+$/.test(s)) continue; // ribuan (1.732 perusahaan) diabaikan
+      // ribuan: "1,732 firms" (Inggris) atau "1.732 perusahaan" (Indonesia). 0.312 dan 5.115 adalah desimal, wajib dicek.
+      const pr = bahasa === 'en' ? ',' : bahasa === 'id' ? '.' : '[.,]'; const benda = /^\s*(?:%|[\p{L}-]+\s+)?(?:firm|compan|observ|respond|respons|participant|customer|consumer|household|sample|subsample|bootstrap|iteration|article|student|store|vendor|seller|bank|event|day|perusahaan|observasi|responden|sampel|rumah tangga|pelanggan|orang|unit|kali|mahasiswa|toko|pedagang)/iu.test(teks.slice(m.index + s.length));
+      if (/^[-−–]?[1-9]\d{0,2}([.,]\d{3}){2,}$/.test(s) || (new RegExp('^[1-9]\\d{0,2}' + (pr.length > 1 ? pr : '\\' + pr) + '\\d{3}$').test(s) && (bahasa === 'en' || benda))) continue;
       const v = U.angka(s); const des = ((s.match(/[.,](\d+)$/) || [])[1] || '').length;
       if (!isNaN(v)) out.push({ s, v, des, idx: m.index });
     }
@@ -96,23 +104,25 @@
     const f = Math.pow(10, d);
     return Math.round(a.nilai * f) === Math.round(angkaTeks.v * f) || Math.round(a.nilai * 100 * f) === Math.round(angkaTeks.v * f);
   });
-  R.cekKlaim = (teks, reg) => {
+  R.cekKlaim = (teks, reg, bahasa) => {
     const temuan = []; const daftar = R.semuaAngka(reg); if (!daftar.length) return temuan;
     U.kalimat(teks).forEach((kal) => {
-      const angka = R.angkaDiTeks(kal);
+      const angka = R.angkaDiTeks(kal, bahasa); const inti = angka.filter((a) => a.des >= 2 && !R.angkaBaku(kal, a) && !RE_PENDAMPING.test(kal.slice(0, a.idx))); const satu = inti.length === 1; const adaSitasi = MAS.pustaka.sitasiDiTeks(kal).length > 0;
       angka.forEach((a) => {
         if (a.des < 2) return; // hanya angka berpresisi (≥2 desimal) yang diwajibkan cocok
+        if (R.angkaBaku(kal, a)) return;
         const c = R.cocok(a, daftar);
+        if (!c.length && adaSitasi) { temuan.push({ tingkat: 'kuning', kode: 'angka-studi-lain', pesan: `Angka ${a.s} tidak ada di registri. Pastikan berasal dari studi yang disitasi di kalimat ini.`, cuplikan: kal }); return; }
         if (!c.length) { temuan.push({ tingkat: 'merah', kode: 'angka-asing', pesan: `Angka ${a.s} tidak ditemukan di registri (kemungkinan angka karangan atau salah ketik).`, cuplikan: kal }); return; }
-        if (angka.length > 3) return; // kalimat daftar angka: lewati cek klaim
+        if (!satu || inti[0] !== a) return; // klaim hanya dinilai bila ada satu koefisien di kalimat
         const x = c.find((z) => z.label && U.normal(kal).includes(U.normal(z.label))) || c[0];
         const sig = x.bintang > 0 || (!isNaN(x.p) && x.p < 0.05);
         const adaInfoSig = x.bintang > 0 || !isNaN(x.p) || /\*/.test(x.tampil) || daftar.some((d) => d.tabel === x.tabel && d.bintang > 0);
         if (adaInfoSig) {
-          if (RE_TIDAK.test(kal) && sig && angka.length === 1) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut tidak signifikan, tetapi ${a.s} di registri signifikan (${x.bintang ? '*'.repeat(x.bintang) : 'p = ' + U.angkaID(x.p, 3)}).`, cuplikan: kal });
-          else if (!RE_TIDAK.test(kal) && RE_SIG.test(kal) && !sig && angka.length === 1) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut signifikan, tetapi ${a.s} di registri tidak signifikan${!isNaN(x.p) ? ' (p = ' + U.angkaID(x.p, 3) + ')' : ' (tanpa bintang)'}.`, cuplikan: kal });
+          if (RE_TIDAK.test(kal) && sig) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut tidak signifikan, tetapi ${a.s} di registri signifikan (${x.bintang ? '*'.repeat(x.bintang) : 'p = ' + U.angkaID(x.p, 3)}).`, cuplikan: kal });
+          else if (!RE_TIDAK.test(kal) && RE_SIG.test(kal) && !sig) temuan.push({ tingkat: 'merah', kode: 'klaim-sig', pesan: `Teks menyebut signifikan, tetapi ${a.s} di registri tidak signifikan${!isNaN(x.p) ? ' (p = ' + U.angkaID(x.p, 3) + ')' : ' (tanpa bintang)'}.`, cuplikan: kal });
         }
-        if (angka.length === 1) {
+        {
           if (x.nilai < 0 && RE_POS.test(kal) && !RE_NEG.test(kal)) temuan.push({ tingkat: 'kuning', kode: 'klaim-arah', pesan: `Teks menyebut arah positif, tetapi ${a.s} bernilai negatif di registri.`, cuplikan: kal });
           if (x.nilai > 0 && RE_NEG.test(kal) && !RE_POS.test(kal) && !/^[-−–]/.test(a.s)) temuan.push({ tingkat: 'kuning', kode: 'klaim-arah', pesan: `Teks menyebut arah negatif, tetapi ${a.s} bernilai positif di registri.`, cuplikan: kal });
         }
@@ -127,7 +137,7 @@
   // ------------------------------------------------------------------
   R.keputusan = (reg, h) => {
     const t = (reg.tabel || []).find((x) => x.id === h.tabel); if (!t) return { status: 'belum dipetakan' };
-    const kep = t.baris[0] || []; const r = t.baris.find((b, i) => i >= t.kepala && U.normal(b[0]).includes(U.normal(h.baris || '')) && h.baris);
+    const kep = t.baris[0] || []; const isiB = t.baris.filter((b, i) => i >= t.kepala); const r = h.baris ? isiB.find((b) => U.normal(b[0]) === U.normal(h.baris)) || isiB.find((b) => U.normal(b[0]).includes(U.normal(h.baris))) : null;
     if (!r) return { status: 'baris tidak ditemukan' };
     const jk = kep.findIndex((x) => U.normal(x) === U.normal(h.kolKoef)); const jp = kep.findIndex((x) => U.normal(x) === U.normal(h.kolP));
     const koef = U.angka(r[jk >= 0 ? jk : 1]); const bintang = R.bintang(r[jk >= 0 ? jk : 1]);
@@ -135,6 +145,28 @@
     const sig = !isNaN(p) ? p < 0.05 : bintang > 0;
     const arahOk = h.arah === '≠' || (h.arah === '+' && koef > 0) || (h.arah === '-' && koef < 0);
     return { koef, p, bintang, sig, status: sig && arahOk ? 'didukung' : (sig && !arahOk ? 'tidak didukung (arah berlawanan)' : 'tidak didukung') };
+  };
+  // Hubungkan hipotesis ke baris keluaran SmartPLS, Stata, EViews, atau SPSS. vars: [{nama, singkatan}] dari Kontrak dan Instrumen.
+  const RE_KOEF = /original sample|path coeff|^coef|coefficient|koefisien|^beta\b|^β$|^b$|estimate|unstandardized b/i; const RE_P = /p[\s-]*values?|^p$|^p\s*>|p>\|?[tz]|^sig\b|^sig\.|prob/i;
+  const sisi = (s) => U.normal(String(s).replace(/[_()]/g, ' ')).replace(/\s+/g, ' ').trim();
+  R.hubungkan = (reg, vars) => {
+    const v = (vars || []).filter((x) => x.nama || x.singkatan).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return 0; let n = 0;
+    // kata khas satu variabel ("authenticity" untuk Perceived authenticity) ikut dikenali bila tidak dipakai variabel lain
+    v.forEach((x) => x.w.filter((w) => !/^(perceived|customer|consumer|social|total|level|index|value|quality|persepsi|tingkat|nilai)$/.test(w) && !v.some((y) => y !== x && y.w.includes(w))).forEach((w) => x.k.push(w)));
+    const cap = (h) => [h.tabel, h.baris, h.kolKoef, h.kolP].join('|');
+    const punya = (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(...x.k.map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
+    const jalur = []; const regresi = [];
+    (reg.tabel || []).forEach((t) => { if (!t.baris.length || t.jenis === 'dataset') return; const kep = t.baris[0]; const jp = kep.findIndex((h, j) => j && RE_P.test(String(h).trim())); let jk = kep.findIndex((h, j) => j && RE_KOEF.test(String(h).trim())); const bd = t.baris.slice(t.kepala); const panah = bd.filter((r) => /->|→|=>|<-/.test(r[0]));
+      if (panah.length) { if (jk < 0) jk = 1; panah.forEach((r) => { const terbalik = /<-/.test(r[0]); const s = r[0].split(/\s*(?:->|→|=>|<-)\s*/); if (terbalik) s.reverse(); jalur.push({ t, r, jk, jp, s: s.map(punya) }); }); return; }
+      if (/descript|correlat|deskript|korelasi|vif|loading|reliab|htmt|fornell|univariate/i.test(t.judul || '')) return; const bintang = bd.some((r) => r.slice(1).some((c) => R.bintang(c) > 0)); if (jk < 0 && !bintang) return; bd.forEach((r) => { const s = punya(r[0]); if (s.length) regresi.push({ t, r, jk, jp, s, bintang }); }); });
+    (reg.hipotesis || []).forEach((h) => {
+      if (h.tabel && h.oto !== cap(h)) { h.oto = ''; return; } const m = punya(h.pernyataan || ''); if (!m.length) return; const mod = /moderat|weaken|strengthen|memoderasi|memperlemah|memperkuat|interact/i.test(h.pernyataan); const med = /mediat|memediasi|through|melalui|indirect/i.test(h.pernyataan); let c = null; const himp = (a) => a.slice().sort().join();
+      if (jalur.length) c = med && m.length >= 3 ? jalur.find((x) => x.s.length === 3 && himp([].concat(...x.s)) === himp(m.slice(0, 3))) : mod && m.length >= 3 ? jalur.find((x) => x.s.length === 2 && x.s[0].length === 2 && himp(x.s[0].concat(x.s[1])) === himp(m.slice(0, 3))) : jalur.find((x) => x.s.length === 2 && x.s[0].length === 1 && x.s[1].length === 1 && x.s[0][0] === m[0] && x.s[1][0] === m[1]);
+      else if (!med) c = regresi.find((x) => (mod ? x.s.length >= 2 && x.s.every((i) => m.includes(i)) : x.s.length === 1 && x.s[0] === m[0]));
+      if (!c) { if (h.oto) Object.assign(h, { tabel: '', baris: '', kolKoef: '', kolP: '', oto: '' }); return; }
+      const kep = c.t.baris[0]; let jk = c.jk; if (jk < 0) { for (let j = kep.length - 1; j > 0; j--) if (!isNaN(U.angka(c.r[j]))) { jk = j; break; } } Object.assign(h, { tabel: c.t.id, baris: c.r[0], kolKoef: kep[jk] || '', kolP: c.jp > 0 ? kep[c.jp] : '' }); h.oto = cap(h); n++;
+    });
+    return n;
   };
   R.ringkasHipotesis = (reg) => (reg.hipotesis || []).map((h) => Object.assign({}, h, R.keputusan(reg, h)));
 
