@@ -15,7 +15,10 @@
     const m = (u.kunci || '').match(/^bab(\d+)-(\d+)$/); if (!m) return null;
     return (p.jenis === 'buku' ? 'B' : 'S') + m[1] + '.' + m[2];
   };
+  R.artikel = (p) => p.jenis === 'artikel' || p.jenis === 'artikel-pkm';
+  R.tanpaSitasi = (p, u) => !!u && R.artikel(p) && u.kunci === 'simpulan'; // ARIA 7.5: tidak ada sitasi baru di Conclusion
   R.butuh = (p, u) => {
+    if (R.tanpaSitasi(p, u)) return false;
     if (u.butuhRef != null) return !!u.butuhRef;
     return !u.tanpaDraf && !u.pembukaBab && !/^(abstrak|katakunci|deklarasi|pengantar|profil)$/.test(u.kunci) && !u.bagianDepan;
   };
@@ -56,6 +59,11 @@
     const urut = k.terpetakan.slice().sort((a, b) => (sar ? MAS.indeks.peringkat(a) - MAS.indeks.peringkat(b) : 0) || (b.pernyataan || []).length - (a.pernyataan || []).length);
     u.refPilih = urut.concat(k.lain).slice(0, n).map((r) => r.id); return u.refPilih;
   };
+
+  // referensi unik yang terpilih di semua bagian: inilah perkiraan panjang Daftar Pustaka
+  R.unik = (p, bank) => { const pool = new Set(R.pool(p, bank).map((r) => r.id)); const s = new Set(); let total = 0; const un = R.unitButuh(p); un.forEach((u) => (u.refPilih || []).forEach((id) => { if (pool.has(id)) { s.add(id); total++; } })); return { unik: s.size, total, bagian: un.filter((u) => (u.refPilih || []).length).length, dari: un.length }; };
+  // rencana lama untuk bagian yang tidak lagi butuh sitasi dibuang, kecuali hasilnya sudah diimpor
+  R.rapikanRencana = (p) => { if (!R.artikel(p) || !(p.rencanaRef || []).length) return; p.rencanaRef = p.rencanaRef.filter((x) => x.kode !== 'C' || x.status === 'diimpor' || p.unit.some((u) => R.kodeUnit(p, u) === 'C' && R.butuh(p, u))); };
 
   // ---- peta cakupan
   R.cakupan = (p, bank) => {

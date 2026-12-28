@@ -91,6 +91,7 @@
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
     if (u.kunci !== 'katakunci') {
       const cs = MAS.pustaka.periksa(u.draf, pool); t = t.concat(cs.temuan, MAS.indeks.temuan(p, cs.dipakai, bank));
+      if (MAS.rujukan.tanpaSitasi(p, u) && cs.jumlahSitasi) t.push({ tingkat: 'abu', kode: 'sitasi-simpulan', pesan: `${cs.jumlahSitasi} sitasi di ${u.judul}. Biasanya bagian ini tanpa sitasi baru.`, cuplikan: '', saran: 'Pindahkan ke pembahasan, kecuali jurnal target membolehkannya.' });
       if (MAS.rujukan && MAS.rujukan.butuh(p, u) && u.draf) {
         const pilih = u.refPilih || []; const tak = pilih.filter((id) => !cs.dipakai.includes(id));
         if (pilih.length && tak.length) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });

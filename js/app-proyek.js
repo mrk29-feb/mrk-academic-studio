@@ -8,9 +8,9 @@
   const S = root.MAS_UI; const A = S.aksi; const esc = U.esc; const $ = (q) => document.querySelector(q);
   const T = S.T = {};
   const TAB = {
-    artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output']],
+    artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['instrumen', 'Instrumen'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output']],
     buku: [['kartu', 'Kartu'], ['rps', 'RPS'], ['ideasi', 'Ideasi'], ['outline', 'Struktur'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['registri', 'Tabel & Gambar'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output']],
-    riset: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output & Turunan'], ['keuangan', 'RAB & SPJ']]
+    riset: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['instrumen', 'Instrumen'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output & Turunan'], ['keuangan', 'RAB & SPJ']]
   };
   TAB['artikel-pkm'] = TAB.artikel; TAB.pkm = TAB.riset;
   const pool = (p) => S.bank.pustaka.filter((r) => p.pustaka.includes(r.id)); const poolTulis = (p) => MAS.rujukan.pool(p, S.bank); // poolTulis = yang boleh dipakai menulis
@@ -52,6 +52,8 @@
       if (MAS.rujukan.butuh(p, u) && (u.refPilih || []).length) { c.pustaka = MAS.rujukan.untukPrompt(p, u, S.bank); c.refPilih = true; c.targetSitasi = Math.min(poolTulis(p).filter((r) => u.refPilih.includes(r.id)).length, MAS.rujukan.kuota(p, u, S.bank)); }
       else if (u.jenisSub && !MAS.rujukan.butuh(p, u)) c.pustaka = '';
     }
+    if (MAS.rujukan.tanpaSitasi(p, u)) { c.pustaka = ''; c.refPilih = false; c.tanpaSitasi = true; }
+    if (MAS.instrumen.ada(p) && (!u || u.kunci === 'metode' || /metod/i.test(u.judul))) { c.registri = [c.registri, MAS.instrumen.ringkas(p)].filter(Boolean).join('\n'); c.instrumen = true; }
     if (p.kartu.titikAwal === 'laporan' && p.turunan) c.sumberLaporan = p.turunan.ringkasanSumber;
     // RPS: subbab hanya membawa bagian RPS yang dicentang; ideasi/struktur membawa versi ringkas
     if (p.jenis === 'buku' && MAS.rps.ada(p)) {
@@ -65,7 +67,7 @@
   S.view.proyek = async () => {
     const p = S.pRute(); if (!p) return '<div class="kartu">Proyek tidak ditemukan. <a href="#/beranda">Kembali</a></div>';
     if (p.jenis === 'review') return S.reviewView(p);
-    const tabs = TAB[p.jenis] || TAB.artikel; const tab = S.rute[2] || 'naskah';
+    const tabs = (TAB[p.jenis] || TAB.artikel).filter(([k]) => k !== 'instrumen' || MAS.instrumen.cocok(p)); const tab = S.rute[2] || 'naskah';
     const t = MAS.proyek.templat(S.bank.templat, p.kartu.target);
     const h = U.hitungTemuan([].concat(...p.unit.map((u) => u.temuan || [])));
     return `<div class="baris" style="justify-content:space-between"><div style="flex:1;min-width:300px"><input type="text" data-p="judul" value="${esc(p.judul)}" placeholder="Judul proyek" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent;padding:2px 0"><div class="kecil">${esc(D.JENIS_PROYEK[p.jenis].nama)} • ${esc(t ? t.nama : 'tanpa templat')} • ${esc((D.METODE[p.kartu.metode] || {}).nama || '')}${p.turunan ? ' • turunan dari "' + esc(p.turunan.dariJudul || '') + '"' : ''}</div></div>
@@ -183,13 +185,14 @@
       <div class="kartu"><h3>4. Ringkasan proyek (dibawa ke semua prompt berikutnya)</h3><textarea class="teks" data-p="ringkasan" style="min-height:160px">${esc(p.ringkasan || '')}</textarea><div class="kecil">Boleh disunting. Isi ini menjadi jangkar agar semua bagian konsisten dan hipotesis tidak berubah mengikuti hasil.</div></div>`;
   };
   A.salinPrompt = async (el) => { const p = S.p(); S.salin(S.teksPrompt(p, el.dataset), 'Prompt disalin. Tempel ke Project ' + (MAS.prompt.PROJECT[p.jenis] || '') + '.'); };
-  S.ctxPenuh = (p) => { const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(poolTulis(p), null, 70) : ''; if (p.registri.tabel.length || p.registri.nilai.length) c.registri = MAS.registri.untukPrompt(p.registri); c.profil = [t.nama ? `- Nama: ${t.nama}${t.penerbit ? ' (' + t.penerbit + ')' : ''}` : '', a.batasKata ? `- Batas kata: ${a.batasKata.min} sampai ${a.batasKata.max}` : '', a.referensi ? `- Referensi: ${a.referensi.min || '-'} sampai ${a.referensi.max || '-'}` : '', a.abstrak ? `- Abstrak maksimal ${a.abstrak.batasKata || 250} kata` : '', t.catatan ? `- Catatan: ${t.catatan}` : ''].filter(Boolean).join('\n'); return c; };
+  S.ctxPenuh = (p) => { const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(poolTulis(p), null, 70) : ''; if (p.registri.tabel.length || p.registri.nilai.length) c.registri = MAS.registri.untukPrompt(p.registri) + (MAS.instrumen.ada(p) ? '\n' + MAS.instrumen.ringkas(p) : ''); c.profil = [t.nama ? `- Nama: ${t.nama}${t.penerbit ? ' (' + t.penerbit + ')' : ''}` : '', a.batasKata ? `- Batas kata: ${a.batasKata.min} sampai ${a.batasKata.max}` : '', a.referensi ? `- Referensi: ${a.referensi.min || '-'} sampai ${a.referensi.max || '-'}` : '', a.abstrak ? `- Abstrak maksimal ${a.abstrak.batasKata || 250} kata` : '', t.catatan ? `- Catatan: ${t.catatan}` : ''].filter(Boolean).join('\n'); return c; };
   S.teksPrompt = (p, d) => {
     const jenis = d.x; const el = { dataset: d }; let teks = '';
     const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
     if (jenis === 'rencana') return MAS.rujukan.promptRencana(p, S.bank, S.bank.tim);
     if (jenis === 'review') return MAS.prompt.review(p, profilReview(p.review), { naskah: naskahPrompt(p.review), catatan: p.review.catatan });
     if (jenis === 'kontrak') return MAS.prompt.kontrak(p, S.ctxPenuh(p));
+    if (jenis === 'instrumen') { const c = S.ctxPenuh(p); c.temuan = MAS.instrumen.periksa(p).filter((t) => t.tingkat !== 'abu').map((t) => `- ${t.pesan} ${t.cuplikan}`).join('\n'); return MAS.prompt.instrumen(p, c); }
     if (jenis === 'analisis') return MAS.prompt.analisis(p, S.ctxPenuh(p), ((S.ui.analisis || {})[p.id] || '').trim());
     if (jenis === 'penilaian') { const c = S.ctxPenuh(p); c.bab = p.jenis === 'buku' ? p.nilaiBab : ''; c.temuan = MAS.proyek.cekGlobal(p, S.bank).temuan.filter((t) => t.tingkat !== 'abu' && !t.dilewati && t.kode !== 'penilai').slice(0, 40).map((t) => `- [${t.unit || ''}] ${t.pesan}`).join('\n'); if (c.bab) c.pustaka = ''; return MAS.prompt.penilaian(p, c); }
     if (jenis === 'ideasi') { const c = S.ctxPrompt(p); c.pustaka = p.pustaka.length ? MAS.pustaka.untukPrompt(poolTulis(p), null, 25) : ''; teks = MAS.prompt.ideasi(p, c); }
@@ -215,13 +218,14 @@
   // REFERENSI
   // ------------------------------------------------------------------
   T.referensi = (p) => {
+    MAS.rujukan.rapikanRencana(p);
     const R = MAS.rujukan; const kueri = [p.judul, p.kartu.topik, (p.kartu.bidang || []).join(' '), p.ringkasan].join(' ');
     const sar = MAS.indeks.menyaring(p, S.bank); const saran = MAS.pustaka.saran(S.bank.pustaka.filter((r) => MAS.indeks.boleh(p, r, S.bank)), kueri, p.pustaka, 20); const daftar = pool(p);
     const ren = p.rencanaRef || []; const cak = R.cakupan(p, S.bank);
     const belum = ren.filter((x) => x.status !== 'diimpor'); const batch = []; for (let i = 0; i < belum.length; i += 6) batch.push(belum.slice(i, i + 6));
     const judulUnit = (kode) => { const u = p.unit.find((x) => R.kodeUnit(p, x) === kode); return u ? (R.namaUnit ? R.namaUnit(p, u) : u.judul) : ''; };
     const lenc = { cukup: 'hijau', kurang: 'kuning', kosong: 'merah' };
-    return `${S.panelSaring(p, daftar)}<div class="kartu"><h3>1. Rencana referensi</h3><p class="kecil">Satu kebutuhan per bagian yang memerlukan sitasi (${R.unitButuh(p).length} bagian). Claude menyusun pertanyaan terarah dan Boolean query dari ringkasan proyek; dashboard mengecek Pustaka Global lebih dulu.</p>
+    return `${S.panelSaring(p, daftar)}${S.panelUnik(p)}<div class="kartu"><h3>1. Rencana referensi</h3><p class="kecil">Satu kebutuhan per bagian yang memerlukan sitasi (${R.unitButuh(p).length} bagian). Claude menyusun pertanyaan terarah dan Boolean query dari ringkasan proyek; dashboard mengecek Pustaka Global lebih dulu.</p>
       ${p.ringkasan ? '' : '<div class="spanduk peringatan">Ringkasan proyek belum dikunci (tab Ideasi). Rencana tetap bisa dibuat, tetapi akan lebih tajam setelah ringkasan ada.</div>'}
       <div class="baris"><button class="utama" data-a="salinRencana">Salin prompt rencana referensi</button>${batch.map((bt, i) => `<button data-a="salinBatch" data-i="${i}">Salin batch Scite ${i + 1} (${bt.map((x) => x.kode).join(', ')})</button>`).join('')}</div>
       <div class="manual"><textarea data-p="rencanaJawaban" style="min-height:70px;margin-top:8px" placeholder="Tempel jawaban Claude untuk rencana referensi">${esc(p.rencanaJawaban || '')}</textarea><button class="kecil" data-a="terapkanRencana" style="margin-top:4px">Terapkan rencana</button></div>
@@ -234,6 +238,10 @@
   S.panelSaring = (p, daftar) => {
     const aktif = p.kartu.saringScopus == null ? p.jenis === 'artikel' : !!p.kartu.saringScopus; const ada = MAS.indeks.ada(S.bank); const h = S.hitungIndeks(daftar); const lolos = daftar.filter((r) => MAS.indeks.boleh(p, r, S.bank)).length; const t = MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}; const min = ((t.aturan || {}).referensi || {}).min;
     return `<div class="kartu"><label class="baris" style="margin:0"><input type="checkbox" data-ganti="gantiSaring" ${aktif ? 'checked' : ''}> Hanya referensi Scopus untuk menulis proyek ini</label>${!aktif ? '<div class="kecil">Semua referensi di kumpulan proyek boleh dipakai.</div>' : !ada ? '<div class="spanduk peringatan">Saringan belum bekerja karena daftar jurnal belum diunggah. <a href="#/bank/pustaka">Unggah daftar SCImago</a> cukup sekali.</div>' : `<div class="kecil" style="margin-top:4px"><b>${lolos}</b> dari ${daftar.length} referensi lolos${min ? ` (jurnal target meminta minimal ${min})` : ''}. Tersaring: ${h.bukan} bukan Scopus, ${h.belum + h['']} belum pasti, ${daftar.filter((r) => MAS.indeks.status(r) === 'buku' && !(p.refIzin || []).includes(r.id)).length} buku atau sumber resmi yang belum diizinkan. Q1 dan Q2 didahulukan.</div>${min && lolos < min ? `<div class="spanduk peringatan">Kurang ${min - lolos} referensi Scopus. Lihat bagian yang kurang di Peta cakupan, lalu pakai "Prompt susulan" di Scite.</div>` : ''}`}</div>`;
+  };
+  S.panelUnik = (p) => {
+    if (!MAS.rujukan.artikel(p)) return ''; const x = MAS.rujukan.unik(p, S.bank); const rr = ((MAS.proyek.templat(S.bank.templat, p.kartu.target) || {}).aturan || {}).referensi || {}; const min = rr.min || 0; const lengkap = x.bagian === x.dari && x.dari > 0; const st = !x.unik ? 'abu' : min && x.unik < min ? 'kuning' : 'hijau';
+    return `<div class="kartu"><b>Perkiraan Daftar Pustaka: <span class="lencana ${st}">${x.unik} referensi unik</span></b>${min ? ` <span class="kecil">sasaran ${min} sampai ${rr.max || '-'}</span>` : ''}<div class="kecil" style="margin-top:4px">${x.unik ? `Dari ${x.total} pilihan di ${x.bagian} dari ${x.dari} bagian. Referensi yang dipakai di beberapa bagian dihitung satu.` : 'Belum ada referensi yang dipilih. Pilih per bagian di tab Naskah.'}${lengkap && min && x.unik < min ? ` <b>Kurang ${min - x.unik}.</b> Ganti sebagian pilihan yang berulang di tab Naskah, atau cari tambahan dengan "Prompt susulan".` : ''}</div></div>`;
   };
   A.gantiSaring = async (el) => { const p = S.p(); p.kartu.saringScopus = el.checked; p.unit.forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); }); S.simpanP(p); S.render(); };
   A.izinRef = async (el) => { const p = S.p(); p.refIzin = (p.refIzin || []).filter((x) => x !== el.dataset.x).concat(el.checked ? [el.dataset.x] : []); p.unit.forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); }); S.simpanP(p); S.render(); };
