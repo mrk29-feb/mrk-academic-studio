@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.0)
+# MRK Academic Studio (v2.1)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.1**: di versi Claude, model dan effort dipilih sendiri; panel dan tiap bagian naskah mencatat model yang menjawab.
 - **v2.0**: satu kode untuk dua versi. Versi GitHub memakai salin-tempel; versi Claude (artefak pribadi) memanggil Claude langsung dari tombol dan menyimpan data di akun. Baru: penunjuk langkah kerja, **Kontrak Naskah** (celah, hipotesis, arti variabel, istilah; ikut di setiap prompt), **Olah Data** selangkah demi selangkah, **Penilaian** independen, Arahan per bagian, "Setujui dan lanjut", pernyataan AI opsional, Artikel Saya (cek kemiripan). Pemeriksaan tabel: bintang dan tanda terhadap nilai t, baris kembar, koma bergeser, jumlah sampel. Porsi kata mengikuti ARIA v6 (6.000 sampai 7.500 kata, sasaran 7.200 termasuk referensi dan tabel) dan ada profil Elsevier. Proyek lama berubah hanya bila "Bentuk ulang bagian" ditekan. Mode Dashboard punya aturan 9 baru.
 - **v1.4**: naskah review bisa dibuka dari **.pdf** selain .docx. Nomor baris, watermark, serta header/footer berulang dipisahkan dari teks; halaman dan nomor baris dicatat untuk prompt. PDF hasil scan mendapat peringatan dan tombol OCR opsional. Semua berjalan di browser (pdf.js dan Tesseract.js ada di `js/vendor`). Mode Dashboard tidak berubah.
 - **v1.3**: proyek buku punya tab **RPS** tersendiri. RPS dipecah per minggu/pertemuan (atau per CPMK), tiap subbab mencentang bagian RPS yang menjadi dasarnya, dan prompt subbab hanya membawa bagian itu, bukan seluruh RPS. Prompt struktur buku membawa RPS ringkas dan meminta tanda [RPS: M3] per subbab agar centang terisi otomatis. Proyek yang sudah berjalan: teks panjang mirip RPS di kartu proyek ditandai dengan tombol **Pindahkan ke RPS** (bisa dikembalikan). Mode Dashboard tidak berubah.

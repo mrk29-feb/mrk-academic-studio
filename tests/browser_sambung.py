@@ -12,7 +12,11 @@ JAWAB = {
  'penilaian': '===MULAI===\n## Status\nBELUM LAYAK\n## Alasan\nCelah belum tajam.\n## Syarat gagal\n- tidak ada\n## Nilai\n- Celah dan kebaruan | 3 | paragraf 2 | pertajam\n- Bahasa | 4 | baik | -\n## Wajib diperbaiki\n1. [Introduction] Tegaskan celah.\n## Sebaiknya diperbaiki\n1. [Conclusion] Ringkas.\n## Keberatan reviewer\n### 1. Kausalitas\nKomentar: x\n## Jurnal alternatif\n- X | y\n===SELESAI===',
  'draf1': '===MULAI===\nTariffs reshape trade.\n\nThe announcement of April 2025 changed how investors price', 'draf2': 'exposed firms across several markets.\n===SELESAI==='}
 def sample(inp, opts):
-    t = inp if isinstance(inp, str) else inp[0]['content']; KIRIM.append({'n': 1 if isinstance(inp, str) else len(inp), 't': t, 'o': opts})
+    t = inp if isinstance(inp, str) else inp[0]['content']
+    if opts.get('model') and opts['model'] != 'claude-fable-5-2': return dict(jawab(inp, t, opts), modelApplied=opts['model'])
+    return jawab(inp, t, opts)
+def jawab(inp, t, opts):
+    KIRIM.append({'n': 1 if isinstance(inp, str) else len(inp), 't': t, 'o': opts})
     if not isinstance(inp, str): return {'text': JAWAB['draf2'], 'truncated': False}
     if 'GAGALKAN' in t: return {'galat': 'rate_limited', 'text': '===MULAI===\nSebagian teks yang sudah ada.'}
     for k, kunci in (('kandidat', 'ideasi'), ('Susun Kontrak', 'kontrak'), ('Perbarui Kontrak', 'kontrak'), ('pendampingan olah data', 'analisis'), ('penilai independen', 'penilaian')):
@@ -21,7 +25,7 @@ def sample(inp, opts):
 STUB = r'''
 window.claude = { use: async (n) => {
   const err = (r) => { const e = new Error(r.galat); e.code = r.galat; e.text = r.text; return e; };
-  if (n === 'sample') { const f = async (i, o = {}) => { const r = await window.pySample(i, { modelTier: o.modelTier, web: !!o.webSearch, gambar: (o.images || []).length }); if (r.galat) throw err(r); if (o.onText) { o.onText({ text: r.text.slice(0, 20) }); await new Promise((k) => setTimeout(k, 60)); o.onText({ text: r.text }); } return r; }; f.limits = async () => ({ images: true, webSearch: true }); return f; }
+  if (n === 'sample') { const f = async (i, o = {}) => { const r = await window.pySample(i, { modelTier: o.modelTier, model: o.model || null, effort: o.effort || null, web: !!o.webSearch, gambar: (o.images || []).length }); if (r.galat) throw err(r); if (o.onText) { o.onText({ text: r.text.slice(0, 20) }); await new Promise((k) => setTimeout(k, 60)); o.onText({ text: r.text }); } return r; }; f.limits = async () => ({ images: true, webSearch: true }); return f; }
   if (n === 'user') return { id: async () => 'u1' };
   if (n === 'downloads') return { save: async ({ filename, data }) => { const b = new Uint8Array(await data.arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 9000) s += String.fromCharCode(...b.subarray(i, i + 9000)); await window.pyUnduh(filename, btoa(s)); } };
   if (n === 'assets') return { upload: async (b, o) => ({ id: await window.pyAset(b.size), url: '' }) };
@@ -47,7 +51,7 @@ with sync_playwright() as pw:
     b = pw.chromium.launch(); page = perangkat(b); ke = lambda h: (page.evaluate('(h) => MAS_UI.ke(h)', h), page.wait_for_timeout(250)); isi = lambda: page.inner_text('#main'); beres = lambda: page.wait_for_selector('#kerja-tutup:not([hidden])', timeout=15000)
     page.click('#main a[href="#/baru/artikel"] >> nth=0'); page.fill('[data-ui="baru.judul"]', 'Uji Tarif'); page.select_option('[data-ui="baru.target"]', 'jur-els-pbfj'); page.click('text=Buat proyek'); page.wait_for_selector('text=Cari kandidat ide dengan Claude')
     pid = page.evaluate("MAS_UI.proyek[0].id"); cek(not page.is_visible('[data-p="ideasi.jawaban"]'), 'kotak tempel disembunyikan'); cek('Langkah yang disarankan' in isi(), 'penunjuk langkah')
-    page.click('text=Cari kandidat ide dengan Claude'); beres(); cek('Tariff Shocks and Materials Firms' in isi(), 'ideasi langsung'); cek('=== INSTRUKSI ARIA' in KIRIM[-1]['t'] and KIRIM[-1]['o']['modelTier'] == 'complex', 'instruksi ARIA ikut terkirim')
+    page.click('text=Cari kandidat ide dengan Claude'); beres(); cek('Tariff Shocks and Materials Firms' in isi(), 'ideasi langsung'); cek('=== INSTRUKSI ARIA' in KIRIM[-1]['t'] and KIRIM[-1]['o']['model'] == 'claude-opus-5-6' and KIRIM[-1]['o']['effort'] == 'high', 'instruksi ARIA ikut terkirim')
     page.click('details summary >> nth=0') if not page.is_visible('text=Pilih kandidat ini') else None; page.locator('text=Pilih kandidat ini').first.click(); page.wait_for_timeout(200)
     if page.is_visible('#dialog-ya'): page.click('#dialog-ya')
     ke(f'#/proyek/{pid}/kontrak'); page.click('text=Susun Kontrak dengan Claude'); beres(); page.click('text=Kunci kontrak'); page.wait_for_timeout(300); cek('v1, dikunci' in isi() and page.evaluate("MAS_UI.proyek[0].registri.hipotesis.length") == 1, 'kontrak terkunci dan hipotesis masuk registri')
@@ -60,6 +64,11 @@ with sync_playwright() as pw:
     page.evaluate("MAS_UI.proyek[0].kartu.catatan='GAGALKAN'"); page.click('#main button:has-text("Tulis dengan Claude")'); page.wait_for_selector('#kerja-pakai:not([hidden])'); cek('Batas pemakaian' in page.inner_text('#kerja'), 'galat batas pemakaian jelas dan hasil sementara tersedia'); page.click('#kerja-pakai'); page.wait_for_timeout(300); page.evaluate("MAS_UI.proyek[0].kartu.catatan=''")
     ke(f'#/proyek/{pid}/output'); cek(not page.is_checked('[data-p="kartu.deklarasiAI"]'), 'pernyataan AI bawaan tidak tercentang'); page.check('[data-p="kartu.deklarasiAI"]'); page.wait_for_timeout(200); page.click('#main button:has-text("Unduh .docx") >> nth=0'); page.wait_for_timeout(1500); cek(UNDUH and UNDUH[-1][0].endswith('.docx') and UNDUH[-1][1][:2] == b'PK', 'unduh Word lewat downloads')
     import zipfile; x = zipfile.ZipFile(BytesIO(UNDUH[-1][1])).read('word/document.xml').decode(); cek('Declaration of generative AI' in x, 'pernyataan AI ada di Word')
+    # pilihan model dan effort
+    page.select_option('#pilih-model', 'claude-sonnet-5-6'); page.select_option('#pilih-effort', 'medium'); ke(f'#/proyek/{pid}/naskah'); page.evaluate("(id) => { MAS_UI.ui.unit[MAS_UI.proyek[0].id] = id; MAS_UI.render() }", u); page.wait_for_timeout(200); page.click('#main button:has-text("Tulis ulang dengan Claude")'); page.wait_for_timeout(100); beres()
+    cek(KIRIM[-1]['o']['model'] == 'claude-sonnet-5-6' and KIRIM[-1]['o']['effort'] == 'medium' and KIRIM[-1]['o']['modelTier'] == 'default', 'model dan effort pilihan terkirim, juga saat menyambung'); cek('ditulis Sonnet 5.6, effort Medium' in isi() and 'Sonnet 5.6' in page.inner_text('#kerja-model'), 'model tercatat di bagian dan panel'); cek('Opus 5.6' in page.evaluate("(id) => MAS_UI.proyek[0].unit.find(x => x.id===id).riwayat[0].model", u), 'model draf lama ada di riwayat')
+    page.select_option('#pilih-model', 'claude-fable-5-2'); page.click('#main button:has-text("Tulis ulang dengan Claude")'); page.wait_for_timeout(100); beres(); cek('Model pengganti' in page.inner_text('#kerja-model') and 'Model pengganti' in isi(), 'penggantian model diberitahukan'); page.screenshot(path='/tmp/m.png')
+    page.select_option('#pilih-model', ''); page.select_option('#pilih-effort', ''); cek(page.evaluate('JSON.stringify(MAS_SAMBUNG.pilihan(true))') == '{"modelTier":"complex"}' and page.evaluate('JSON.stringify(MAS_SAMBUNG.pilihan(false))') == '{"modelTier":"default"}', 'mode otomatis dan tugas ringan')
     # gambar + sinkron
     page.evaluate("(u) => { const p = MAS_UI.proyek[0]; p.registri.gambar.push({id:'GBR-1', judul:'g', data:u}); MAS_UI.simpanP(p, true); }", 'data:image/png;base64,' + base64.b64encode(PNG).decode()); page.wait_for_timeout(4500)
     cek('Tersimpan di akun Claude' in page.inner_text('#awan'), 'status: ' + page.inner_text('#awan') + ' ' + str(page.get_attribute('#awan', 'title'))); cek(len(ASET) == 1, 'gambar disimpan sebagai aset')
@@ -76,7 +85,7 @@ with sync_playwright() as pw:
         ke('#/bank/artikel')
         with page.expect_file_chooser() as fc: page.click('button:has-text("Unggah artikel")')
         fc.value.set_files(ctxpdf[0]); page.wait_for_selector('#main table.data', timeout=30000); cek(True, 'pdf.js berjalan di versi artefak')
-    pages = [('naskah', f'#/proyek/{pid}/naskah')]; page.reload(); page.wait_for_selector('body.tersambung'); page.wait_for_timeout(500); cek(page.evaluate('MAS_UI.rute.join("/")') == 'bank/artikel', 'posisi halaman bertahan setelah muat ulang')
+    pages = [('naskah', f'#/proyek/{pid}/naskah')]; page.reload(); page.wait_for_selector('body.tersambung'); page.wait_for_timeout(500); cek(page.input_value('#pilih-model') == '', 'pilihan model bertahan setelah muat ulang'); cek(page.evaluate('MAS_UI.rute.join("/")') == 'bank/artikel', 'posisi halaman bertahan setelah muat ulang')
     for n, h in [('beranda', '#/beranda'), ('ideasi', f'#/proyek/{pid}/ideasi'), ('kontrak', f'#/proyek/{pid}/kontrak'), ('naskah', f'#/proyek/{pid}/naskah')]:
         p3 = page
     b.close()

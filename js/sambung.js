@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const MAS = root.MAS; const U = MAS.U; const S = root.MAS_UI; const A = S.aksi; const St = root.MASStore; const esc = U.esc;
-  const C = root.MAS_SAMBUNG = { ada: !!root.MAS_ARTEFAK, setelan: { hemat: false }, manual: false };
+  const C = root.MAS_SAMBUNG = { ada: !!root.MAS_ARTEFAK, setelan: { model: 'claude-opus-5-6', effort: 'high' }, manual: false };
   S.tersambung = false;
   const pakai = (n) => (root.claude && typeof root.claude.use === 'function' ? root.claude.use(n).catch(() => null) : Promise.resolve(null));
 
@@ -19,23 +19,30 @@
   // ---------------------------------------------------------------- memanggil Claude
   const PESAN = { not_granted: 'Izin memakai Claude belum diberikan. Tekan tombolnya lagi lalu pilih izinkan.', sampling_disabled: 'Pemanggilan Claude dimatikan untuk akun ini.', rate_limited: 'Batas pemakaian Claude sedang tercapai. Coba lagi nanti.', refused: 'Claude menolak permintaan ini.', cancelled: 'Dihentikan.', prompt_too_large: 'Bahan yang dikirim terlalu besar. Kurangi isi atau nilai per bab.', upstream_error: 'Claude sedang bermasalah. Coba lagi sebentar lagi.' };
   C.pesan = (e) => PESAN[e && e.code] || ('Gagal: ' + ((e && e.message) || e));
-  const tier = (berat) => (berat && !C.setelan.hemat ? 'complex' : 'default');
+  // Model dan effort dipilih Bapak; tugas ringan (OCR, nota, harga, poster, sinopsis) tetap memakai model harian
+  C.MODEL = [['claude-opus-5-6', 'Opus 5.6'], ['claude-sonnet-5-6', 'Sonnet 5.6'], ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-fable-5-2', 'Fable 5.2'], ['', 'Biarkan Claude memilih']];
+  C.EFFORT = [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['', 'Bawaan']];
+  const nama = (daftar, k) => (daftar.find((x) => x[0] === k) || ['', k])[1];
+  C.pilihan = (berat) => { if (!berat) return { modelTier: 'default' }; const { model, effort } = C.setelan; const o = { modelTier: /sonnet|haiku/.test(model) ? 'default' : 'complex' }; if (model) o.model = model; if (effort) o.effort = effort; return o; };
+  C.sebutan = (o) => (o.model ? nama(C.MODEL, o.model) : o.modelTier === 'complex' ? 'Model pilihan Claude' : 'Model harian') + (o.effort ? ', effort ' + nama(C.EFFORT, o.effort) : '');
+  // Yang benar-benar menjawab: modelApplied hanya ada bila model yang diminta dipakai
+  C.dijawab = (o, r) => (!o.model || r.modelApplied === o.model ? { teks: C.sebutan(o), ganti: false } : { teks: 'Model pengganti dari Claude (bukan ' + nama(C.MODEL, o.model) + ')', ganti: true });
   // Jawaban panjang disambung otomatis sampai penanda ===SELESAI=== muncul (maksimal 3 sambungan)
   C.kirim = async (teks, o) => {
     const sample = await pakai('sample'); if (!sample) throw new Error('Claude tidak tersedia di tampilan ini. Pakai tombol salin prompt.');
     if (new Blob([teks]).size > 250000) throw Object.assign(new Error('terlalu besar'), { code: 'prompt_too_large' });
-    let hasil = ''; let sumber = []; const pesan = [{ role: 'user', content: teks }];
+    const pil = o.pilihan || C.pilihan(o.berat); let hasil = ''; let sumber = []; let jawab = null; const pesan = [{ role: 'user', content: teks }];
     for (let k = 0; k < 4; k++) {
-      const awal = hasil; const opsi = { modelTier: tier(o.berat), cache: false, signal: o.sinyal, onText: ({ text }) => o.onTeks(k ? U.sambung(awal, text) : text) };
+      const awal = hasil; const opsi = Object.assign({}, pil, { cache: false, signal: o.sinyal, onText: ({ text }) => o.onTeks(k ? U.sambung(awal, text) : text) });
       if (o.gambar && o.gambar.length && !k) opsi.images = o.gambar; if (o.web && !k) opsi.webSearch = true;
       let r; try { r = await sample(k ? pesan : teks, opsi); } catch (e) { if (e && e.text) hasil = k ? U.sambung(awal, e.text) : e.text; throw Object.assign(new Error((e && e.message) || String(e)), { code: e && e.code, sebagian: hasil }); }
-      hasil = k ? U.sambung(awal, r.text) : r.text; sumber = sumber.concat(r.sources || []);
+      hasil = k ? U.sambung(awal, r.text) : r.text; sumber = sumber.concat(r.sources || []); const j = C.dijawab(pil, r); if (!jawab || j.ganti) jawab = j;
       if (!o.penanda || hasil.includes(U.SELESAI) || (k && !String(r.text).trim())) break;
       if (o.gambar && o.gambar.length) break; // gambar tidak ikut di percakapan lanjutan
       pesan.length = 1; pesan.push({ role: 'assistant', content: hasil }, { role: 'user', content: `Jawabanmu terpotong. Lanjutkan tepat dari karakter terakhir, tanpa mengulang dan tanpa kalimat pembuka. Akhiri dengan ${U.SELESAI} bila sudah selesai.` });
       if (new Blob([JSON.stringify(pesan)]).size > 250000) break;
     }
-    return { teks: hasil, sumber };
+    return { teks: hasil, sumber, jawab };
   };
 
   // ---------------------------------------------------------------- panel kerja (di luar #main agar tidak hilang saat render)
@@ -43,7 +50,7 @@
   const panel = () => {
     let el = document.getElementById('kerja'); if (el) return el;
     el = document.createElement('section'); el.id = 'kerja'; el.setAttribute('aria-live', 'polite');
-    el.innerHTML = '<div class="baris kerja-atas"><b id="kerja-judul"></b><span id="kerja-status" class="kecil"></span><span style="flex:1"></span><button class="kecil" id="kerja-lipat">Kecilkan</button><button class="kecil" id="kerja-stop">Hentikan</button><button class="kecil" id="kerja-pakai" hidden>Pakai hasil sementara</button><button class="kecil" id="kerja-salin" hidden>Salin teks</button><button class="kecil" id="kerja-tutup" hidden>Tutup</button></div><pre id="kerja-teks"></pre><div id="kerja-sumber" class="kecil"></div>';
+    el.innerHTML = '<div class="baris kerja-atas"><b id="kerja-judul"></b><span id="kerja-status" class="kecil"></span><span id="kerja-model" class="lencana"></span><span style="flex:1"></span><button class="kecil" id="kerja-lipat">Kecilkan</button><button class="kecil" id="kerja-stop">Hentikan</button><button class="kecil" id="kerja-pakai" hidden>Pakai hasil sementara</button><button class="kecil" id="kerja-salin" hidden>Salin teks</button><button class="kecil" id="kerja-tutup" hidden>Tutup</button></div><pre id="kerja-teks"></pre><div id="kerja-sumber" class="kecil"></div>';
     document.body.appendChild(el);
     el.querySelector('#kerja-lipat').onclick = (e) => { el.classList.toggle('lipat'); e.target.textContent = el.classList.contains('lipat') ? 'Buka' : 'Kecilkan'; };
     el.querySelector('#kerja-stop').onclick = () => { if (kerja) kerja.henti.abort(); };
@@ -58,17 +65,17 @@
   C.jalankan = async (t) => {
     if (kerja) { S.toast('Claude masih mengerjakan "' + kerja.judul + '". Tunggu atau hentikan dulu.', true); return false; }
     const lama = q('kerja'); if (lama) lama.remove(); const el = panel(); const ini = kerja = { judul: t.judul, henti: new AbortController() };
-    q('kerja-judul').textContent = t.judul; const mulai = Date.now(); let kata = 0;
+    q('kerja-judul').textContent = t.judul; const pil = C.pilihan(t.berat); q('kerja-model').textContent = C.sebutan(pil); const mulai = Date.now(); let kata = 0;
     const detik = setInterval(() => { const s = q('kerja-status'); if (s) s.textContent = `${kata ? kata.toLocaleString('id-ID') + ' kata' : 'Claude sedang berpikir'} • ${Math.round((Date.now() - mulai) / 1000)} detik`; }, 1000);
-    const pakaiHasil = async (teks) => { try { await t.terima(teks); return true; } catch (e) { console.error(e); S.toast('Hasil belum bisa diterapkan: ' + e.message, true); return false; } };
+    const pakaiHasil = async (teks, model) => { try { await t.terima(teks, model); return true; } catch (e) { console.error(e); S.toast('Hasil belum bisa diterapkan: ' + e.message, true); return false; } };
     try {
-      const r = await C.kirim(t.teks, { berat: t.berat, penanda: t.penanda !== false, web: t.web, gambar: t.gambar, sinyal: ini.henti.signal, onTeks: (x) => { kata = U.kata(x); const pre = q('kerja-teks'); if (!pre) return; const bawah = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 60; pre.textContent = bersih(x); if (bawah) pre.scrollTop = pre.scrollHeight; } });
+      const r = await C.kirim(t.teks, { pilihan: pil, penanda: t.penanda !== false, web: t.web, gambar: t.gambar, sinyal: ini.henti.signal, onTeks: (x) => { kata = U.kata(x); const pre = q('kerja-teks'); if (!pre) return; const bawah = pre.scrollHeight - pre.scrollTop - pre.clientHeight < 60; pre.textContent = bersih(x); if (bawah) pre.scrollTop = pre.scrollHeight; } });
       q('kerja-teks').textContent = bersih(r.teks); const sb = q('kerja-sumber');
       r.sumber.filter((x) => /^https?:\/\//.test(x.url)).slice(0, 12).forEach((x) => { const a = document.createElement('a'); a.href = x.url; a.target = '_blank'; a.rel = 'noopener'; a.textContent = x.title || x.url; sb.append(a, ' • '); });
-      const ok = await pakaiHasil(r.teks); selesai(ok ? 'Selesai dan sudah dimasukkan' : 'Selesai, tetapi belum bisa diterapkan', { galat: !ok }); return ok;
+      q('kerja-model').textContent = 'Dijawab: ' + r.jawab.teks; q('kerja-model').classList.toggle('kuning', r.jawab.ganti); if (r.jawab.ganti) S.toast('Model yang Bapak pilih tidak tersedia; Claude memakai model lain.', true); const ok = await pakaiHasil(r.teks, r.jawab.teks); selesai(ok ? 'Selesai dan sudah dimasukkan' : 'Selesai, tetapi belum bisa diterapkan', { galat: !ok }); return ok;
     } catch (e) {
       const sebagian = e.sebagian || ''; const batal = ini.henti.signal.aborted; selesai(batal ? 'Dihentikan' : C.pesan(e), { galat: true });
-      if (sebagian.trim() && q('kerja-pakai')) { const b = q('kerja-pakai'); b.hidden = false; b.onclick = async () => { if (await pakaiHasil(sebagian)) el.remove(); }; }
+      if (sebagian.trim() && q('kerja-pakai')) { const b = q('kerja-pakai'); b.hidden = false; b.onclick = async () => { if (await pakaiHasil(sebagian, C.sebutan(pil))) el.remove(); }; }
       if (!batal) S.toast(C.pesan(e), true); return false;
     } finally { clearInterval(detik); if (kerja === ini) kerja = null; }
   };
@@ -82,7 +89,7 @@
     let gambar = []; if (j === 'nota') { const fs = await S.pilihBerkas('image/*', true); if (!fs.length) return; gambar = await C.gambarKirim(fs.slice(0, 8)); }
     if (j === 'analisis') { gambar = (S.ui.gambarAnalisis || {})[p.id] || []; if (!((S.ui.analisis || {})[p.id] || '').trim() && (((p.analisis || {}).riwayat) || []).length && !gambar.length) { S.toast('Tulis pertanyaan atau tempel keluaran dulu.', true); return; } }
     const isi = S.teksPrompt(p, Object.assign({}, d, { x: j })); const pid = p.id; const tanya = j === 'analisis' ? ((S.ui.analisis || {})[pid] || '') : '';
-    C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: j === 'harga', gambar, terima: (h) => C.untuk(pid, async (p2) => {
+    C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: j === 'harga', gambar, terima: (h, model) => C.untuk(pid, async (p2) => {
       const klik = (nama, dt) => A[nama]({ dataset: dt || {} });
       if (j === 'ideasi') { p2.ideasi.jawaban = h; await klik('uraiIdeasi'); if (!p2.ideasi.kandidat.length) throw new Error('kandidat tidak terbaca, salin teksnya ke ringkasan.'); }
       else if (j === 'outline') { p2.outlineJawaban = h; await klik('terapkanOutline'); }
@@ -91,7 +98,7 @@
       else if (j === 'analisis') { S.terimaAnalisis(p2, tanya, h, gambar.length); }
       else if (j === 'rencana') { p2.rencanaJawaban = h; await klik('terapkanRencana'); }
       else if (j === 'review') { p2.review.jawaban = h; await klik('terimaReview'); }
-      else if (['draf', 'perluas', 'perbaikan', 'realisasi', 'lanjutan'].includes(j)) { S.ui.tempel = S.ui.tempel || {}; S.ui.tempel[d.u] = h; await klik('terimaJawaban', j === 'lanjutan' ? { x: d.u, lanjut: '1' } : { x: d.u }); }
+      else if (['draf', 'perluas', 'perbaikan', 'realisasi', 'lanjutan'].includes(j)) { S.ui.tempel = S.ui.tempel || {}; S.ui.tempel[d.u] = h; await klik('terimaJawaban', j === 'lanjutan' ? { x: d.u, lanjut: '1' } : { x: d.u }); const u2 = p2.unit.find((x) => x.id === d.u); u2.model = model; S.simpanP(p2); }
       else if (j === 'ringkasan') { S.ui.tempelRE = h; await klik('terimaRE'); }
       else if (j === 'pb') { S.ui.tempelPB = S.ui.tempelPB || {}; S.ui.tempelPB[d.v] = h; await klik('terimaPB', { v: d.v }); }
       else if (j === 'poster') { p2.poster = U.bacaJawaban(h).teks; S.simpanP(p2); }
@@ -115,7 +122,10 @@
     });
   };
   A.gantiManual = (el) => { C.manual = el.checked; document.body.classList.toggle('lihat-manual', C.manual); };
-  A.gantiHemat = async (el) => { C.setelan.hemat = el.value === 'hemat'; await St.simpan('setelan', 'claude', C.setelan); };
+  const ingat = async () => { await St.simpan('setelan', 'claude', C.setelan); const h = document.getElementById('model-catatan'); if (h) h.textContent = catatanModel(); };
+  const catatanModel = () => (/haiku/.test(C.setelan.model) ? 'Haiku untuk tugas ringan, bukan menulis naskah.' : /fable/.test(C.setelan.model) ? 'Fable bisa memakai kredit berbayar. Cek pemakaian akun.' : '');
+  A.gantiModel = async (el) => { C.setelan.model = el.value; await ingat(); };
+  A.gantiEffort = async (el) => { C.setelan.effort = el.value; await ingat(); };
 
   // ---------------------------------------------------------------- OCR lewat Claude
   C.ocr = async (dok, halaman, o) => {
@@ -208,9 +218,9 @@
 
   // ---------------------------------------------------------------- mulai
   C.mulai = async () => {
-    if (!C.ada) return; document.body.classList.add('artefak'); C.setelan = Object.assign(C.setelan, await St.ambil('setelan', 'claude', {}));
+    if (!C.ada) return; document.body.classList.add('artefak'); { const s = await St.ambil('setelan', 'claude', {}); if (s.hemat && s.model == null) s.model = 'claude-sonnet-5-6'; delete s.hemat; C.setelan = Object.assign(C.setelan, s); }
     const sisi = document.querySelector('.sisi'); const k = document.createElement('div'); k.className = 'sisi-bawah';
-    k.innerHTML = `<div id="awan" class="kecil"></div><label>Mutu tulisan</label><select data-ganti="gantiHemat"><option value="terbaik">Terbaik</option><option value="hemat" ${C.setelan.hemat ? 'selected' : ''}>Hemat batas pemakaian</option></select><label class="baris" style="margin-top:8px"><input type="checkbox" data-ganti="gantiManual"> Tampilkan cara salin-tempel</label>`; sisi.appendChild(k);
+    k.innerHTML = `<div id="awan" class="kecil"></div><label for="pilih-model">Model</label><select id="pilih-model" data-ganti="gantiModel">${C.MODEL.map(([v, n]) => `<option value="${v}" ${C.setelan.model === v ? 'selected' : ''}>${n}</option>`).join('')}</select><label for="pilih-effort">Effort</label><select id="pilih-effort" data-ganti="gantiEffort">${C.EFFORT.map(([v, n]) => `<option value="${v}" ${C.setelan.effort === v ? 'selected' : ''}>${n}</option>`).join('')}</select><div id="model-catatan" class="kecil">${catatanModel()}</div><label class="baris" style="margin-top:8px"><input type="checkbox" data-ganti="gantiManual"> Tampilkan cara salin-tempel</label>`; sisi.appendChild(k);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - tarikTerakhir > 60000) C.tarik(); else if (document.hidden && AWAN.antre.size) kerjakanAntre(); });
     try { const h = root.claude && root.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ ui: JSON.parse(JSON.stringify(S.ui, (kk, v) => (v instanceof Blob ? undefined : v))), hash: S.hash() })); if (h && h.ready) h.ready((s) => { if (s && s.ui) { S.ui = s.ui; S.ke(s.hash); } }); } catch (e) { /* abaikan */ }
     pakai('sample').then((s) => { if (!s) return; S.tersambung = true; document.body.classList.add('tersambung'); S.render(); });
