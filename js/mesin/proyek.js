@@ -90,7 +90,7 @@
     let t = MAS.lint(u.draf, k, bank.aturan);
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
     if (u.kunci !== 'katakunci') {
-      const cs = MAS.pustaka.periksa(u.draf, pool); t = t.concat(cs.temuan);
+      const cs = MAS.pustaka.periksa(u.draf, pool); t = t.concat(cs.temuan, MAS.indeks.temuan(p, cs.dipakai, bank));
       if (MAS.rujukan && MAS.rujukan.butuh(p, u) && u.draf) {
         const pilih = u.refPilih || []; const tak = pilih.filter((id) => !cs.dipakai.includes(id));
         if (pilih.length && tak.length) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });

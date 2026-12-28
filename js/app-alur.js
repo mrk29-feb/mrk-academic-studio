@@ -13,7 +13,7 @@
     const l = [
       ['ideasi', 'Ide', !!p.ringkasan, 'Pilih satu ide dan simpan ringkasannya.'],
       ['kontrak', 'Kontrak', !!(p.kontrak && p.kontrak.versi && !K.berubah(p)), 'Kunci celah, hipotesis, arti variabel, dan istilah.'],
-      ['referensi', 'Referensi', p.pustaka.length >= (jurnal ? 20 : 5), 'Cari di Scite dengan kueri yang disiapkan, lalu impor hasilnya.']];
+      ['referensi', 'Referensi', MAS.rujukan.pool(p, S.bank).length >= (jurnal ? 20 : 5), 'Cari di Scite dengan kueri yang disiapkan, lalu impor hasilnya.']];
     if (data) l.push(['olah', 'Olah data', p.registri.tabel.some((t) => t.baris.length), 'Olah data selangkah demi selangkah, lalu simpan tabelnya ke Registri.']);
     l.push(['naskah', 'Naskah', isi.length > 0 && tulis === isi.length, `Tulis per bagian (${tulis} dari ${isi.length} terisi).`], ['penilaian', 'Penilaian', !!(nl && nl.status === 'layak' && !nl.usang), 'Minta penilaian independen, lalu perbaiki yang wajib.'], ['output', 'Ekspor', false, 'Unduh naskah Word dan cek sebelum dikirim.']);
     return l;

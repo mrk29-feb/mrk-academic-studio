@@ -9,7 +9,7 @@
   // localStorage bisa ditolak di dalam bingkai; pakai ingatan sementara agar halaman tetap jalan
   class Ingatan { getItem(k) { return Object.prototype.hasOwnProperty.call(this, k) ? this[k] : null; } setItem(k, v) { this[k] = String(v); } removeItem(k) { delete this[k]; } }
   const LS = (() => { try { const l = root.localStorage; l.setItem('mas_uji', '1'); l.removeItem('mas_uji'); return l; } catch (e) { S.sementara = true; return new Ingatan(); } })();
-  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev', 'artikelSaya', 'aturanV6'];
+  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev', 'artikelSaya', 'aturanV6', 'sjr'];
 
   S.BANK_KUNCI = BANK_KUNCI;
   S.tulisMentah = async (toko, v, k) => { if (S.mode === 'ls') LS.setItem(toko === 'proyek' ? 'mas_p_' + v.id : `mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => (toko === 'proyek' ? s.put(salin(v)) : s.put(salin(v), k))); };
@@ -45,6 +45,7 @@
     D.TEMPLAT.forEach((t) => { const i = b.templat.findIndex((x) => x.id === t.id); if (i >= 0 && b.templat[i].bawaan && (t.rev || 1) > (b.templat[i].rev || 1)) b.templat[i] = salin(t); });
     // v2.0: profil jurnal yang masih memakai batas lama persis ikut angka ARIA v6; yang sudah Bapak ubah tidak disentuh
     if (!b.artikelSaya) b.artikelSaya = [];
+    if (!b.sjr) b.sjr = null;
     S.migrasiV6(b);
     if (!b.tim) b.tim = [];
     if (!b.aturan) b.aturan = {};
@@ -69,6 +70,7 @@
   S.buatCadangan = async (denganGambar) => {
     const proyek = await S.semuaProyek(); const bank = await S.muatBank(); const setelan = {};
     const out = { aplikasi: 'MRK Academic Studio', versi: root.MAS_DATA.VERSI, dibuat: new Date().toISOString(), denganGambar: !!denganGambar, proyek, bank, setelan };
+    delete bank.sjr; // daftar jurnal bisa diunduh lagi; label tiap referensi tetap ikut
     if (!denganGambar) {
       out.proyek = salin(proyek).map((p) => { (p.registri.gambar || []).forEach((g) => { if (g.data) { g.data = null; g.gambarDibuang = true; } }); if (p.cover) { delete p.cover.latar; } return p; });
       out.bank = salin(bank); (out.bank.logo || []).forEach((l) => { l.data = null; l.gambarDibuang = true; });

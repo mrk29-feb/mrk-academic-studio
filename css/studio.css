@@ -110,3 +110,4 @@ body:has(#kerja) #toasts{bottom:auto;top:18px}
 @media(max-width:640px){.isi-utama{padding:14px 12px 90px}#kerja{right:8px;bottom:8px;width:calc(100vw - 16px)}}
 #kerja [hidden]{display:none}
 @media(max-width:900px){.sisi{padding:10px 12px}.merek{margin-bottom:8px}.sisi nav{display:flex;overflow-x:auto;gap:2px}.sisi nav .grup{display:none}.sisi nav a{white-space:nowrap}.sisi-bawah{margin:8px 4px 0;padding-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.sisi-bawah label{margin:0!important}.sisi-bawah select{width:auto}}
+tr.tersaring>td:nth-child(-n+2){opacity:.5}

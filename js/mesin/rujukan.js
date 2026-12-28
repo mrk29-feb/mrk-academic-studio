@@ -40,7 +40,9 @@
   };
 
   // ---- kandidat & pemilihan
-  R.pool = (p, bank) => (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
+  R.semua = (p, bank) => (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
+  // yang boleh dipakai menulis; artikel Scopus: hanya Scopus (dan buku/sumber resmi yang diizinkan), Q1-Q2 didahulukan
+  R.pool = (p, bank) => { const a = R.semua(p, bank).filter((r) => MAS.indeks.boleh(p, r, bank)); return MAS.indeks.menyaring(p, bank) ? a.sort((x, y) => MAS.indeks.peringkat(x) - MAS.indeks.peringkat(y)) : a; };
   R.kandidat = (p, u, bank) => {
     const kode = R.kodeUnit(p, u); const pool = R.pool(p, bank);
     const terpetakan = pool.filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode)));
@@ -50,17 +52,18 @@
   };
   R.pilihOtomatis = (p, u, bank) => {
     const k = R.kandidat(p, u, bank); const n = R.kuota(p, u, bank);
-    const urut = k.terpetakan.slice().sort((a, b) => (b.pernyataan || []).length - (a.pernyataan || []).length);
+    const sar = MAS.indeks.menyaring(p, bank);
+    const urut = k.terpetakan.slice().sort((a, b) => (sar ? MAS.indeks.peringkat(a) - MAS.indeks.peringkat(b) : 0) || (b.pernyataan || []).length - (a.pernyataan || []).length);
     u.refPilih = urut.concat(k.lain).slice(0, n).map((r) => r.id); return u.refPilih;
   };
 
   // ---- peta cakupan
   R.cakupan = (p, bank) => {
-    const pool = R.pool(p, bank);
+    const pool = R.pool(p, bank); const semua = R.semua(p, bank);
     return R.unitButuh(p).map((u) => {
       const kode = R.kodeUnit(p, u); const tersedia = pool.filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode))).length;
-      const dipakai = u.draf ? MAS.pustaka.periksa(u.draf, pool).dipakai.length : 0; const kuota = R.kuota(p, u, bank);
-      return { u, kode, kuota, tersedia, dipilih: (u.refPilih || []).length, dipakai, status: tersedia >= kuota ? 'cukup' : (tersedia ? 'kurang' : 'kosong') };
+      const dipakai = u.draf ? MAS.pustaka.periksa(u.draf, semua).dipakai.length : 0; const tersaring = semua.filter((r) => !pool.includes(r) && R.kodeRef(p, r).some((k) => R.cocokKode(k, kode))).length; const kuota = R.kuota(p, u, bank);
+      return { u, kode, kuota, tersedia, tersaring, dipilih: (u.refPilih || []).filter((id) => pool.some((r) => r.id === id)).length, dipakai, status: tersedia >= kuota ? 'cukup' : (tersedia ? 'kurang' : 'kosong') };
     });
   };
 
@@ -84,11 +87,12 @@
     const lama = p.rencanaRef || [];
     return out.filter((x) => x.pertanyaan || x.boolean).map((x) => { const l = lama.find((y) => y.kode === x.kode); return Object.assign(x, l ? { status: l.status } : {}); });
   };
-  R.kandidatGlobal = (p, item, bank) => MAS.pustaka.saran(bank.pustaka || [], item.pertanyaan + ' ' + item.boolean.replace(/AND|OR|NOT|[()"*]/g, ' '), p.pustaka, 10).filter((x) => x.skor >= 4).map((x) => x.r);
-  R.promptBatch = (items) => `Please answer each of the following questions separately, citing peer-reviewed sources.\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nAfter all answers, give one combined list headed "References:" in APA 7th style, each entry with its DOI.\n\n${items.map((x) => `${x.kode}. ${x.pertanyaan}`).join('\n')}`;
+  R.kandidatGlobal = (p, item, bank) => MAS.pustaka.saran((bank.pustaka || []).filter((r) => MAS.indeks.boleh(p, r, bank)), item.pertanyaan + ' ' + item.boolean.replace(/AND|OR|NOT|[()"*]/g, ' '), p.pustaka, 10).filter((x) => x.skor >= 4).map((x) => x.r);
+  const SCOPUS = ' Use only articles published in journals indexed in Scopus, preferably Q1 or Q2. Do not use national or local journals that are not indexed in Scopus.';
+  R.promptBatch = (items, scopus) => `Please answer each of the following questions separately, citing peer-reviewed sources.${scopus ? SCOPUS : ''}\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nAfter all answers, give one combined list headed "References:" in APA 7th style, each entry with its DOI.\n\n${items.map((x) => `${x.kode}. ${x.pertanyaan}`).join('\n')}`;
   R.promptSusulan = (p, u, bank) => {
-    const kode = R.kodeUnit(p, u); const it = (p.rencanaRef || []).find((x) => x.kode === kode); const ada = R.kandidat(p, u, bank).terpetakan;
-    return `${kode}. ${it && it.pertanyaan ? it.pertanyaan : 'Find peer-reviewed evidence for: ' + u.judul + (u.outline ? ' (' + u.outline.replace(/\n/g, '; ').slice(0, 200) + ')' : '')}\nI need ${Math.max(1, R.kuota(p, u, bank) - ada.length)} additional sources that are NOT in this list: ${ada.map((r) => r.kunci).join('; ') || '-'}.\nStart the answer with the code "${kode}." and finish with a "References:" list in APA 7th style with DOIs.${it && it.boolean ? '\nBoolean query (for database search): ' + it.boolean : ''}`;
+    const kode = R.kodeUnit(p, u); const it = (p.rencanaRef || []).find((x) => x.kode === kode); const ada = R.kandidat(p, u, bank).terpetakan; const semua = R.semua(p, bank).filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode)));
+    return `${kode}. ${it && it.pertanyaan ? it.pertanyaan : 'Find peer-reviewed evidence for: ' + u.judul + (u.outline ? ' (' + u.outline.replace(/\n/g, '; ').slice(0, 200) + ')' : '')}\nI need ${Math.max(1, R.kuota(p, u, bank) - ada.length)} additional sources that are NOT in this list: ${semua.map((r) => r.kunci).join('; ') || '-'}.${p.jenis === 'artikel' && p.kartu.saringScopus !== false ? SCOPUS : ''}\nStart the answer with the code "${kode}." and finish with a "References:" list in APA 7th style with DOIs.${it && it.boolean ? '\nBoolean query (for database search): ' + it.boolean : ''}`;
   };
 
   // ---- referensi terpilih untuk prompt draf (pernyataan Scite yang kodenya cocok didahulukan)

@@ -2,7 +2,7 @@
    python3 alat/bangun-artefak.py /tmp/artefak && (cd /tmp/artefak && python3 -m http.server 8766 &) ; python3 tests/browser_sambung.py"""
 import json, os, base64, glob
 from playwright.sync_api import sync_playwright
-BASE = 'http://localhost:8766/index.html'; galat = []; DB = {}; ASET = {}; UNDUH = []; KIRIM = []
+BASE = 'http://localhost:8766/index.html'; SJR = '/home/claude/uji-sjr/scimagojr 2025.csv'; galat = []; DB = {}; ASET = {}; UNDUH = []; KIRIM = []
 def cek(k, p):
     print(('OK   ' if k else 'GAGAL ') + p); galat.append(p) if not k else None
 JAWAB = {
@@ -85,6 +85,23 @@ with sync_playwright() as pw:
         ke('#/bank/artikel')
         with page.expect_file_chooser() as fc: page.click('button:has-text("Unggah artikel")')
         fc.value.set_files(ctxpdf[0]); page.wait_for_selector('#main table.data', timeout=30000); cek(True, 'pdf.js berjalan di versi artefak')
+    # status Scopus referensi
+    if os.path.exists(SJR):
+        sebelum = page.evaluate("(() => { const p = MAS_UI.proyek.find(x => x.jenis === 'artikel'); return MAS.indeks.menyaring(p, MAS_UI.bank) })()"); cek(sebelum is False, 'tanpa daftar jurnal, saringan tidak membuat macet')
+        pa = page.evaluate("MAS_UI.proyek.find(x => x.jenis === 'artikel').id"); ke(f'#/proyek/{pa}/referensi'); cek('belum diunggah' in isi(), 'peringatan daftar belum diunggah')
+        with page.expect_file_chooser() as fc: page.click('#main button:has-text("Impor output Scite")')
+        fc.value.set_files('/mnt/user-data/uploads/dde56d8f-Referensi_Scite_Article_A.docx'); page.wait_for_function("MAS_UI.bank.pustaka.length > 100"); ke('#/bank/pustaka')
+        with page.expect_file_chooser() as fc: page.click('text=Unggah daftar SCImago')
+        fc.value.set_files(SJR); page.wait_for_selector('text=SCImago 2025', timeout=20000); page.select_option('[data-ui="saringPustaka"]', 'bukan'); page.wait_for_timeout(300); cek('JHSS' in isi() and 'Energies' not in isi(), 'saring daftar menurut status'); page.screenshot(path='/tmp/i1.png'); page.select_option('[data-ui="saringPustaka"]', '')
+        ke(f'#/proyek/{pa}/referensi'); page.screenshot(path='/tmp/i2.png'); q = "(i) => { const p = MAS_UI.proyek.find(x => x.id === i); const b = MAS_UI.bank; return { semua: MAS.rujukan.semua(p, b).length, pool: MAS.rujukan.pool(p, b), pr: MAS_UI.teksPrompt(p, { x: 'draf', u: p.unit.find(u => u.kunci === 'metode').id }) + MAS_UI.teksPrompt(p, { x: 'penilaian' }) + MAS_UI.teksPrompt(p, { x: 'ideasi' }) } }"
+        r = page.evaluate(q, pa); cek(r['semua'] == 112 and 85 < len(r['pool']) < 100 and all(x['indeks']['s'] == 'scopus' for x in r['pool']), f"hanya Scopus yang lolos ({len(r['pool'])} dari {r['semua']})"); kunci = page.evaluate("MAS_UI.bank.pustaka.filter(x => x.indeks.s !== 'scopus').map(x => x.kunci)"); cek(not any(f'[{k}]' in r['pr'] for k in kunci) and f"[{r['pool'][0]['kunci']}]" in r['pr'], 'Claude tidak menerima referensi non-Scopus'); cek([x['indeks']['q'] for x in r['pool'][:20]].count('Q3') == 0, 'Q1 dan Q2 didahulukan')
+        # sitasi non-Scopus di naskah
+        page.evaluate("(i) => { const p = MAS_UI.proyek.find(x => x.id === i); const u = p.unit.find(u => u.kunci === 'metode'); const n = MAS_UI.bank.pustaka.find(x => x.indeks.s === 'bukan'); window.REF = n.id; u.draf = 'Prior work supports this (' + n.kunci + ').'; MAS.proyek.periksaUnit(p, u, MAS_UI.bank); MAS_UI.render() }", pa); ada = "(i) => MAS_UI.proyek.find(x => x.id === i).unit.find(u => u.kunci === 'metode').temuan.some(t => t.kode === 'bukan-scopus')"; cek(page.evaluate(ada, pa), 'sitasi non-Scopus masuk Temuan')
+        rid = page.evaluate('REF'); page.select_option(f'select[data-x="{rid}"]', 'buku'); page.wait_for_timeout(400); page.check(f'input[data-ganti="izinRef"][data-x="{rid}"]'); page.wait_for_timeout(300); cek(not page.evaluate(ada, pa) and len(page.evaluate(q, pa)['pool']) == len(r['pool']) + 1, 'buku atau sumber resmi bisa diizinkan satu per satu')
+        page.uncheck('[data-ganti="gantiSaring"]'); page.wait_for_timeout(300); cek(len(page.evaluate(q, pa)['pool']) == 112, 'saringan bisa dimatikan'); page.check('[data-ganti="gantiSaring"]'); page.wait_for_timeout(6000); cek('Tersimpan' in page.inner_text('#awan'), 'daftar jurnal ikut tersimpan di akun: ' + page.inner_text('#awan'))
+        p4 = perangkat(b); p4.wait_for_function('MAS_UI.bank && MAS_UI.bank.sjr && MAS_UI.bank.pustaka.length > 100', timeout=30000); cek(p4.evaluate('MAS_UI.bank.sjr.n') > 30000, 'perangkat lain ikut menerima daftar dan label')
+        cek(page.evaluate("MASStore.buatCadangan(true).then(d => !d.bank.sjr && d.bank.pustaka.some(r => r.indeksManual))"), 'cadangan tetap ringan dan menyimpan label'); cek(page.evaluate("MASStore.pulihkan ? MASStore.muatBank().then(b => !!b.sjr) : false"), 'daftar di perangkat tidak hilang setelah cadangan')
+        ke('#/bank/artikel')
     pages = [('naskah', f'#/proyek/{pid}/naskah')]; page.reload(); page.wait_for_selector('body.tersambung'); page.wait_for_timeout(500); cek(page.input_value('#pilih-model') == '', 'pilihan model bertahan setelah muat ulang'); cek(page.evaluate('MAS_UI.rute.join("/")') == 'bank/artikel', 'posisi halaman bertahan setelah muat ulang')
     for n, h in [('beranda', '#/beranda'), ('ideasi', f'#/proyek/{pid}/ideasi'), ('kontrak', f'#/proyek/{pid}/kontrak'), ('naskah', f'#/proyek/{pid}/naskah')]:
         p3 = page

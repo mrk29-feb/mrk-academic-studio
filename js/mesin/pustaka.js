@@ -134,6 +134,7 @@
       e.kode = [...new Set([...(e.kode || []), ...(r.kode || [])])];
       e.alias = [...new Set([...(e.alias || []), ...(r.alias || [])])];
       e.diverifikasi = r.diverifikasi || e.diverifikasi;
+      if (r.indeksManual && !e.indeksManual) e.indeksManual = r.indeksManual; if (r.indeks && !e.indeks) e.indeks = r.indeks;
     });
     // akhiran ulang lintas pustaka
     const grup = {};

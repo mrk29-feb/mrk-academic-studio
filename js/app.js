@@ -181,14 +181,30 @@
     const b = S.rute[1] || 'pustaka'; const f = S.bankView[b]; return f ? f() : '';
   };
   S.bankView = {};
+  S.labeli = async (hanyaBaru) => { const n = MAS.indeks.labeli(S.bank.pustaka, S.bank.sjr, hanyaBaru); if (n) await St.simpanBank(S.bank, 'pustaka'); return n; };
+  S.hitungIndeks = (a) => { const h = { scopus: 0, bukan: 0, buku: 0, belum: 0, '': 0 }; a.forEach((r) => { h[MAS.indeks.status(r)]++; }); return h; };
+  // label + tombol putuskan, dipakai di Pustaka dan di tab Referensi
+  S.selIndeks = (r) => { const s = (r.indeks || {}).saran; const st = MAS.indeks.status(r); return `${MAS.indeks.lencana(r)}${st === 'belum' && s ? `<div class="kecil">Mungkin: ${esc(s.j)}${s.q ? ' (' + s.q + ')' : ''} <button class="kecil" data-a="terimaIndeks" data-x="${esc(r.id)}">Benar</button></div>` : ''}<select data-ganti="gantiIndeks" data-x="${esc(r.id)}" class="kecil" aria-label="Ubah status" style="width:auto;margin-top:3px"><option value="">${r.indeksManual ? 'kembali otomatis' : 'ubah…'}</option>${['scopus', 'bukan', 'buku'].map((k) => `<option value="${k}" ${r.indeksManual === k ? 'selected' : ''}>${MAS.indeks.LABEL[k]}</option>`).join('')}</select>`; };
+  const periksaUlangSitasi = () => { S.proyek.forEach((p) => { if (p.jenis !== 'artikel' || !(p.unit || []).some((u) => u.draf)) return; p.unit.forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); }); S.simpanP(p, true); }); };
+  A.gantiIndeks = async (el) => { const r = S.bank.pustaka.find((x) => x.id === el.dataset.x); if (!r) return; r.indeksManual = el.value || undefined; await St.simpanBank(S.bank, 'pustaka'); periksaUlangSitasi(); S.render(); };
+  A.terimaIndeks = async (el) => { const r = S.bank.pustaka.find((x) => x.id === el.dataset.x); const s = r && (r.indeks || {}).saran; if (!s) return; r.indeksManual = 'scopus'; r.indeks = { s: 'scopus', q: s.q, negara: s.n, jenis: s.y, judul: s.j }; await St.simpanBank(S.bank, 'pustaka'); periksaUlangSitasi(); S.render(); };
+  A.unggahSjr = async () => {
+    const [f] = await S.pilihBerkas('.csv,.xlsx,.xls,.txt'); if (!f) return; S.toast('Membaca daftar jurnal…'); const buf = await S.bacaBerkas(f); const b = new Uint8Array(buf);
+    const biner = (b[0] === 0x50 && b[1] === 0x4b) || (b[0] === 0xd0 && b[1] === 0xcf); let teks = ''; if (!biner) { teks = new TextDecoder('utf-8').decode(b); if (teks.includes('\uFFFD')) teks = new TextDecoder('windows-1252').decode(b); }
+    const d = MAS.indeks.uraiDaftar(biner ? MAS.registri.dariLembar(b).baris : teks, f.name); if (!d) { S.toast('Ini bukan daftar jurnal SCImago. Berkasnya harus memuat kolom Title, SJR, dan SJR Best Quartile.', true); return; }
+    S.bank.sjr = d; await St.simpanBank(S.bank, 'sjr'); await S.labeli(false); periksaUlangSitasi(); const h = S.hitungIndeks(S.bank.pustaka); S.toast(`${d.n.toLocaleString('id-ID')} jurnal terbaca. Referensi: ${h.scopus} Scopus, ${h.bukan} bukan, ${h.belum} belum pasti.`); S.render();
+  };
+  S.kartuSjr = () => { const d = S.bank.sjr; return `<div class="kartu"><h3>Daftar jurnal Scopus ${d ? `<span class="lencana hijau">SCImago ${esc(d.tahun)}, ${d.n.toLocaleString('id-ID')} jurnal</span>` : '<span class="lencana kuning">belum diunggah</span>'}</h3><p class="kecil">${d ? 'Perbarui setahun sekali, saat SCImago menerbitkan data baru.' : 'Dibutuhkan agar dashboard bisa membedakan referensi Scopus dan bukan. Sebelum diunggah, saringan artikel Scopus belum bekerja.'} Buka <a href="https://www.scimagojr.com/journalrank.php" target="_blank" rel="noopener">scimagojr.com</a>, klik <b>Download data</b>, lalu unggah berkasnya di sini.</p><button class="${d ? '' : 'utama'}" data-a="unggahSjr">${d ? 'Ganti daftar' : 'Unggah daftar SCImago (.csv)'}</button><p class="kecil" style="margin-bottom:0">Label menunjukkan status jurnal menurut daftar tahun itu. Untuk referensi kunci, cek lagi di Scopus.</p></div>`; };
   S.bankView.pustaka = () => {
-    const q = (S.ui.cariPustaka || '').trim(); let daftar = S.bank.pustaka;
+    const q = (S.ui.cariPustaka || '').trim(); let daftar = S.bank.pustaka; const hi = S.hitungIndeks(daftar); const sr = S.ui.saringPustaka || '';
     if (q) daftar = MAS.pustaka.saran(daftar, q, [], 200).map((x) => x.r).concat(daftar.filter((r) => U.normal(r.kunci).includes(U.normal(q)))).filter((r, i, a) => a.indexOf(r) === i);
+    if (sr) daftar = daftar.filter((r) => MAS.indeks.status(r) === sr);
     return `<h1>Pustaka Referensi</h1><p class="kecil">Pustaka Global terisi dari setiap impor Scite. Entri disatukan per DOI; akhiran tahun a/b palsu diperbaiki otomatis. Referensi masuk ke proyek hanya bila Bapak menyetujuinya.</p>
-      <div class="kartu baris"><button class="utama" data-a="imporScite" data-x="">Impor output Scite (.docx/.txt)</button><button data-a="tambahAPA">Tempel daftar APA manual</button><input type="text" style="max-width:340px" placeholder="Cari judul, penulis, kata kunci…" data-ui="cariPustaka" value="${esc(S.ui.cariPustaka || '')}" data-render="1"><span class="kecil">${S.bank.pustaka.length} entri</span></div>
+      ${S.kartuSjr()}
+      <div class="kartu baris"><button class="utama" data-a="imporScite" data-x="">Impor output Scite (.docx/.txt)</button><button data-a="tambahAPA">Tempel daftar APA manual</button><input type="text" style="max-width:340px" placeholder="Cari judul, penulis, kata kunci…" data-ui="cariPustaka" value="${esc(S.ui.cariPustaka || '')}" data-render="1"><select data-ui="saringPustaka" data-render="1" style="width:auto" aria-label="Saring status"><option value="">Semua status</option>${['scopus', 'bukan', 'buku', 'belum'].map((k) => `<option value="${k}" ${sr === k ? 'selected' : ''}>${MAS.indeks.LABEL[k]} (${hi[k]})</option>`).join('')}</select><span class="kecil">${S.bank.pustaka.length} entri</span></div>
       ${S.ui.hasilImpor ? `<div class="kartu"><h3>Hasil impor terakhir</h3><p>${S.ui.hasilImpor.statistik.entri} entri dibaca → <b>${S.ui.hasilImpor.statistik.unik}</b> karya unik (${S.ui.hasilImpor.statistik.ganda} entri ganda disatukan), ${S.ui.hasilImpor.statistik.pernyataan} pernyataan Scite tersimpan, ${S.ui.hasilImpor.baru} baru di Pustaka Global.</p>${S.ui.hasilImpor.perbaikan.length ? `<details><summary>${S.ui.hasilImpor.perbaikan.length} perbaikan akhiran tahun</summary><table class="data"><tr><th>Tertulis</th><th>Menjadi</th><th>Alasan</th></tr>${S.ui.hasilImpor.perbaikan.slice(0, 200).map((x) => `<tr><td>${esc(x.dari)}</td><td>${esc(x.ke)}</td><td>${esc(x.alasan)}</td></tr>`).join('')}</table></details>` : ''}</div>` : ''}
-      <div class="kartu"><table class="data"><tr><th>Sitasi</th><th>Judul & jurnal</th><th>Kode Scite</th><th>Teori besar</th><th></th></tr>
-      ${daftar.slice(0, 300).map((r) => `<tr><td style="white-space:nowrap">${esc(r.kunci)}</td><td>${esc(r.judul)}<div class="kecil">${esc(r.jurnal)}${r.doi ? ' • ' + esc(r.doi) : ''} • ${(r.pernyataan || []).length} pernyataan</div></td><td>${(r.kode || []).map((k) => `<span class="lencana">${esc(k)}</span>`).join('')}</td><td><input type="checkbox" ${r.teoriBesar ? "checked" : ""} data-ganti="teoriBesar" data-x="${esc(r.id)}"></td><td><button class="kecil bahaya" data-a="hapusRef" data-x="${esc(r.id)}">Hapus</button></td></tr>`).join('')}</table>${daftar.length > 300 ? '<p class="kecil">Menampilkan 300 pertama; gunakan pencarian.</p>' : ''}</div>`;
+      <div class="kartu"><table class="data"><tr><th>Sitasi</th><th>Judul & jurnal</th><th>Indeks</th><th>Kode Scite</th><th>Teori besar</th><th></th></tr>
+      ${daftar.slice(0, 300).map((r) => `<tr><td style="white-space:nowrap">${esc(r.kunci)}</td><td>${esc(r.judul)}<div class="kecil">${esc(r.jurnal)}${r.doi ? ' • ' + esc(r.doi) : ''} • ${(r.pernyataan || []).length} pernyataan</div></td><td>${S.selIndeks(r)}</td><td>${(r.kode || []).map((k) => `<span class="lencana">${esc(k)}</span>`).join('')}</td><td><input type="checkbox" ${r.teoriBesar ? "checked" : ""} data-ganti="teoriBesar" data-x="${esc(r.id)}"></td><td><button class="kecil bahaya" data-a="hapusRef" data-x="${esc(r.id)}">Hapus</button></td></tr>`).join('')}</table>${daftar.length > 300 ? '<p class="kecil">Menampilkan 300 pertama; gunakan pencarian.</p>' : ''}</div>`;
   };
   A.imporScite = async (el) => {
     const [f] = await S.pilihBerkas('.docx,.txt,.md'); if (!f) return;
@@ -207,7 +223,7 @@
     const el = { dataset: { kode: kodeDefault, x: pid } };
     const h = MAS.pustaka.imporScite(teks, label, el.dataset.kode || '');
     if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di teks ini.', true); return false; }
-    h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await St.simpanBank(S.bank, 'pustaka');
+    h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await S.labeli(true); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;
     if (p) {
       const ids = new Set(p.pustaka); const kodeDiimpor = new Set();
@@ -216,11 +232,11 @@
       (p.rencanaRef || []).forEach((x) => { if (kodeDiimpor.has(x.kode)) x.status = 'diimpor'; });
       await St.simpanProyek(p);
     }
-    S.ui.hasilImpor = h; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.`); S.render(); return true;
+    S.ui.hasilImpor = h; const br = S.bank.pustaka.filter((r) => h.rekaman.some((x) => x.id === r.id)); const lolos = p && MAS.indeks.menyaring(p, S.bank) ? br.filter((r) => MAS.indeks.boleh(p, r, S.bank)).length : null; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.${lolos === null ? '' : ` ${lolos} lolos saringan Scopus, ${br.length - lolos} tersaring.`}`); S.render(); return true;
   };
   A.tambahAPA = async () => {
     const t = await S.isian('Tempel satu atau beberapa entri APA (satu per baris):'); if (!t) return;
-    const h = MAS.pustaka.imporScite('References:\n' + t, 'manual'); const n = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await St.simpanBank(S.bank, 'pustaka'); S.toast(`${n} entri baru.`); S.render();
+    const h = MAS.pustaka.imporScite('References:\n' + t, 'manual'); const n = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await S.labeli(true); await St.simpanBank(S.bank, 'pustaka'); S.toast(`${n} entri baru.`); S.render();
   };
   A.teoriBesar = async (el) => { const r = S.bank.pustaka.find((x) => x.id === el.dataset.x); if (r) { r.teoriBesar = !r.teoriBesar; S.simpanB('pustaka'); } };
   A.hapusRef = async (el) => { if (!await S.yakin('Hapus referensi ini dari Pustaka Global?')) return; S.bank.pustaka = S.bank.pustaka.filter((r) => r.id !== el.dataset.x); await St.simpanBank(S.bank, 'pustaka'); S.render(); };
@@ -398,7 +414,7 @@
       <p class="kecil">Pemulihan menggabungkan data: proyek yang di perangkat ini lebih baru tidak ditimpa, dan Bapak akan diberi tahu.</p></div>`;
   };
   A.cadangkan = async (el) => { const d = await St.buatCadangan(el.dataset.x === '1'); S.unduhTeks(JSON.stringify(d), `MRK Academic Studio cadangan ${U.tanggal()}${el.dataset.x === '1' ? '' : ' ringan'}.json`, 'application/json'); S.toast('Cadangan diunduh.'); S.render(); };
-  A.pulihkan = async () => { const [f] = await S.pilihBerkas('.json'); if (!f) return; const d = JSON.parse(await S.bacaBerkas(f, 'teks')); const h = await St.pulihkan(d); S.bank = await St.muatBank(); S.proyek = await St.semuaProyek(); S.toast(`${h.proyek} proyek dipulihkan.`); if (h.peringatan.length) await S.info(h.peringatan.join('\n')); S.render(); };
+  A.pulihkan = async () => { const [f] = await S.pilihBerkas('.json'); if (!f) return; const d = JSON.parse(await S.bacaBerkas(f, 'teks')); const h = await St.pulihkan(d); S.bank = await St.muatBank(); S.proyek = await St.semuaProyek(); await S.labeli(true); S.toast(`${h.proyek} proyek dipulihkan.`); if (h.peringatan.length) await S.info(h.peringatan.join('\n')); S.render(); };
 
   S.view.panduan = async () => `<h1>Panduan</h1>
     <div class="kartu"><h3>Alur kerja v2.0</h3><ol><li><b>Ide</b>: pilih satu kandidat dan simpan ringkasannya.</li><li><b>Kontrak</b>: kunci celah, hipotesis, arti variabel, dan istilah. Kontrak ikut di setiap permintaan, jadi isi antarbagian tetap sejalan.</li><li><b>Referensi</b>: Claude menyiapkan kueri; Bapak menjalankannya di Scite dan mengimpor hasilnya.</li><li><b>Olah data</b>: satu langkah setiap kali, keluaran dikirim balik untuk diperiksa.</li><li><b>Naskah</b>: isi Arahan Bapak, tulis, periksa, lalu "Setujui dan lanjut".</li><li><b>Penilaian</b>: penilai terpisah memberi status layak atau belum layak.</li><li><b>Ekspor</b>: naskah Word dan turunannya.</li></ol>${root.MAS_ARTEFAK ? '<p class="kecil">Di versi ini Claude dipanggil langsung dari tombol. Instruksi ARIA v6 ikut dikirim otomatis, jadi tidak perlu membuka Project. Pemakaiannya dihitung ke batas akun Claude Bapak.</p>' : '<p class="kecil">Versi ini memakai cara salin-tempel. Versi yang tersambung langsung tersedia sebagai artefak di akun Claude Bapak.</p>'}</div>
