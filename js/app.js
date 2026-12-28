@@ -227,6 +227,7 @@
     return S.masukkanRekaman(h, kodeDefault, pid);
   };
   S.masukkanRekaman = async (h, kodeDefault, pid) => {
+    h.perbaikan = h.perbaikan || []; h.statistik = Object.assign({ entri: h.rekaman.length, unik: h.rekaman.length, ganda: 0, pernyataan: h.rekaman.reduce((s, r) => s + (r.pernyataan || []).length, 0) }, h.statistik);
     const el = { dataset: { kode: kodeDefault, x: pid } };
     h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await S.labeli(true); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;

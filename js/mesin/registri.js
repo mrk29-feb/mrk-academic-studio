@@ -81,7 +81,8 @@
   // Angka baku yang memang tidak ada di tabel hasil: ambang uji dan taraf signifikansi
   const BAKU = new Set([0.001, 0.005, 0.01, 0.02, 0.05, 0.08, 0.1, 0.15, 0.19, 0.2, 0.25, 0.33, 0.35, 0.4, 0.5, 0.6, 0.67, 0.7, 0.708, 0.75, 0.8, 0.85, 0.9, 0.95, 1.28, 1.64, 1.645, 1.65, 1.96, 2.33, 2.57, 2.576, 2.58, 3.3, 3.33]);
   const RE_AMBANG = /[<>≤≥]\s*$|\b(?:below|above|under|over|exceed\w*|surpass\w*|threshold\w*|cut-?offs?|criteri\w+|benchmark\w*|at least|at most|minimum|maximum|recommended|less than|greater than|lower than|higher than|more than|suggested|acceptable|liberal|conservative|stricter|di bawah|di atas|melebihi|minimal|maksimal|ambang|batas|kriteria|kurang dari|lebih dari|disarankan|significance level|level of|taraf)\b[^.;]{0,55}$/i;
-  R.angkaBaku = (kal, a) => { const v = Math.abs(a.v); if (!BAKU.has(v)) return false; const s = kal.slice(0, a.idx); const e = kal.slice(a.idx + a.s.length, a.idx + a.s.length + 32); return RE_AMBANG.test(s) || /^\s*(?:%\s*)?(?:\([^)]*\)\s*)?(?:significance\s+)?(?:level|threshold|cut-?off|criterion|taraf|ambang)/i.test(e); };
+  R.angkaBaku = (kal, a) => { const v = Math.abs(a.v); if (/a priori|power analysis|minimum sample|inverse square root|sampel minimum|daya uji/i.test(kal)) return true; // perhitungan ukuran sampel bukan hasil penelitian
+    if (!BAKU.has(v)) return false; const s = kal.slice(0, a.idx); const e = kal.slice(a.idx + a.s.length, a.idx + a.s.length + 32); return RE_AMBANG.test(s) || /^\s*(?:%\s*)?(?:\([^)]*\)\s*)?(?:significance\s+)?(?:level|threshold|cut-?off|criterion|taraf|ambang)/i.test(e); };
   // Koefisien dibedakan dari statistik pendampingnya (p, t, SE, CI, R², N)
   const RE_PENDAMPING = /(?:\b(?:p|t|z|f|q|se|s\.e\.|sd|ci|n|vif|srmr|htmt|ave|cr)|(?:adjusted\s+)?[rfq](?:²|2)|chi-?square|χ²|p-?values?|t-?(?:values?|statistics?)|standard errors?|std\.? err\w*)\s*(?:\([^)]*\)\s*)?(?:[=<>≤≥:]|is|was|of|adalah|sebesar)?\s*$/i;
   const RE_SIG = /signifikan|significant|bermakna/i;
@@ -149,12 +150,16 @@
   // Hubungkan hipotesis ke baris keluaran SmartPLS, Stata, EViews, atau SPSS. vars: [{nama, singkatan}] dari Kontrak dan Instrumen.
   const RE_KOEF = /original sample|path coeff|^coef|coefficient|koefisien|^beta\b|^β$|^b$|estimate|unstandardized b/i; const RE_P = /p[\s-]*values?|^p$|^p\s*>|p>\|?[tz]|^sig\b|^sig\.|prob/i;
   const sisi = (s) => U.normal(String(s).replace(/[_()]/g, ' ')).replace(/\s+/g, ' ').trim();
-  R.hubungkan = (reg, vars) => {
-    const v = (vars || []).filter((x) => x.nama || x.singkatan).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return 0; let n = 0;
+  // Pengenal variabel di kalimat: mengembalikan nomor variabel menurut urutan kemunculannya
+  R.pengenal = (vars) => {
+    const v = (vars || []).filter((x) => x.nama || x.singkatan).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return () => [];
     // kata khas satu variabel ("authenticity" untuk Perceived authenticity) ikut dikenali bila tidak dipakai variabel lain
     v.forEach((x) => x.w.filter((w) => !/^(perceived|customer|consumer|social|total|level|index|value|quality|persepsi|tingkat|nilai)$/.test(w) && !v.some((y) => y !== x && y.w.includes(w))).forEach((w) => x.k.push(w)));
+    return (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(...x.k.map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
+  };
+  R.hubungkan = (reg, vars) => {
+    const punya = R.pengenal(vars); let n = 0; if (!(vars || []).some((x) => x.nama || x.singkatan)) return 0;
     const cap = (h) => [h.tabel, h.baris, h.kolKoef, h.kolP].join('|');
-    const punya = (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(...x.k.map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
     const jalur = []; const regresi = [];
     (reg.tabel || []).forEach((t) => { if (!t.baris.length || t.jenis === 'dataset') return; const kep = t.baris[0]; const jp = kep.findIndex((h, j) => j && RE_P.test(String(h).trim())); let jk = kep.findIndex((h, j) => j && RE_KOEF.test(String(h).trim())); const bd = t.baris.slice(t.kepala); const panah = bd.filter((r) => /->|→|=>|<-/.test(r[0]));
       if (panah.length) { if (jk < 0) jk = 1; panah.forEach((r) => { const terbalik = /<-/.test(r[0]); const s = r[0].split(/\s*(?:->|→|=>|<-)\s*/); if (terbalik) s.reverse(); jalur.push({ t, r, jk, jp, s: s.map(punya) }); }); return; }

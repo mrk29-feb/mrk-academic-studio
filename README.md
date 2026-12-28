@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.5.0)
+# MRK Academic Studio (v2.6.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.6.0**: ukuran sampel di tab Instrumen memakai dua metode (akar kuadrat terbalik dan uji daya a priori setara G*Power), target dengan cadangan, dan kalimat siap pakai beserta rujukannya.
 - **v2.5.0**: versi Claude mencari langsung di Scite lewat konektor. Satu tombol menjalankan semua pertanyaan bagian yang siap; hasil disaring Scopus, dicentang sesuai kuota, lalu disetujui. Daftar pustaka diambil dari Scite, bukan disusun ulang.
 - **v2.4.0** (rilis penutup): rencana referensi berisi 3 sampai 5 pertanyaan pendek per bagian dengan tombol Longgarkan; hasil dan pembahasan disusun setelah tabel analisis masuk Registri; cakupan dihitung dari referensi unik; hipotesis terhubung otomatis ke keluaran SmartPLS, Stata, EViews, dan SPSS; peringatan palsu di pemeriksa klaim, ambang uji, dan sitasi diperbaiki. Uji satu artikel penuh dari ide sampai Word: `tests/browser_contoh.py`.
 - **v2.3.1**: kode satu huruf (I, L, M, R, D) di jawaban batch Scite dikenali; referensi langsung terhubung ke bagian dan dipilihkan sesuai kuota; panel "Belum terhubung" dengan saran bagian; prompt Scite menerima Q1 sampai Q4 dan menyebut jurnal Scopus dari pustaka sebagai titik awal.

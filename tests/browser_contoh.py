@@ -108,6 +108,7 @@ with sync_playwright() as pw:
      page.locator('[data-a="longgarkan"]').first.click(); page.wait_for_timeout(150); cek('What explains authentic signals?' in page.evaluate('navigator.clipboard.readText()') and 'versi umum' in isi(), 'Longgarkan menyalin versi umum'); page.screenshot(path='/tmp/c1.png', full_page=True)
     if not PAKAI_SCITE: cari(); cek(max(PANJANG) < 700, f'prompt Scite pendek (terpanjang {max(PANJANG)} huruf)')
     st = q("R.cakupan(p, bank).map((c) => [c.u.kunci, c.kuota, c.unik, c.status])"); print('     ', st); cek(all(x[3] == ('menunggu hasil' if x[0] in ('hasil', 'robust', 'diskusi') else 'cukup') for x in st), 'cakupan: yang bisa dicari sudah cukup, sisanya menunggu hasil')
+    ke('#/bank/pustaka'); cek('Pustaka' in isi(), 'halaman Pustaka terbuka setelah impor')
     # 3) tabel analisis dan hipotesis otomatis
     ke(f'#/proyek/{pid}/registri')
     for jd, tb in TABEL.items(): page.fill('[data-ui="tempelTabel"]', tb); page.click('[data-a="tambahTabel"]'); page.wait_for_timeout(200); page.evaluate('([i, j]) => { const p = MAS_UI.proyek.find((x) => x.id === i); const t = p.registri.tabel[p.registri.tabel.length - 1]; t.judul = j; MAS_UI.simpanP(p); MAS_UI.render(); }', [pid, jd])
