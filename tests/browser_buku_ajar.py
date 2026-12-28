@@ -39,7 +39,7 @@ with sync_playwright() as pw:
     cek(page.locator('text=B1.2').count() >= 1 and 'kurang' in page.inner_text('#main'), 'peta cakupan tampil')
     # naskah: pilih referensi & kasus dengan dataset
     u = page.evaluate("MAS_UI.p().unit.find(x=>x.kodeRef==='B1.2').id"); page.evaluate(f"MAS_UI.ui.unit={{}};MAS_UI.ui.unit['{pid}']='{u}'")
-    page.goto(BASE + f'#/proyek/{pid}/naskah'); page.wait_for_selector('text=Pilih otomatis'); page.click('button:has-text("Pilih otomatis")'); page.wait_for_timeout(300)
+    page.goto(BASE + f'#/proyek/{pid}/naskah'); cek(page.evaluate(f"MAS_UI.p().unit.find(x=>x.id==='{u}').refPilih.length") > 0, 'impor langsung memilihkan referensi'); page.click('summary:has-text("Referensi bagian ini")'); page.click('button:has-text("Pilih otomatis")'); page.wait_for_timeout(300)
     cek(page.evaluate(f"MAS_UI.p().unit.find(x=>x.id==='{u}').refPilih.length") == 2, 'pilih referensi otomatis')
     page.click('button:has-text("Salin prompt draf")'); page.wait_for_timeout(200); cek('Temuan (Scite B1.2)' in page.evaluate('navigator.clipboard.readText()'), 'prompt draf membawa referensi terpilih')
     k = page.evaluate("MAS_UI.p().unit.find(x=>x.jenisSub==='kasus' && x.nomorBab===1).id"); page.evaluate(f"MAS_UI.ui.unit['{pid}']='{k}'"); page.goto(BASE + f'#/proyek/{pid}/kartu'); page.goto(BASE + f'#/proyek/{pid}/naskah'); page.wait_for_selector('text=Dataset bab 1')

@@ -65,6 +65,21 @@
   // rencana lama untuk bagian yang tidak lagi butuh sitasi dibuang, kecuali hasilnya sudah diimpor
   R.rapikanRencana = (p) => { if (!R.artikel(p) || !(p.rencanaRef || []).length) return; p.rencanaRef = p.rencanaRef.filter((x) => x.kode !== 'C' || x.status === 'diimpor' || p.unit.some((u) => R.kodeUnit(p, u) === 'C' && R.butuh(p, u))); };
 
+  // Kode yang sah di proyek ini, untuk membaca jawaban batch
+  R.kodeSah = (p) => [...new Set(R.unitButuh(p).map((u) => R.kodeUnit(p, u)).concat((p.rencanaRef || []).map((x) => x.kode)))];
+  // Pilihkan referensi yang sudah terhubung ke tiap bagian. Pilihan Bapak dan bagian yang sudah berdraf tidak disentuh.
+  R.pilihkan = (p, bank) => {
+    const un = R.unitButuh(p); const bebas = un.filter((u) => !u.draf && (!(u.refPilih || []).length || u.refOto)); const pakai = new Set(); un.filter((u) => !bebas.includes(u)).forEach((u) => (u.refPilih || []).forEach((i) => pakai.add(i))); let n = 0;
+    bebas.forEach((u) => { const t = R.kandidat(p, u, bank).terpetakan.slice(); const sar = MAS.indeks.menyaring(p, bank); t.sort((a, b) => (pakai.has(a.id) ? 1 : 0) - (pakai.has(b.id) ? 1 : 0) || (sar ? MAS.indeks.peringkat(a) - MAS.indeks.peringkat(b) : 0) || (b.pernyataan || []).length - (a.pernyataan || []).length); if (!t.length) return; u.refPilih = t.slice(0, R.kuota(p, u, bank)).map((r) => r.id); u.refOto = true; u.refPilih.forEach((i) => pakai.add(i)); n++; });
+    return n;
+  };
+  // Referensi proyek yang belum terhubung ke bagian mana pun, beserta bagian yang paling cocok
+  R.belumTerhubung = (p, bank) => {
+    const un = R.unitButuh(p); if (!un.length) return []; const sah = un.map((u) => R.kodeUnit(p, u)); const a = R.pool(p, bank).filter((r) => !R.kodeRef(p, r).some((k) => sah.some((s) => R.cocokKode(k, s)))); if (!a.length) return [];
+    const nilai = new Map(a.map((r) => [r.id, []])); un.forEach((u) => { const it = (p.rencanaRef || []).find((x) => x.kode === R.kodeUnit(p, u)); const q = [it ? it.pertanyaan + ' ' + it.boolean.replace(/AND|OR|NOT|[()"*]/g, ' ') : '', u.outline].join(' ').trim() || u.judul; const h = MAS.pustaka.saran(a, q, [], a.length); const maks = h.length ? h[0].skor : 1; h.forEach((x) => nilai.get(x.r.id).push({ kode: R.kodeUnit(p, u), skor: x.skor / Math.sqrt(maks) })); });
+    return a.map((r) => { const s = nilai.get(r.id).sort((x, y) => y.skor - x.skor)[0]; return { r, kode: s ? s.kode : '' }; });
+  };
+
   // ---- peta cakupan
   R.cakupan = (p, bank) => {
     const pool = R.pool(p, bank); const semua = R.semua(p, bank);
@@ -96,11 +111,14 @@
     return out.filter((x) => x.pertanyaan || x.boolean).map((x) => { const l = lama.find((y) => y.kode === x.kode); return Object.assign(x, l ? { status: l.status } : {}); });
   };
   R.kandidatGlobal = (p, item, bank) => MAS.pustaka.saran((bank.pustaka || []).filter((r) => MAS.indeks.boleh(p, r, bank)), item.pertanyaan + ' ' + item.boolean.replace(/AND|OR|NOT|[()"*]/g, ' '), p.pustaka, 10).filter((x) => x.skor >= 4).map((x) => x.r);
-  const SCOPUS = ' Use only articles published in journals indexed in Scopus, preferably Q1 or Q2. Do not use national or local journals that are not indexed in Scopus.';
-  R.promptBatch = (items, scopus) => `Please answer each of the following questions separately, citing peer-reviewed sources.${scopus ? SCOPUS : ''}\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nAfter all answers, give one combined list headed "References:" in APA 7th style, each entry with its DOI.\n\n${items.map((x) => `${x.kode}. ${x.pertanyaan}`).join('\n')}`;
+  const SCOPUS = ' Use only articles published in journals indexed in Scopus; any quartile from Q1 to Q4 is acceptable. Do not use preprints or national and local journals that are not indexed in Scopus.';
+  // jurnal Scopus (Q1 sampai Q4) yang sudah terbukti ada di pustaka dan paling dekat topiknya: titik awal, bukan pembatas
+  R.jurnalSaran = (kueri, bank, n) => { const a = (bank.pustaka || []).filter((r) => MAS.indeks.status(r) === 'scopus' && (r.indeks || {}).jenis !== 'p'); const skor = new Map(); MAS.pustaka.saran(a, kueri, [], 80).forEach((x) => { const j = ((r) => (r.indeks || {}).judul || r.jurnal)(x.r).replace(/\s*\([^)]*\)\s*$/, ''); if (j) skor.set(j, (skor.get(j) || 0) + x.skor); }); const urut = [...skor.entries()].sort((x, y) => y[1] - x[1]); return urut.filter((x) => x[1] >= urut[0][1] * 0.35).slice(0, n || 12).map((x) => x[0]); };
+  const kalimatJurnal = (j) => (j.length >= 3 ? ` Journals such as ${j.join('; ')} are good starting points, but do not limit the search to them.` : '');
+  R.promptBatch = (items, scopus, bank) => `Please answer each of the following questions separately, citing peer-reviewed sources.${scopus ? SCOPUS + (bank ? kalimatJurnal(R.jurnalSaran(items.map((x) => x.pertanyaan + ' ' + x.boolean).join(' '), bank)) : '') : ''}\nStart each answer on a new line with its code exactly as given (for example "${items[0] ? items[0].kode : 'B3.2'}. <question>").\nAfter all answers, give one combined list headed "References:" in APA 7th style, each entry with its DOI.\n\n${items.map((x) => `${x.kode}. ${x.pertanyaan}`).join('\n')}`;
   R.promptSusulan = (p, u, bank) => {
     const kode = R.kodeUnit(p, u); const it = (p.rencanaRef || []).find((x) => x.kode === kode); const ada = R.kandidat(p, u, bank).terpetakan; const semua = R.semua(p, bank).filter((r) => R.kodeRef(p, r).some((k) => R.cocokKode(k, kode)));
-    return `${kode}. ${it && it.pertanyaan ? it.pertanyaan : 'Find peer-reviewed evidence for: ' + u.judul + (u.outline ? ' (' + u.outline.replace(/\n/g, '; ').slice(0, 200) + ')' : '')}\nI need ${Math.max(1, R.kuota(p, u, bank) - ada.length)} additional sources that are NOT in this list: ${semua.map((r) => r.kunci).join('; ') || '-'}.${p.jenis === 'artikel' && p.kartu.saringScopus !== false ? SCOPUS : ''}\nStart the answer with the code "${kode}." and finish with a "References:" list in APA 7th style with DOIs.${it && it.boolean ? '\nBoolean query (for database search): ' + it.boolean : ''}`;
+    return `${kode}. ${it && it.pertanyaan ? it.pertanyaan : 'Find peer-reviewed evidence for: ' + u.judul + (u.outline ? ' (' + u.outline.replace(/\n/g, '; ').slice(0, 200) + ')' : '')}\nI need ${Math.max(1, R.kuota(p, u, bank) - ada.length)} additional sources that are NOT in this list: ${semua.map((r) => r.kunci).join('; ') || '-'}.${p.jenis === 'artikel' && p.kartu.saringScopus !== false ? SCOPUS + kalimatJurnal(R.jurnalSaran([it ? it.pertanyaan + ' ' + it.boolean : '', u.judul, u.outline, p.judul].join(' '), bank)) : ''}\nStart the answer with the code "${kode}." and finish with a "References:" list in APA 7th style with DOIs.${it && it.boolean ? '\nBoolean query (for database search): ' + it.boolean : ''}`;
   };
 
   // ---- referensi terpilih untuk prompt draf (pernyataan Scite yang kodenya cocok didahulukan)

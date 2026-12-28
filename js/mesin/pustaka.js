@@ -67,7 +67,18 @@
   // ------------------------------------------------------------------
   // IMPOR SCITE: teks penuh (dari DOCX/TXT) → {rekaman[], perbaikan[], statistik}
   // ------------------------------------------------------------------
-  P.imporScite = (teks, label, kodeDefault) => {
+  // Baris pembuka jawaban → {kode, sisa}. sah: kode yang memang ada di proyek (artikel memakai satu huruf: I, L, M, R, D).
+  P.bacaKode = (x, sah, tanya) => {
+    const angka = x.match(/^([A-Z]\d+\.\d+)[.:]\s+(.*)$/) || x.match(/^([A-Z]\d+)\.\s+(.*)$/); if (angka) return { kode: angka[1], sisa: angka[2] }; if (!sah || !sah.length) return null;
+    const judul = /^(#{1,6}\s|\*\*|__)/.test(x); const b = x.replace(/^#{1,6}\s*/, '').replace(/\*\*|__/g, '').replace(/^(?:\d+[.)]\s+|[-•]\s+)/, '').replace(/^(?:question|section|code|kode|bagian|pertanyaan)\s+/i, '').trim();
+    const m = b.match(/^[([]?([A-Z]\d*(?:\.\d+)?)(?:[)\]]\s*[.:–-]?|\s*[.:–-])(?:\s+(.*))?$/) || b.match(/^[([]?([A-Z]\d*(?:\.\d+)?)[)\]]?$/); if (!m || !sah.includes(m[1])) return null; const sisa = (m[2] || '').trim(); if (!sisa) return { kode: m[1], sisa };
+    if (/^[A-Z]\.\s/.test(sisa)) return null; // "D. H. Lawrence": inisial nama
+    const w = new Set(U.normal((tanya || {})[m[1]] || '').match(/[a-z]{4,}/g) || []); const k = [...new Set(U.normal(sisa).match(/[a-z]{4,}/g) || [])]; if (w.size && k.length && k.filter((z) => w.has(z)).length / Math.min(k.length, w.size) >= 0.5) return { kode: m[1], sisa };
+    if (/^[A-Z][\p{L}'’-]+(?:\s+(?:et al\.?|and|&)[^(]*)?,?\s*\(?\d{4}/u.test(sisa)) return null; // "R. Smith (2020) menemukan"
+    return judul || /\?\W*$/.test(sisa) || (sisa.length < 200 && !P.sitasiDiTeks(sisa).length) ? { kode: m[1], sisa } : null;
+  };
+  P.imporScite = (teks, label, kodeDefault, opsi) => {
+    const sah = (opsi || {}).sah || null; const tanya = (opsi || {}).tanya || null; const kodeBaris = (x) => P.bacaKode(x, sah, tanya);
     const t = String(teks || '').replace(/\r/g, '');
     const baris = t.split('\n');
     // 1) entri referensi: semua baris setelah judul "References"/"Daftar Pustaka" yang terurai sebagai APA
@@ -75,7 +86,7 @@
     for (const b of baris) {
       const x = b.trim();
       if (/^(references|reference list|daftar pustaka|referensi)\s*:?\s*$/i.test(x) || /^references\s*:/i.test(x)) { diRef = true; const sisa = x.replace(/^references\s*:\s*/i, ''); if (sisa) { const r = P.uraiAPA(sisa); if (r) entri.push(r); } continue; }
-      if (diRef) { const r = P.uraiAPA(x); if (r) entri.push(r); else if (/^[A-Z]\d+\.\d+[.:]\s/.test(x) || /^[A-Z]\d+\.\s/.test(x)) diRef = false; }
+      if (diRef) { const r = P.uraiAPA(x); if (r) entri.push(r); else if (kodeBaris(x)) diRef = false; }
     }
     // 2) satukan per DOI (atau judul)
     const peta = new Map(); const aliasKe = {}; let ganda = 0;
@@ -103,8 +114,8 @@
     diRef = false;
     for (const b of baris) {
       const x = b.trim(); if (!x) continue;
-      const mk = x.match(/^([A-Z]\d+\.\d+)[.:]\s+(.*)$/) || x.match(/^([A-Z]\d+)\.\s+(.*)$/); // kode bertitik boleh diikuti ':'; kode tunggal (M1:) tetap pernyataan
-      if (mk) { kode = mk[1]; judulKode[kode] = mk[2].slice(0, 160); diRef = false; continue; }
+      const mk = kodeBaris(x);
+      if (mk) { kode = mk.kode; judulKode[kode] = mk.sisa.slice(0, 160); diRef = false; if (!sah || !P.sitasiDiTeks(mk.sisa).length) continue; }
       if (/^references\s*:?/i.test(x)) { diRef = true; continue; }
       if (diRef) continue;
       const sit = P.sitasiDiTeks(x);
@@ -130,7 +141,7 @@
     baru.forEach((r) => {
       const e = idx.get(r.id);
       if (!e) { pustaka.push(r); idx.set(r.id, r); n++; return; }
-      (r.pernyataan || []).forEach((p) => { if (!e.pernyataan.some((q) => q.teks === p.teks)) e.pernyataan.push(p); });
+      (r.pernyataan || []).forEach((p) => { const q = e.pernyataan.find((z) => z.teks === p.teks); if (!q) e.pernyataan.push(p); else if (q.kode === '-' && p.kode !== '-') q.kode = p.kode; });
       e.kode = [...new Set([...(e.kode || []), ...(r.kode || [])])];
       e.alias = [...new Set([...(e.alias || []), ...(r.alias || [])])];
       e.diverifikasi = r.diverifikasi || e.diverifikasi;

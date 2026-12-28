@@ -221,7 +221,8 @@
   A.bukaTempelScite = async (el) => { const k = String(el.dataset.kode || '').replace(/\./g, '_'); S.ui.bukaTempel = S.ui.bukaTempel || {}; S.ui.bukaTempel[k] = !S.ui.bukaTempel[k]; S.render(); };
   S.prosesScite = async (teks, label, kodeDefault, pid) => {
     const el = { dataset: { kode: kodeDefault, x: pid } };
-    const h = MAS.pustaka.imporScite(teks, label, el.dataset.kode || '');
+    const p0 = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null; const opsi = p0 ? { sah: MAS.rujukan.kodeSah(p0), tanya: Object.fromEntries((p0.rencanaRef || []).map((x) => [x.kode, x.pertanyaan])) } : {};
+    const h = MAS.pustaka.imporScite(teks, label, el.dataset.kode || '', opsi);
     if (!h.rekaman.length) { S.toast('Tidak menemukan daftar referensi (judul "References:") di teks ini.', true); return false; }
     h.baru = MAS.pustaka.gabung(S.bank.pustaka, h.rekaman); await S.labeli(true); await St.simpanBank(S.bank, 'pustaka');
     const p = el.dataset.x ? S.proyek.find((x) => x.id === el.dataset.x) : null;
@@ -230,6 +231,8 @@
       h.rekaman.forEach((r) => { ids.add(r.id); (r.kode || []).forEach((k) => { MAS.rujukan.petakan(p, r.id, k); kodeDiimpor.add(k); }); if (el.dataset.kode && !(r.kode || []).length) { MAS.rujukan.petakan(p, r.id, el.dataset.kode); kodeDiimpor.add(el.dataset.kode); } });
       p.pustaka = [...ids]; p.sciteJudul = Object.assign(p.sciteJudul || {}, h.judulKode);
       (p.rencanaRef || []).forEach((x) => { if (kodeDiimpor.has(x.kode)) x.status = 'diimpor'; });
+      MAS.rujukan.pilihkan(p, S.bank); const id = new Set(h.rekaman.map((r) => r.id)); const pl = MAS.rujukan.pool(p, S.bank); const un = MAS.rujukan.unitButuh(p);
+      S.ui.laporImpor = { pid: p.id, total: h.rekaman.length, lolos: pl.filter((r) => id.has(r.id)).length, bagian: un.map((u) => { const k = MAS.rujukan.kodeUnit(p, u); return { judul: u.judul, kode: k, n: pl.filter((r) => id.has(r.id) && MAS.rujukan.kodeRef(p, r).some((z) => MAS.rujukan.cocokKode(z, k))).length }; }).filter((x) => x.n) };
       await St.simpanProyek(p);
     }
     S.ui.hasilImpor = h; const br = S.bank.pustaka.filter((r) => h.rekaman.some((x) => x.id === r.id)); const lolos = p && MAS.indeks.menyaring(p, S.bank) ? br.filter((r) => MAS.indeks.boleh(p, r, S.bank)).length : null; S.toast(`${h.statistik.unik} karya unik diimpor${p ? ' dan dimasukkan ke proyek' : ''}.${lolos === null ? '' : ` ${lolos} lolos saringan Scopus, ${br.length - lolos} tersaring.`}`); S.render(); return true;
