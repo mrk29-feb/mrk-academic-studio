@@ -10,6 +10,10 @@ for f in (R / 'js').rglob('*'):
     if n.endswith('.mjs'): n = n[:-4] + '.js'
     if not re.search(r'\.(js|md|txt)$', n): n += '.txt'
     (T / n).parent.mkdir(parents=True, exist_ok=True); shutil.copy(f, T / n)
+# layanan artefak menolak JavaScript yang memuat karakter kendali mentah; tulis sebagai \\xNN (nilainya sama)
+for f in T.rglob('*.js'):
+    s = f.read_text(encoding='utf-8', newline=''); b = re.sub(r'[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', lambda m: '\\x%02x' % ord(m[0]), s)
+    if b != s: assert not re.search(r'\\[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]', s); f.write_text(b, encoding='utf-8', newline=''); print('dirapikan:', f.name)
 h = (R / 'index.html').read_text(encoding='utf-8')
 h = re.sub(r'\?v=[\d.]+', '', h); h = h.replace('<script src="js/kunci.js"></script>', '<script>window.MAS_ARTEFAK = true;</script>'); h = re.sub(r'<meta name="robots"[^>]*>\n', '', h)
 h = h.replace('<script src="js/data/profil.js"></script>', '<script src="js/data/profil.js"></script>\n<script src="js/data/aria.js"></script>')
