@@ -152,20 +152,22 @@
   const sisi = (s) => U.normal(String(s).replace(/[_()]/g, ' ')).replace(/\s+/g, ' ').trim();
   // Pengenal variabel di kalimat: mengembalikan nomor variabel menurut urutan kemunculannya
   R.pengenal = (vars) => {
-    const v = (vars || []).filter((x) => x.nama || x.singkatan).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return () => [];
+    const kembar = new Set(); const v = (vars || []).filter((x) => x.nama || x.singkatan).filter((x) => { const k = sisi(x.singkatan || x.nama); const n = sisi(x.nama || x.singkatan); if (kembar.has(k) || kembar.has(n)) return false; kembar.add(k); kembar.add(n); return true; }).map((x) => ({ k: [x.singkatan, x.nama].filter(Boolean).map(sisi), w: sisi(x.nama || '').split(/[^a-z0-9]+/).filter((z) => z.length > 4) })).filter((x) => x.k.length); if (!v.length) return () => [];
     // kata khas satu variabel ("authenticity" untuk Perceived authenticity) ikut dikenali bila tidak dipakai variabel lain
-    v.forEach((x) => x.w.filter((w) => !/^(perceived|customer|consumer|social|total|level|index|value|quality|persepsi|tingkat|nilai)$/.test(w) && !v.some((y) => y !== x && y.w.includes(w))).forEach((w) => x.k.push(w)));
-    return (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(...x.k.map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
+    v.forEach((x) => x.w.filter((w) => !/^(perceived|customer|consumer|social|total|level|index|value|quality|persepsi|tingkat|nilai)$/.test(w) && !v.some((y) => y !== x && y.w.includes(w))).forEach((w) => (x.khas = x.khas || []).push(w)));
+    // kata khas hanya dipakai bila nama lengkap atau singkatan tidak cukup mengenali kalimatnya
+    const cari = (kunci) => (teks) => { const t = ' ' + sisi(teks).replace(/[^a-z0-9]+/g, ' ') + ' '; return v.map((x, i) => ({ i, p: Math.min(1e9, ...kunci(x).map((k) => { const q = t.indexOf(' ' + k.replace(/[^a-z0-9]+/g, ' ') + ' '); return q < 0 ? 1e9 : q; })) })).filter((x) => x.p < 1e9).sort((a, b) => a.p - b.p).map((x) => x.i); };
+    const pasti = cari((x) => x.k); const longgar = cari((x) => x.k.concat(x.khas || [])); return (teks, sisiJalur) => { const a = pasti(teks); return a.length >= (sisiJalur ? 1 : 2) ? a : longgar(teks); };
   };
   R.hubungkan = (reg, vars) => {
     const punya = R.pengenal(vars); let n = 0; if (!(vars || []).some((x) => x.nama || x.singkatan)) return 0;
     const cap = (h) => [h.tabel, h.baris, h.kolKoef, h.kolP].join('|');
     const jalur = []; const regresi = [];
     (reg.tabel || []).forEach((t) => { if (!t.baris.length || t.jenis === 'dataset') return; const kep = t.baris[0]; const jp = kep.findIndex((h, j) => j && RE_P.test(String(h).trim())); let jk = kep.findIndex((h, j) => j && RE_KOEF.test(String(h).trim())); const bd = t.baris.slice(t.kepala); const panah = bd.filter((r) => /->|→|=>|<-/.test(r[0]));
-      if (panah.length) { if (jk < 0) jk = 1; panah.forEach((r) => { const terbalik = /<-/.test(r[0]); const s = r[0].split(/\s*(?:->|→|=>|<-)\s*/); if (terbalik) s.reverse(); jalur.push({ t, r, jk, jp, s: s.map(punya) }); }); return; }
-      if (/descript|correlat|deskript|korelasi|vif|loading|reliab|htmt|fornell|univariate/i.test(t.judul || '')) return; const bintang = bd.some((r) => r.slice(1).some((c) => R.bintang(c) > 0)); if (jk < 0 && !bintang) return; bd.forEach((r) => { const s = punya(r[0]); if (s.length) regresi.push({ t, r, jk, jp, s, bintang }); }); });
+      if (panah.length) { if (jk < 0) jk = 1; panah.forEach((r) => { const terbalik = /<-/.test(r[0]); const s = r[0].split(/\s*(?:->|→|=>|<-)\s*/); if (terbalik) s.reverse(); jalur.push({ t, r, jk, jp, s: s.map((x) => punya(x, true)) }); }); return; }
+      if (/descript|correlat|deskript|korelasi|vif|loading|reliab|htmt|fornell|univariate/i.test(t.judul || '')) return; const bintang = bd.some((r) => r.slice(1).some((c) => R.bintang(c) > 0)); if (jk < 0 && !bintang) return; bd.forEach((r) => { const s = punya(r[0], true); if (s.length) regresi.push({ t, r, jk, jp, s, bintang }); }); });
     (reg.hipotesis || []).forEach((h) => {
-      if (h.tabel && h.oto !== cap(h)) { h.oto = ''; return; } const m = punya(h.pernyataan || ''); if (!m.length) return; const mod = /moderat|weaken|strengthen|memoderasi|memperlemah|memperkuat|interact/i.test(h.pernyataan); const med = /mediat|memediasi|through|melalui|indirect/i.test(h.pernyataan); let c = null; const himp = (a) => a.slice().sort().join();
+      if (h.tabel && h.oto !== cap(h)) { h.oto = ''; return; } const m = punya(h.pernyataan || ''); if (!m.length) return; const mod = /moderat|weaken|strengthen|memoderasi|(?:mem|me)?per(?:lemah|kuat)|m?elemahkan|(?:me)?nguatkan|interact/i.test(h.pernyataan); const med = /mediat|memediasi|through|melalui|indirect/i.test(h.pernyataan); let c = null; const himp = (a) => a.slice().sort().join();
       if (jalur.length) c = med && m.length >= 3 ? jalur.find((x) => x.s.length === 3 && himp([].concat(...x.s)) === himp(m.slice(0, 3))) : mod && m.length >= 3 ? jalur.find((x) => x.s.length === 2 && x.s[0].length === 2 && himp(x.s[0].concat(x.s[1])) === himp(m.slice(0, 3))) : jalur.find((x) => x.s.length === 2 && x.s[0].length === 1 && x.s[1].length === 1 && x.s[0][0] === m[0] && x.s[1][0] === m[1]);
       else if (!med) c = regresi.find((x) => (mod ? x.s.length >= 2 && x.s.every((i) => m.includes(i)) : x.s.length === 1 && x.s[0] === m[0]));
       if (!c) { if (h.oto) Object.assign(h, { tabel: '', baris: '', kolKoef: '', kolP: '', oto: '' }); return; }

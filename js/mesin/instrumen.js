@@ -24,6 +24,10 @@
     const pilih = [...ambil].sort((a, b) => a - b).filter((j) => iR < 0 || j < iR || (iA > iR && j >= iA)).map((j) => par[j]).filter(Boolean).join('\n'); return (pilih.length > 400 ? pilih : par.filter(Boolean).join('\n')).slice(0, 18000);
   };
 
+  // Butir yang ditempel dari tabel atau lampiran artikel: disimpan apa adanya, teks pendek pun diterima
+  N.tambahTempelan = (p, nama, konstruk, teks) => { const t = String(teks || '').trim(); if (U.kata(t) < 5 || !String(nama || '').trim()) return null; const s = N.siapkan(p); const b = { no: s.berkas.reduce((m, x) => Math.max(m, x.no), 0) + 1, nama: String(nama).trim(), konstruk: String(konstruk || '').trim(), teks: t.slice(0, 18000), tempel: true }; s.berkas.push(b); return b; };
+  N.BARU = 'Developed for this study';
+
   // ---- jawaban Claude → instrumen
   N.urai = (p, teks) => {
     const t = U.bacaJawaban(teks).teks; const bag = []; let kini = null; t.split('\n').forEach((b) => { const m = b.match(/^##\s+(.+?)\s*$/); if (m) { kini = { j: m[1], isi: [] }; bag.push(kini); } else if (kini) kini.isi.push(b); });
@@ -80,7 +84,7 @@
   // Prediktor terbanyak yang menuju satu variabel, dibaca dari hipotesis di Kontrak
   N.prediktor = (p) => {
     const kenal = MAS.registri.pengenal(((p.kontrak || {}).variabel || []).concat((p.instrumen || {}).konstruk || [])); const ke = new Map(); const tambah = (y, x) => { if (!ke.has(y)) ke.set(y, new Set()); ke.get(y).add(x); };
-    MAS.kontrak.hipotesis(p).forEach((h) => { const m = kenal(h.pernyataan); if (m.length < 2) return; const y = m[m.length - 1]; m.slice(0, -1).forEach((x) => tambah(y, x)); if (/moderat|weaken|strengthen|memoderasi|memperlemah|memperkuat|interact/i.test(h.pernyataan)) tambah(y, m.slice(0, -1).join('×')); if (/^\W*\S.*\bmediat|memediasi/i.test(h.pernyataan) && m.length === 3) tambah(m[0], m[1]); });
+    MAS.kontrak.hipotesis(p).forEach((h) => { const m = kenal(h.pernyataan); if (m.length < 2) return; const lewat = h.pernyataan.split(/\b(?:melalui|through|via)\b/i); if (lewat.length === 2) { const a = kenal(lewat[0]); const z = kenal(lewat[1]); if (a.length >= 2 && z.length) { const akhir = a[a.length - 1]; a.slice(0, -1).forEach((x) => { tambah(akhir, x); z.forEach((md) => tambah(md, x)); }); z.forEach((md) => tambah(akhir, md)); return; } } const y = m[m.length - 1]; m.slice(0, -1).forEach((x) => tambah(y, x)); if (/moderat|weaken|strengthen|memoderasi|(?:mem|me)?per(?:lemah|kuat)|m?elemahkan|(?:me)?nguatkan|interact/i.test(h.pernyataan)) tambah(y, m.slice(0, -1).join('×')); if (/^\W*\S.*\bmediat|memediasi/i.test(h.pernyataan) && m.length === 3) tambah(m[0], m[1]); });
     return [...ke.values()].reduce((a, s) => Math.max(a, s.size), 0);
   };
   // Ringkasan sampel: metode yang berlaku, angka terbesar, dan target setelah cadangan

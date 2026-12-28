@@ -21,7 +21,11 @@
   K.bidang = (p) => Object.entries(p.jenis === 'buku' ? BUKU : F).map(([k, v]) => ({ k, nama: v[0], bantu: v[1] }));
   K.pakaiVariabel = (p) => p.jenis !== 'buku';
   K.KOLOM = [['nama', 'Variabel'], ['singkatan', 'Singkatan'], ['definisi', 'Definisi & satuan'], ['tinggi', 'Arti nilai TINGGI'], ['sumber', 'Sumber']];
-  K.siapkan = (p) => { p.kontrak = Object.assign({ versi: 0, dikunci: false, isi: {}, variabel: [], sidik: '' }, p.kontrak || {}); return p.kontrak; };
+  // Baris tabel variabel saja: catatan di bawah tabel (mis. [BENTURAN KONTRAK: ...]) tidak ikut
+  const barisVariabel = (teks) => { const b = String(teks || '').split('\n'); const pipa = b.filter((x) => (x.match(/\|/g) || []).length >= 2); return U.parseTabel((pipa.length ? pipa : b.filter((x) => !/^\s*\[/.test(x))).join('\n')).filter((r) => r.length >= 2 && !/^variabel$/i.test(r[0])).map((r) => ({ nama: r[0] || '', singkatan: r[1] || '', definisi: r[2] || '', tinggi: r[3] || '', sumber: r[4] || '' })); };
+  // Kontrak yang tersimpan sebelum v2.7 bisa memuat baris yang terbelah di titik koma; dirangkai ulang sekali saja
+  const pulihkan = (k) => { if (!(k.variabel || []).some((v) => /^\s*\|/.test(v.nama || ''))) return; const terkunci = k.sidik && k.sidik === sidik(k); k.variabel = [].concat(...k.variabel.map((v) => (/^\s*\|/.test(v.nama) ? barisVariabel([v.nama, v.singkatan, v.definisi, v.tinggi, v.sumber].filter(Boolean).join('; ')) : /^\s*\[/.test(v.nama) ? [] : [v]))); if (terkunci) k.sidik = sidik(k); };
+  K.siapkan = (p) => { p.kontrak = Object.assign({ versi: 0, dikunci: false, isi: {}, variabel: [], sidik: '' }, p.kontrak || {}); pulihkan(p.kontrak); return p.kontrak; };
   K.ada = (p) => { const k = p.kontrak; return !!(k && (Object.values(k.isi || {}).some((x) => String(x || '').trim()) || (k.variabel || []).length)); };
   const sidik = (k) => JSON.stringify([k.isi, k.variabel]);
   K.berubah = (p) => { const k = K.siapkan(p); return k.dikunci && k.sidik !== sidik(k); };
@@ -41,7 +45,7 @@
     const k = K.siapkan(p); let n = 0;
     K.bidang(p).forEach((f) => { const x = Object.keys(bag).find((z) => z.startsWith(U.normal(f.nama))); const v = x ? bag[x].join('\n').trim() : ''; if (v) { k.isi[f.k] = v; n++; } });
     const v = Object.keys(bag).find((z) => z.startsWith('variabel'));
-    if (v && K.pakaiVariabel(p)) { const rows = U.parseTabel(bag[v].join('\n')).filter((r) => r.length >= 2 && !/^variabel$/i.test(r[0])); if (rows.length) { k.variabel = rows.map((r) => ({ nama: r[0] || '', singkatan: r[1] || '', definisi: r[2] || '', tinggi: r[3] || '', sumber: r[4] || '' })); n++; } }
+    if (v && K.pakaiVariabel(p)) { const rows = barisVariabel(bag[v].join('\n')); if (rows.length) { k.variabel = rows; n++; } }
     return n;
   };
   // Baris hipotesis → {id, arah, pernyataan}
