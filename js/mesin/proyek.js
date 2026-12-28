@@ -32,8 +32,9 @@
     const t = PR.templat(semuaTemplat, p.kartu.target) || {}; const a = t.aturan || {};
     if (p.jenis === 'artikel' || p.jenis === 'artikel-pkm') {
       const met = D().METODE[p.kartu.metode] || D().METODE.umum;
-      const bk = a.batasKata || { min: 6000, max: 7000 }; const total = Math.round((bk.min + bk.max) / 2);
-      const absKata = (a.abstrak && a.abstrak.batasKata) || 250;
+      const bk = a.batasKata || { min: 6000, max: 7000 }; const absKata = (a.abstrak && a.abstrak.batasKata) || 250;
+      // termasukSemua: batas jurnal menghitung referensi dan tabel, jadi isi naskah sekitar 72% dari total (ARIA v6)
+      const sasaran = bk.target || (bk.min + bk.max) / 2; const total = Math.round(bk.termasukSemua ? sasaran * 0.7222 : (bk.target ? sasaran * 0.95 : sasaran));
       const out = [unit({ kunci: 'abstrak', judul: 'Abstract', target: absKata, scite: ['I', 'M'], butuhRef: false }), unit({ kunci: 'katakunci', judul: 'Keywords', target: 8, butuhRef: false })];
       let bagian = met.bagian;
       if (a.bagianTetap && a.bagianTetap.length) bagian = a.bagianTetap.map((j, i) => { const cocok = met.bagian.find((b) => U.normal(b.judul).startsWith(U.normal(j).slice(0, 5))) || met.bagian[Math.min(i, met.bagian.length - 1)]; return Object.assign({}, cocok, { judul: a.hurufBesarJudulBagian ? j.toUpperCase() : j }); });
@@ -97,6 +98,7 @@
         if (cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
       }
     }
+    t = t.concat(MAS.mutu.teks(p, u), MAS.mutu.cekMirip(u.draf, PR.korpusSendiri(p, bank)), (u.catatanPenilai || []).map((x) => ({ tingkat: 'kuning', kode: 'penilai', pesan: 'Penilai: ' + x, cuplikan: '' })));
     t = t.concat(MAS.registri.cekKlaim(u.draf, p.registri)); // semua bagian: angka berpresisi wajib ada di registri
     const n = U.kataNaskah(u.draf);
     if (u.target && n && (n < u.target * 0.75 || n > u.target * 1.3)) t.push({ tingkat: 'abu', kode: 'panjang-bagian', pesan: `Panjang ${n} kata; target sekitar ${u.target}.`, cuplikan: '', saran: n < u.target * 0.75 ? 'Pakai tombol "Salin prompt perluas" di atas draf.' : '' });
@@ -127,6 +129,16 @@
     return s.slice(0, batas || 9000);
   };
 
+  // Naskah milik sendiri sebagai pembanding kemiripan: artikel terbit di Bank dan proyek artikel lain
+  PR.korpusSendiri = (p, bank) => (bank.artikelSaya || []).map((x) => ({ id: x.id, judul: x.judul, teks: x.teks })).concat(((root.MAS_UI || {}).proyek || []).filter((x) => x.id !== p.id && (x.jenis === 'artikel' || x.jenis === 'artikel-pkm') && !(p.turunan && p.turunan.dari === x.id)).map((x) => ({ id: x.id, judul: x.judul, teks: x.unit.map((u) => u.draf || '').join('\n') })).filter((x) => x.teks.length > 1500));
+  PR.kebijakanAI = (p, bank) => { const t = PR.templat(bank.templat, p.kartu.target) || {}; const pen = String(t.penerbit || ''); return { penerbit: pen, melarang: (t.aturan || {}).kebijakanAI === 'tidak' || /emerald/i.test(pen), elsevier: /elsevier/i.test(pen) }; };
+  PR.cekKebijakanAI = (p, bank) => {
+    if (p.jenis !== 'artikel' && p.jenis !== 'artikel-pkm') return []; const k = PR.kebijakanAI(p, bank); if (!p.unit.some((u) => u.draf && u.dariClaude)) return [];
+    if (k.melarang) return [{ tingkat: 'kuning', kode: 'ai-emerald', unit: 'Kebijakan AI', pesan: `${k.penerbit || 'Penerbit ini'} melarang AI generatif untuk menyusun naskah. Naskah yang ditulis Claude belum sesuai untuk penerbit ini.`, cuplikan: '', saran: 'Pilih jurnal lain, atau tulis ulang sendiri dan cek kebijakan terbarunya.' }];
+    if (!p.kartu.deklarasiAI) return [{ tingkat: 'kuning', kode: 'ai-deklarasi', unit: 'Kebijakan AI', pesan: k.elsevier ? 'Pernyataan penggunaan AI belum disertakan, padahal Elsevier memintanya.' : 'Pernyataan penggunaan AI belum disertakan. Cek kebijakan jurnal target.', cuplikan: '', saran: 'Centang di tab Output bila ingin disertakan.' }];
+    return [];
+  };
+
   // Cek global proyek (sebelum ekspor): kumpulkan semua temuan + registri
   PR.cekGlobal = (p, bank) => {
     let t = [];
@@ -134,6 +146,7 @@
     const met = D().METODE[p.kartu.metode];
     t = t.concat(MAS.registri.cekUji(p.registri, met ? met.ambang : null).map((x) => Object.assign({ unit: 'Registri' }, x)));
     t = t.concat(MAS.registri.cekGambar(p.registri, PR.teksSemua(p)).map((x) => Object.assign({ unit: 'Registri' }, x)));
+    t = t.concat(MAS.mutu.tabel(p.registri).map((x) => Object.assign({ unit: 'Registri' }, x)), PR.cekKebijakanAI(p, bank));
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
     const dipakai = new Set(); p.unit.forEach((u) => MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => dipakai.add(i)));
     const tp = PR.templat(bank.templat, p.kartu.target); const rr = tp && tp.aturan && tp.aturan.referensi;

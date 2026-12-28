@@ -205,6 +205,7 @@
       isi.push(E.para((a.penomoranBagian ? nomorBagian + '. ' : '') + u.judul, { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT, keepNext: true }));
       isi.push(...E.blokUnit(u.draf, Object.assign(ctx, { geserHeading: 0 })));
     });
+    if (p.kartu.deklarasiAI) { const d = root.MAS_DATA.DEKLARASI_AI; isi.push(E.para(d.judul, { heading: x.HeadingLevel.HEADING_3, rata: x.AlignmentType.LEFT, keepNext: true }), E.para(p.kartu.teksDeklarasiAI || d.teks)); }
     isi.push(...daftarPustaka(p, bank, (a.referensi || {}).gaya, a.bahasa === 'id' ? 'Daftar Pustaka' : 'References'));
     return new x.Document({ creator: 'MRK Academic Studio', title: p.judul, styles: E.gaya(ctx.f), features: { updateFields: false },
       sections: [{ properties: halaman(ctx.f), footers: { default: footer(null) }, children: isi }] });
@@ -386,7 +387,9 @@
   };
 
   E.blob = async (doc) => X().Packer.toBlob(doc);
-  E.unduh = (blob, nama) => { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); };
+  E.unduh = (blob, nama) => {
+    if (root.MAS_SAMBUNG && root.MAS_SAMBUNG.ada) return root.MAS_SAMBUNG.unduh(blob, nama);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nama; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500); };
 
   // ------------------------------------------------------------------
   // XLSX: RAB, SPJ

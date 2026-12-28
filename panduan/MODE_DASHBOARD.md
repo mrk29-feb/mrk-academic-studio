@@ -13,6 +13,9 @@ Jika pesan diawali "MODE DASHBOARD", ikuti aturan berikut dan abaikan instruksi 
 6. Gunakan HANYA referensi dan angka yang tercantum di pesan. Jangan menambah sitasi atau angka baru. Bila data kurang, tulis [PERLU DATA: ...].
 7. Semua aturan gaya Project tetap berlaku (tanpa tanda pisah panjang, kalimat maksimal 45 kata, tanpa frasa pembuka terlarang).
 8. Bila jawaban terlalu panjang dan terpotong, berhenti di akhir kalimat. Dashboard akan meminta lanjutan.
+9. Bila pesan memuat KONTRAK NASKAH, patuhi kontrak itu. Bila ada benturan, tulis [BENTURAN KONTRAK: ...] di baris terakhir sebelum ===SELESAI===.
 ```
+
+Versi 2.0: aturan 9 baru meminta Claude mematuhi Kontrak Naskah. Untuk Project Scopus, berkas instruksi ARIA v6 sudah memuat blok ini.
 
 Versi 1.2: aturan 4 baru meminta Claude merujuk tabel dan gambar di kalimat dengan [[T1]] atau [[GBR-1]] (tabel atau gambar baru: [[BARU-1]], [[BARU-2]]); dashboard mengganti penanda itu dengan nomor resmi, misalnya Tabel 2.1, saat ekspor Word. Aturan lain bergeser satu nomor. Versi 1.1 menambah blok [ISI TABEL Tn] dan aturan panjang paragraf. Bila instruksi Project sudah memuat versi lama, ganti seluruh blok di atas.

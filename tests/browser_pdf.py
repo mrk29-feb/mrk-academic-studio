@@ -24,7 +24,7 @@ def buat(jalur, polos=False):
 buat('/tmp/uji.pdf'); buat('/tmp/uji_polos.pdf', True); [os.remove(x) for x in glob.glob('/tmp/uji_s-*')]
 subprocess.run(['pdftoppm', '-r', '150', '-gray', '/tmp/uji_polos.pdf', '/tmp/uji_s'], check=True); g = [Image.open(x) for x in sorted(glob.glob('/tmp/uji_s-*'))]; g[0].save('/tmp/uji_scan.pdf', save_all=True, append_images=g[1:], resolution=150)
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); ctx = b.new_context(viewport={'width': 1400, 'height': 900}); ctx.grant_permissions(['clipboard-read', 'clipboard-write']); page = ctx.new_page(); luar = []
+    b = pw.chromium.launch(); ctx = b.new_context(viewport={'width': 1400, 'height': 900}); ctx.grant_permissions(['clipboard-read', 'clipboard-write']); page = ctx.new_page(); page.add_locator_handler(page.locator('#dialog-ya'), lambda: page.click('#dialog-ya')); luar = []
     page.route('**/js/kunci.js', lambda r: r.fulfill(body='window.MAS_GERBANG=Promise.resolve(true);', content_type='text/javascript')); page.route('**fonts.googleapis**', lambda r: r.abort())
     page.on('request', lambda r: luar.append(r.url) if r.url.startswith('http') and 'localhost' not in r.url and 'fonts.g' not in r.url else None)
     page.on('pageerror', lambda e: galat.append('pageerror: ' + str(e))); page.on('dialog', lambda d: d.accept())

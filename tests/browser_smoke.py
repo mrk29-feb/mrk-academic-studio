@@ -11,7 +11,7 @@ def cek(kondisi, pesan):
     print(('OK   ' if kondisi else 'GAGAL ') + pesan)
     if not kondisi: galat.append(pesan)
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900}); page = ctx.new_page()
+    b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900}); page = ctx.new_page(); page.add_locator_handler(page.locator('#dialog-ya'), lambda: page.click('#dialog-ya'))
     page.route('**/js/kunci.js', lambda r: r.fulfill(body='window.MAS_GERBANG=Promise.resolve(true);window.MAS_GERBANG_KELUAR=()=>{};', content_type='text/javascript'))
     page.on('console', lambda m: galat.append('console: ' + m.text) if m.type == 'error' and 'Failed to load resource' not in m.text else None)
     page.on('pageerror', lambda e: galat.append('pageerror: ' + str(e)))
@@ -51,7 +51,7 @@ with sync_playwright() as pw:
     t = page.inner_text('#main'); cek('terpotong' in t, 'deteksi jawaban terpotong'); cek('Tanda pisah panjang' in t, 'lint tanda pisah'); cek('0.7777 tidak ditemukan' in t, 'angka asing terdeteksi')
     page.locator('[data-ui^="tempel."]').fill('konektivitas penting bagi daerah. Kalimat lanjutan selesai.\n===SELESAI==='); page.click('button:has-text("Tambahkan di akhir draf")'); page.wait_for_timeout(300)
     cek('Kalimat lanjutan selesai' in page.locator('textarea.teks').input_value(), 'sambung lanjutan')
-    page.locator('button:has-text("Catat dan lanjut")').first.click(); page.wait_for_timeout(300); cek(page.locator('.temuan.dilewati').count() >= 1, 'catat dan lanjut')
+    page.locator('button:has-text("Catat dan lanjut")').first.click(); page.evaluate("document.querySelector('#dialog-ya').click()"); page.wait_for_timeout(300); cek(page.locator('.temuan.dilewati').count() >= 1, 'catat dan lanjut')
     # tahap → akhir
     page.select_option('select[data-ganti="gantiTahap"]', 'akhir'); page.wait_for_timeout(500)
     # output: ekspor laporan

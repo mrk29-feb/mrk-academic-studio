@@ -11,7 +11,7 @@ References:
 Gujarati, D. N., & Porter, D. C. (2009). Basic econometrics. McGraw-Hill Education, 5(1), 1-922. https://doi.org/10.1000/basic.2009
 Wooldridge, J. M. (2016). Introductory econometrics: A modern approach. Cengage Learning, 6(1), 1-789. https://doi.org/10.1000/intro.2016'''
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900}); ctx.grant_permissions(['clipboard-read', 'clipboard-write']); page = ctx.new_page()
+    b = pw.chromium.launch(); ctx = b.new_context(accept_downloads=True, viewport={'width': 1400, 'height': 900}); ctx.grant_permissions(['clipboard-read', 'clipboard-write']); page = ctx.new_page(); page.add_locator_handler(page.locator('#dialog-ya'), lambda: page.click('#dialog-ya'))
     page.route('**/js/kunci.js', lambda r: r.fulfill(body='window.MAS_GERBANG=Promise.resolve(true);', content_type='text/javascript')); page.route('**fonts.googleapis**', lambda r: r.abort())
     page.on('pageerror', lambda e: galat.append('pageerror: ' + str(e))); page.on('dialog', lambda d: d.accept())
     page.goto(BASE + '#/baru/buku'); page.wait_for_selector('text=Buat proyek'); page.fill('[data-ui="baru.judul"]', 'Statistika Terapan'); page.select_option('[data-ui="baru.jenisBuku"]', 'ajar'); page.fill('[data-ui="baru.jumlahBab"]', '2')

@@ -84,3 +84,29 @@ mark{background:#fde8b0;padding:0 1px}
 /* rujukan [[T1]] di pratinjau draf (v1.2) */
 .rujukan{display:inline-block;padding:0 6px;border-radius:9px;background:#e6edf3;color:#1f3b57;font-size:.85em;font-weight:600;white-space:nowrap}
 .rujukan.asing{background:#fde2e1;color:#9b1c1c}
+
+/* v2.0: langkah kerja, dialog, sambungan Claude */
+.langkah{display:flex;gap:4px;flex-wrap:wrap;margin:-6px 0 4px}
+.langkah a{display:flex;align-items:center;gap:6px;text-decoration:none;color:var(--redup);font-size:12.5px;padding:3px 10px 3px 4px;border-radius:14px;border:1px solid var(--garis);background:#fff}
+.langkah i{font-style:normal;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;font-size:11px;background:#eceae4;color:var(--redup)}
+.langkah .beres i{background:var(--hijau);color:#fff}.langkah .kini{border-color:var(--aksen);color:var(--navy);font-weight:600}.langkah .kini i{background:var(--aksen);color:#fff}
+.langkah-ket{margin-bottom:14px}
+.dialog{border:1px solid var(--garis);border-radius:8px;padding:20px 22px;width:min(520px,92vw);color:var(--tinta);background:#fff}
+.dialog::backdrop{background:rgba(20,32,44,.45)}
+.dialog p{white-space:pre-wrap;margin:0 0 12px;max-height:50vh;overflow:auto}.dialog textarea{margin-bottom:12px}
+.hanya-sambung{display:none}
+.tersambung .hanya-sambung{display:block}
+.tersambung:not(.lihat-manual) .manual{display:none!important}
+.sisi-bawah{margin:22px 6px 0;padding-top:12px;border-top:1px solid rgba(255,255,255,.18)}
+.sisi-bawah label,.sisi-bawah .kecil{color:#c6d2de}.sisi-bawah label{font-weight:400;margin-top:10px}.sisi-bawah select{color:var(--tinta)}
+#awan.galat{color:#f3c37a}
+#kerja{position:fixed;right:18px;bottom:18px;width:min(620px,calc(100vw - 36px));background:#fff;border:1px solid var(--navy);border-radius:8px;box-shadow:0 8px 30px rgba(20,32,44,.22);z-index:40;padding:10px 12px}
+#kerja pre{margin:8px 0 0;max-height:38vh;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 "Source Serif 4",Georgia,serif}
+#kerja.lipat pre,#kerja.lipat #kerja-sumber{display:none}
+#kerja.galat{border-color:var(--merah)}
+#kerja-sumber a{color:var(--navy2)}
+body:has(#kerja) #toasts{bottom:auto;top:18px}
+.obrol.penulis{background:#faf8f3}.keluaran{white-space:pre;overflow:auto;max-height:260px;font:12px/1.5 "IBM Plex Mono",Consolas,monospace;margin:6px 0 0}
+@media(max-width:640px){.isi-utama{padding:14px 12px 90px}#kerja{right:8px;bottom:8px;width:calc(100vw - 16px)}}
+#kerja [hidden]{display:none}
+@media(max-width:900px){.sisi{padding:10px 12px}.merek{margin-bottom:8px}.sisi nav{display:flex;overflow-x:auto;gap:2px}.sisi nav .grup{display:none}.sisi nav a{white-space:nowrap}.sisi-bawah{margin:8px 4px 0;padding-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.sisi-bawah label{margin:0!important}.sisi-bawah select{width:auto}}

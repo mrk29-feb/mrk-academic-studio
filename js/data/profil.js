@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const D = {};
-  D.VERSI = '1.4.0';
+  D.VERSI = '2.0.0';
 
   // ------------------------------------------------------------------
   // BIDANG (tag; bisa ditambah di Bank > Aturan)
@@ -28,60 +28,60 @@
   D.METODE = {
     'event-study': {
       nama: 'Event study (CAR, regresi cross-section)', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.17, ['I', 'L']),
-        B('metode', 'Data and Methodology', 0.14, ['M']), B('hasil', 'Results and Discussion', 0.32, ['I', 'L', 'D'], true),
-        B('robust', 'Robustness Checks', 0.07, ['M'], true), B('simpulan', 'Conclusion', 0.13, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.21, ['I', 'L']),
+        B('metode', 'Data and Methodology', 0.15, ['M']), B('hasil', 'Results and Discussion', 0.29, ['I', 'L', 'D'], true),
+        B('robust', 'Robustness Checks', 0.06, ['M'], true), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['p', 'car']
     },
     'pls-sem': {
       nama: 'PLS-SEM (SmartPLS)', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Literature Review and Hypotheses Development', 0.2, ['I', 'L']),
-        B('metode', 'Research Method', 0.13, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
-        B('diskusi', 'Discussion', 0.18, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion and Implications', 0.13, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses Development', 0.21, ['I', 'L']),
+        B('metode', 'Research Method', 0.15, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
+        B('diskusi', 'Discussion', 0.15, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion and Implications', 0.09, ['I'])],
       ambang: ['loading', 'ave', 'cr', 'alpha', 'htmt', 'vif', 'srmr', 'r2', 'f2', 'q2', 'p']
     },
     'panel': {
       nama: 'Regresi data panel (FEM/REM, EViews/Stata)', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.18, ['I', 'L']),
-        B('metode', 'Data and Methodology', 0.14, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
-        B('robust', 'Robustness Checks', 0.07, ['M'], true), B('diskusi', 'Discussion', 0.13, ['I', 'L', 'D'], true),
-        B('simpulan', 'Conclusion', 0.12, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.21, ['I', 'L']),
+        B('metode', 'Data and Methodology', 0.15, ['M']), B('hasil', 'Results', 0.17, ['M'], true),
+        B('robust', 'Robustness Checks', 0.05, ['M'], true), B('diskusi', 'Discussion', 0.13, ['I', 'L', 'D'], true),
+        B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['hausman', 'chow', 'lm', 'vif', 'p', 'r2']
     },
     'gmm': {
       nama: 'Panel dinamis (two-step system GMM)', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.18, ['I', 'L']),
-        B('metode', 'Data and Methodology', 0.15, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
-        B('robust', 'Robustness Checks', 0.07, ['M'], true), B('diskusi', 'Discussion', 0.12, ['I', 'L', 'D'], true),
-        B('simpulan', 'Conclusion', 0.12, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.2, ['I', 'L']),
+        B('metode', 'Data and Methodology', 0.16, ['M']), B('hasil', 'Results', 0.17, ['M'], true),
+        B('robust', 'Robustness Checks', 0.05, ['M'], true), B('diskusi', 'Discussion', 0.13, ['I', 'L', 'D'], true),
+        B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['ar2', 'hansen', 'p']
     },
     'ahp': {
       nama: 'AHP / multikriteria (+ tematik)', jenis: 'campuran',
-      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Literature Review', 0.18, ['I', 'L']),
-        B('metode', 'Methodology', 0.16, ['M']), B('hasil', 'Results', 0.22, ['M'], true),
-        B('diskusi', 'Discussion', 0.16, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.12, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review', 0.19, ['I', 'L']),
+        B('metode', 'Methodology', 0.16, ['M']), B('hasil', 'Results', 0.21, ['M'], true),
+        B('diskusi', 'Discussion', 0.15, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['cr-ahp', 'kendall']
     },
     'kualitatif': {
       nama: 'Kualitatif (tematik, studi kasus)', jenis: 'kualitatif',
-      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Literature Review', 0.18, ['I', 'L']),
-        B('metode', 'Method', 0.14, ['M']), B('hasil', 'Findings', 0.26, ['M']),
-        B('diskusi', 'Discussion', 0.15, ['I', 'L', 'D']), B('simpulan', 'Conclusion', 0.11, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review', 0.19, ['I', 'L']),
+        B('metode', 'Method', 0.14, ['M']), B('hasil', 'Findings', 0.24, ['M']),
+        B('diskusi', 'Discussion', 0.14, ['I', 'L', 'D']), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: []
     },
     'bibliometrik': {
       nama: 'Bibliometrik / tinjauan sistematis', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.15, ['I']), B('metode', 'Methodology: Data and Search Strategy', 0.15, ['M']),
-        B('hasil', 'Results: Performance Analysis and Science Mapping', 0.35, ['M'], true),
-        B('diskusi', 'Discussion and Future Research Agenda', 0.23, ['I', 'L']), B('simpulan', 'Conclusion', 0.12, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('metode', 'Methodology: Data and Search Strategy', 0.15, ['M']),
+        B('hasil', 'Results: Performance Analysis and Science Mapping', 0.34, ['M'], true),
+        B('diskusi', 'Discussion and Future Research Agenda', 0.22, ['I', 'L']), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: []
     },
     'regresi': {
       nama: 'Regresi umum (OLS, logit, dll.)', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.18, ['I', 'L']),
-        B('metode', 'Data and Methodology', 0.14, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
-        B('diskusi', 'Discussion', 0.18, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.13, ['I'])],
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review and Hypotheses', 0.21, ['I', 'L']),
+        B('metode', 'Data and Methodology', 0.15, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
+        B('diskusi', 'Discussion', 0.15, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['vif', 'p', 'r2']
     },
     'pkm': {
@@ -92,9 +92,9 @@
     },
     'umum': {
       nama: 'Lainnya / bebas', jenis: 'umum',
-      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review', 0.18, ['I', 'L']),
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review', 0.21, ['I', 'L']),
         B('metode', 'Methodology', 0.15, ['M']), B('hasil', 'Results', 0.2, ['M'], true),
-        B('diskusi', 'Discussion', 0.17, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.13, ['I'])],
+        B('diskusi', 'Discussion', 0.15, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: ['p']
     }
   };
@@ -134,7 +134,7 @@
     pembukaTerlarang: [
       "In today's", 'In the realm of', 'In an era', 'In the ever-evolving', 'It is worth noting', 'It is important to note',
       'This paper delves', 'This study delves', 'Delving into', 'In conclusion, it', 'Needless to say', 'In a world where',
-      'Di era globalisasi', 'Seiring dengan perkembangan zaman', 'Tidak dapat dipungkiri', 'Perlu dicatat bahwa',
+      'In recent years', 'As mentioned above', 'Many researchers have studied', 'Di era globalisasi', 'Seiring dengan perkembangan zaman', 'Tidak dapat dipungkiri', 'Perlu dicatat bahwa',
       'Dalam era modern', 'Sebagaimana kita ketahui'
     ],
     // istilah terlarang di bagian Metode/Hasil artikel jurnal (ganti dengan "interaction term")
@@ -157,11 +157,24 @@
   const decl = (...x) => x;
   D.TEMPLAT = [
     // ---------------- JURNAL ----------------
+    // Elsevier: bawaan mengikuti ARIA v6 (total 6.000 sampai 7.500 kata termasuk referensi dan tabel, sasaran 7.200)
+    {
+      id: 'pen-elsevier', jenis: 'jurnal', nama: 'Elsevier (umum)', penerbit: 'Elsevier', induk: null, sumber: 'contoh', bawaan: true,
+      catatan: 'Bawaan ARIA v6. Batas resmi tiap jurnal berbeda: cek Guide for Authors sebelum finalisasi.',
+      aturan: { bahasa: 'en', abstrak: { jenis: 'biasa', batasKata: 160 }, kataKunci: { min: 4, max: 6 }, jel: true,
+        batasKata: { min: 6000, max: 7500, target: 7200, termasukSemua: true }, referensi: { gaya: 'APA7', min: 40, max: 50 },
+        deklarasi: decl('CRediT authorship contribution statement', 'Funding', 'Declaration of competing interest', 'Data availability'), penomoranBagian: true },
+      format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 2 }
+    },
+    { id: 'jur-els-pbfj', jenis: 'jurnal', nama: 'Pacific-Basin Finance Journal', penerbit: 'Elsevier', induk: 'pen-elsevier', sumber: 'contoh', bawaan: true, catatan: 'Pasar modal Asia-Pasifik. Batas kata dan abstrak resmi BELUM dicek: lihat Guide for Authors.', aturan: {}, format: {} },
+    { id: 'jur-els-irfa', jenis: 'jurnal', nama: 'International Review of Financial Analysis', penerbit: 'Elsevier', induk: 'pen-elsevier', sumber: 'contoh', bawaan: true, catatan: 'Batas kata dan abstrak resmi BELUM dicek: lihat Guide for Authors.', aturan: {}, format: {} },
+    { id: 'jur-els-bir', jenis: 'jurnal', nama: 'Borsa Istanbul Review', penerbit: 'Elsevier', induk: 'pen-elsevier', sumber: 'contoh', bawaan: true, catatan: 'Cocok untuk pasar berkembang dan event study. Batas kata resmi BELUM dicek: lihat Guide for Authors.', aturan: {}, format: {} },
+    { id: 'jur-els-frl', jenis: 'jurnal', nama: 'Finance Research Letters', penerbit: 'Elsevier', induk: 'pen-elsevier', sumber: 'contoh', bawaan: true, catatan: 'Artikel pendek, maksimal 2.500 kata. Satu gagasan, 2 sampai 3 tabel. Batas abstrak: cek Guide for Authors.', aturan: { abstrak: { jenis: 'biasa', batasKata: 100 }, batasKata: { min: 2000, max: 2500, target: 2400, termasukSemua: false }, referensi: { gaya: 'APA7', min: 18, max: 28 } }, format: {} },
     {
       id: 'jur-sage-rda', jenis: 'jurnal', nama: 'Risk and Decision Analysis', penerbit: 'Sage', induk: null, sumber: 'contoh', bawaan: true,
       catatan: 'Ditarik dari artikel terbit Kesuma et al. (2026). Periksa ulang dengan author guideline resmi.',
       aturan: { bahasa: 'en', abstrak: { jenis: 'biasa', batasKata: 200 }, kataKunci: { min: 4, max: 6 }, jel: true,
-        batasKata: { min: 6000, max: 7000 }, referensi: { gaya: 'APA7', min: 26, max: 50 },
+        batasKata: { min: 6000, max: 7500, target: 7200, termasukSemua: true }, referensi: { gaya: 'APA7', min: 40, max: 50 },
         deklarasi: decl('Acknowledgements', 'ORCID iDs', "Authors' Contributions", 'Funding', 'Declaration of Conflicting Interests', 'Availability of Data and Materials'),
         penomoranBagian: true },
       format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 2 }
@@ -170,7 +183,7 @@
       id: 'jur-tf-jpr', jenis: 'jurnal', nama: 'Journal of Property Research', penerbit: 'Taylor & Francis', induk: null, sumber: 'contoh', bawaan: true,
       catatan: 'Ditarik dari artikel terbit Henrika et al. (2026). Periksa ulang dengan author guideline resmi.',
       aturan: { bahasa: 'en', abstrak: { jenis: 'biasa', batasKata: 200 }, kataKunci: { min: 4, max: 6 }, jel: false,
-        batasKata: { min: 6000, max: 7000 }, referensi: { gaya: 'APA7', min: 26, max: 60 },
+        batasKata: { min: 6000, max: 7500, target: 7200, termasukSemua: true }, referensi: { gaya: 'APA7', min: 26, max: 60 },
         deklarasi: decl('Disclosure statement', 'Funding', 'Notes on contributors', 'ORCID'), penomoranBagian: true },
       format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 2 }
     },
@@ -180,8 +193,8 @@
       aturan: { bahasa: 'en', abstrak: { jenis: 'terstruktur', batasKata: 250,
         komponen: ['Purpose', 'Design/methodology/approach', 'Findings', 'Research limitations/implications', 'Practical implications', 'Originality/value'],
         wajib: ['Purpose', 'Design/methodology/approach', 'Findings', 'Originality/value'] },
-        kataKunci: { min: 4, max: 12 }, jenisPaper: true, jel: false, batasKata: { min: 6000, max: 7000 },
-        referensi: { gaya: 'Emerald', min: 26, max: 50 }, deklarasi: decl('Funding'), penomoranBagian: true },
+        kataKunci: { min: 4, max: 12 }, jenisPaper: true, jel: false, batasKata: { min: 6000, max: 7500, target: 7200, termasukSemua: true },
+        referensi: { gaya: 'Emerald', min: 40, max: 50 }, deklarasi: decl('Funding'), penomoranBagian: true, kebijakanAI: 'tidak' },
       format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 2 }
     },
     { id: 'jur-emerald-jed', jenis: 'jurnal', nama: 'Journal of Economics and Development', penerbit: 'Emerald', induk: 'pen-emerald', sumber: 'contoh', bawaan: true,
@@ -431,6 +444,9 @@
     { id: 'proposal', nama: 'Proposal' }, { id: 'pendahuluan', nama: 'Laporan pendahuluan' },
     { id: 'kemajuan', nama: 'Laporan kemajuan' }, { id: 'akhir', nama: 'Laporan akhir' }
   ];
+
+  D.DEKLARASI_AI = { judul: 'Declaration of generative AI and AI-assisted technologies in the manuscript preparation process',
+    teks: 'During the preparation of this work the author(s) used Claude (Anthropic) in order to assist with drafting, language, and consistency checks. After using this tool, the author(s) reviewed and edited the content as needed and take(s) full responsibility for the content of the published article.' };
 
   root.MAS_DATA = D;
 })(typeof window !== 'undefined' ? window : globalThis);

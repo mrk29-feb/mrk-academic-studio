@@ -12,10 +12,10 @@
   const median = (a) => { const b = a.slice().sort((x, y) => x - y); return b.length ? b[Math.floor(b.length / 2)] : 0; };
   const modus = (a, langkah) => { const n = {}; let k = null; a.forEach((x) => { const q = Math.round(x / langkah); n[q] = (n[q] || 0) + 1; if (k === null || n[q] > n[k]) k = q; }); return k === null ? 0 : k * langkah; };
 
-  let lib = null;
+  let lib = null; const EKS = root.MAS_ARTEFAK ? 'js' : 'mjs';
   P.muat = async () => {
     if (lib) return lib;
-    lib = await import(url('pdfjs/pdf.min.mjs')); lib.GlobalWorkerOptions.workerSrc = url('pdfjs/pdf.worker.min.mjs'); return lib;
+    lib = await import(url('pdfjs/pdf.min.' + EKS)); lib.GlobalWorkerOptions.workerSrc = url('pdfjs/pdf.worker.min.' + EKS); return lib;
   };
   P.buka = async (buf) => {
     const L = await P.muat();
@@ -156,6 +156,14 @@
   // OCR: halaman digambar ke kanvas lalu dibaca Tesseract di browser
   // ------------------------------------------------------------------
   const muatTesseract = () => new Promise((ok, gagal) => { if (root.Tesseract) return ok(root.Tesseract); const s = document.createElement('script'); s.src = url('tesseract/tesseract.min.js'); s.onload = () => ok(root.Tesseract); s.onerror = () => gagal(new Error('Mesin OCR gagal dimuat. Periksa koneksi internet.')); document.head.appendChild(s); });
+  // Halaman → gambar JPEG (untuk dibaca Claude pada versi tersambung)
+  P.gambarHalaman = async (dok, n) => {
+    const hal = await dok.getPage(n); const d = hal.getViewport({ scale: 1 }); const v = hal.getViewport({ scale: Math.min(2.2, 1900 / Math.max(d.width, d.height)) });
+    const kv = document.createElement('canvas'); kv.width = Math.ceil(v.width); kv.height = Math.ceil(v.height); const g = kv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, kv.width, kv.height);
+    await hal.render({ canvasContext: g, viewport: v }).promise; const b = await new Promise((ok) => kv.toBlob(ok, 'image/jpeg', 0.85)); kv.width = kv.height = 0; hal.cleanup(); return { blob: b, w: d.width, h: d.height };
+  };
+  // Teks hasil baca → potongan berkoordinat semu, supaya P.susun memprosesnya seperti halaman lain
+  P.halamanDariTeks = (teks, w, h) => ({ w, h, ocr: true, item: String(teks || '').split('\n').map((s) => s.trim()).filter(Boolean).map((s, i) => ({ s, x: 60, y: 70 + i * 24, l: w - 120, t: 10, f: 'ocr' })) });
   // o: { bahasa: ['eng'], nomor: [halaman], progres(ke, dari, hal), batal() }
   P.ocr = async (dok, halaman, o) => {
     const T = await muatTesseract(); if (o.batal()) return null;

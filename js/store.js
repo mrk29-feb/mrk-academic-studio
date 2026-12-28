@@ -6,8 +6,13 @@
   'use strict';
   const NAMA_DB = 'mrk_academic_studio';
   const S = { db: null, mode: 'idb' };
-  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev'];
+  // localStorage bisa ditolak di dalam bingkai; pakai ingatan sementara agar halaman tetap jalan
+  class Ingatan { getItem(k) { return Object.prototype.hasOwnProperty.call(this, k) ? this[k] : null; } setItem(k, v) { this[k] = String(v); } removeItem(k) { delete this[k]; } }
+  const LS = (() => { try { const l = root.localStorage; l.setItem('mas_uji', '1'); l.removeItem('mas_uji'); return l; } catch (e) { S.sementara = true; return new Ingatan(); } })();
+  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev', 'artikelSaya', 'aturanV6'];
 
+  S.BANK_KUNCI = BANK_KUNCI;
+  S.tulisMentah = async (toko, v, k) => { if (S.mode === 'ls') LS.setItem(toko === 'proyek' ? 'mas_p_' + v.id : `mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => (toko === 'proyek' ? s.put(salin(v)) : s.put(salin(v), k))); };
   S.buka = () => new Promise((resolve) => {
     try {
       const req = indexedDB.open(NAMA_DB, 1);
@@ -21,12 +26,13 @@
   const get = (nama, k) => new Promise((resolve) => { const r = S.db.transaction(nama).objectStore(nama).get(k); r.onsuccess = () => resolve(r.result); r.onerror = () => resolve(undefined); });
   const salin = (o) => JSON.parse(JSON.stringify(o));
 
-  S.semuaProyek = async () => S.mode === 'ls' ? Object.keys(localStorage).filter((k) => k.startsWith('mas_p_')).map((k) => JSON.parse(localStorage.getItem(k))) : getAll('proyek');
-  S.simpanProyek = async (p) => { p.diubah = new Date().toISOString(); if (S.mode === 'ls') localStorage.setItem('mas_p_' + p.id, JSON.stringify(p)); else await tx('proyek', 'readwrite', (s) => s.put(salin(p))); await S.catatPerubahan(); };
-  S.hapusProyek = async (id) => { if (S.mode === 'ls') localStorage.removeItem('mas_p_' + id); else await tx('proyek', 'readwrite', (s) => s.delete(id)); };
-  S.ambil = async (toko, k, bawaan) => { let v; if (S.mode === 'ls') { const x = localStorage.getItem(`mas_${toko}_${k}`); v = x == null ? undefined : JSON.parse(x); } else v = await get(toko, k); return v === undefined ? bawaan : v; };
-  S.simpan = async (toko, k, v) => { if (S.mode === 'ls') localStorage.setItem(`mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => s.put(salin(v), k)); if (toko === 'bank') await S.catatPerubahan(); };
+  S.semuaProyek = async () => S.mode === 'ls' ? Object.keys(LS).filter((k) => k.startsWith('mas_p_')).map((k) => JSON.parse(LS.getItem(k))) : getAll('proyek');
+  S.simpanProyek = async (p) => { if (!S._pulih) p.diubah = new Date().toISOString(); if (S.mode === 'ls') LS.setItem('mas_p_' + p.id, JSON.stringify(p)); else await tx('proyek', 'readwrite', (s) => s.put(salin(p))); await S.catatPerubahan(); if (S.saatSimpan) S.saatSimpan('proyek', p.id); };
+  S.hapusProyek = async (id) => { if (S.saatHapus) S.saatHapus(id); if (S.mode === 'ls') LS.removeItem('mas_p_' + id); else await tx('proyek', 'readwrite', (s) => s.delete(id)); };
+  S.ambil = async (toko, k, bawaan) => { let v; if (S.mode === 'ls') { const x = LS.getItem(`mas_${toko}_${k}`); v = x == null ? undefined : JSON.parse(x); } else v = await get(toko, k); return v === undefined ? bawaan : v; };
+  S.simpan = async (toko, k, v) => { if (S.mode === 'ls') LS.setItem(`mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => s.put(salin(v), k)); if (toko === 'bank') { await S.catatPerubahan(); if (S.saatSimpan) S.saatSimpan('bank', k); } };
 
+  S.migrasiV6 = (b) => { if (!b.aturanV6) { (b.templat || []).forEach((t) => { const a = t.aturan || {}; if (t.jenis !== 'jurnal') return; if (a.batasKata && a.batasKata.min === 6000 && a.batasKata.max === 7000) a.batasKata = { min: 6000, max: 7500, target: 7200, termasukSemua: true }; if (a.referensi && a.referensi.min === 26 && a.referensi.max === 50) Object.assign(a.referensi, { min: 40, max: 50 }); if (t.id === 'pen-emerald' && !a.kebijakanAI) a.kebijakanAI = 'tidak'; }); b.aturanV6 = 1; } };
   // Bank: muat semua sekaligus, isi bawaan bila kosong
   S.muatBank = async () => {
     const D = root.MAS_DATA; const b = {};
@@ -37,6 +43,9 @@
     if (!b.templatDihapus) b.templatDihapus = [];
     // perbarui salinan templat bawaan bila versi bawaannya lebih baru
     D.TEMPLAT.forEach((t) => { const i = b.templat.findIndex((x) => x.id === t.id); if (i >= 0 && b.templat[i].bawaan && (t.rev || 1) > (b.templat[i].rev || 1)) b.templat[i] = salin(t); });
+    // v2.0: profil jurnal yang masih memakai batas lama persis ikut angka ARIA v6; yang sudah Bapak ubah tidak disentuh
+    if (!b.artikelSaya) b.artikelSaya = [];
+    S.migrasiV6(b);
     if (!b.tim) b.tim = [];
     if (!b.aturan) b.aturan = {};
     if (!b.harga) b.harga = [];
@@ -53,7 +62,7 @@
   S.simpanBank = async (bank, kunci) => { for (const k of (kunci ? [].concat(kunci) : BANK_KUNCI)) await S.simpan('bank', k, bank[k]); };
 
   // Pengingat cadangan
-  S.catatPerubahan = async () => { const n = (await S.ambil('setelan', 'perubahanSejakCadangan', 0)) + 1; if (S.mode === 'ls') localStorage.setItem('mas_setelan_perubahanSejakCadangan', JSON.stringify(n)); else await tx('setelan', 'readwrite', (s) => s.put(n, 'perubahanSejakCadangan')); };
+  S.catatPerubahan = async () => { const n = (await S.ambil('setelan', 'perubahanSejakCadangan', 0)) + 1; if (S.mode === 'ls') LS.setItem('mas_setelan_perubahanSejakCadangan', JSON.stringify(n)); else await tx('setelan', 'readwrite', (s) => s.put(n, 'perubahanSejakCadangan')); };
   S.perluCadangan = async () => { const n = await S.ambil('setelan', 'perubahanSejakCadangan', 0); const t = await S.ambil('setelan', 'cadanganTerakhir', null); const hari = t ? (Date.now() - Date.parse(t)) / 864e5 : 999; return { perubahan: n, hari: Math.floor(hari), perlu: n >= 40 || (n > 0 && hari >= 3), terakhir: t }; };
 
   // Cadangan: denganGambar=false membuang data gambar (dataURL) agar file ringan
@@ -65,7 +74,7 @@
       out.bank = salin(bank); (out.bank.logo || []).forEach((l) => { l.data = null; l.gambarDibuang = true; });
     }
     await S.simpan('setelan', 'cadanganTerakhir', new Date().toISOString());
-    if (S.mode === 'ls') localStorage.setItem('mas_setelan_perubahanSejakCadangan', '0'); else await tx('setelan', 'readwrite', (s) => s.put(0, 'perubahanSejakCadangan'));
+    if (S.mode === 'ls') LS.setItem('mas_setelan_perubahanSejakCadangan', '0'); else await tx('setelan', 'readwrite', (s) => s.put(0, 'perubahanSejakCadangan'));
     return out;
   };
   // Pulihkan: gabung (bukan hapus); kembalikan peringatan bila cadangan lebih lama
@@ -76,11 +85,11 @@
       const ada = lama.find((x) => x.id === p.id);
       if (ada && Date.parse(ada.diubah) > Date.parse(p.diubah)) { peringatan.push(`"${p.judul || p.id}" di perangkat ini lebih baru; versi cadangan dilewati.`); continue; }
       if (ada && p.registri) (p.registri.gambar || []).forEach((g) => { if (!g.data) { const ga = (ada.registri.gambar || []).find((x) => x.id === g.id); if (ga && ga.data) g.data = ga.data; } });
-      const d = p.diubah; await S.simpanProyek(p); p.diubah = d; n++;
+      S._pulih = true; try { await S.simpanProyek(p); } finally { S._pulih = false; } n++;
     }
-    const bank = await S.muatBank(); const b = data.bank || {};
+    const bank = await S.muatBank(); const b = data.bank || {}; S.migrasiV6(b);
     if (b.pustaka) MAS.pustaka.gabung(bank.pustaka, b.pustaka);
-    ['templat', 'tim', 'harga', 'logo', 'skema', 'standar'].forEach((k) => { (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
+    ['templat', 'tim', 'harga', 'logo', 'skema', 'standar', 'artikelSaya'].forEach((k) => { bank[k] = bank[k] || []; (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
     ['aturan', 'peta'].forEach((k) => { if (b[k]) bank[k] = Object.assign({}, bank[k], b[k]); });
     if (b.templatDihapus) { bank.templatDihapus = [...new Set([...(bank.templatDihapus || []), ...b.templatDihapus])]; bank.templat = bank.templat.filter((t) => !bank.templatDihapus.includes(t.id)); }
     if (b.pajak) bank.pajak = b.pajak; if (b.bidang) bank.bidang = [...new Set([...bank.bidang, ...b.bidang])];
