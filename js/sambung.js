@@ -82,20 +82,22 @@
   // Aksi lama memakai S.p(); pastikan proyeknya tetap yang memulai tugas walau Bapak sudah pindah halaman
   C.untuk = async (pid, f) => { const p = S.proyek.find((x) => x.id === pid); if (!p) throw new Error('Proyek sudah tidak ada.'); S._pPaksa = pid; try { await f(p); } finally { S._pPaksa = null; } S.render(); };
 
-  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'skala', 'uji', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan']);
-  const NAMA = { ideasi: 'Menyusun kandidat ide', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', skala: 'Mencari sumber skala', uji: 'Menguji konsep', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
+  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'skala', 'uji', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan', 'perkuat', 'reviewer', 'presentasi', 'protokol', 'ekstraksi', 'dokumen', 'koding']);
+  const WEB = new Set(['harga', 'skala', 'ideasi', 'uji', 'perkuat', 'cekkonf', 'protokol', 'dokumen']);
+  const NAMA = { perkuat: 'Memperkuat konsep', reviewer: 'Menilai naskah', cekkonf: 'Memeriksa konferensi', presentasi: 'Menyusun bahan presentasi', protokol: 'Menyusun protokol dan kueri', saring: 'Mengusulkan penyaringan', ekstraksi: 'Mengisi matriks', dokumen: 'Menyusun daftar data', koding: 'Mengodekan sumber', ideasi: 'Memetakan literatur dan menyusun konsep', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', skala: 'Mencari sumber skala', uji: 'Menguji konsep', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
   A.kerjakan = async (el) => {
-    const p = S.p(); const d = Object.assign({}, el.dataset); const j = d.asal === 'salinRencana' ? 'rencana' : d.asal === 'salinReview' ? 'review' : d.x; const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
+    const d = Object.assign({}, el.dataset); const p = d.pid ? S.proyek.find((x) => x.id === d.pid) : S.p(); if (!p) return false; const j = d.asal === 'salinRencana' ? 'rencana' : d.asal === 'salinReview' ? 'review' : d.x; const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
     let gambar = []; if (j === 'nota') { const fs = await S.pilihBerkas('image/*', true); if (!fs.length) return; gambar = await C.gambarKirim(fs.slice(0, 8)); }
     if (j === 'analisis') { gambar = (S.ui.gambarAnalisis || {})[p.id] || []; if (!((S.ui.analisis || {})[p.id] || '').trim() && (((p.analisis || {}).riwayat) || []).length && !gambar.length) { S.toast('Tulis pertanyaan atau tempel keluaran dulu.', true); return; } }
-    const isi = S.teksPrompt(p, Object.assign({}, d, { x: j })); const pid = p.id; const tanya = j === 'analisis' ? ((S.ui.analisis || {})[pid] || '') : '';
-    C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: j === 'harga' || j === 'skala' || j === 'uji', gambar, terima: (h, model) => C.untuk(pid, async (p2) => {
+    if (j === 'ideasi' && p.jenis !== 'buku' && S.scite && C.sciteTema && !kerja) await C.sciteTema(p);
+    let isi; try { isi = S.teksPrompt(p, Object.assign({}, d, { x: j })); } catch (e) { S.toast(e.message, true); return false; } const pid = p.id; const tanya = j === 'analisis' ? ((S.ui.analisis || {})[pid] || '') : '';
+    return C.jalankan({ judul: (NAMA[j] || 'Mengerjakan') + (d.sebut ? ': ' + d.sebut : u ? ': ' + u.judul : ''), teks: MAS.prompt.instruksi(p, j, u) + isi, berat: BERAT.has(j), web: WEB.has(j), gambar, terima: (h, model) => C.untuk(pid, async (p2) => {
       const klik = (nama, dt) => A[nama]({ dataset: dt || {} });
-      if (j === 'ideasi') { p2.ideasi.jawaban = h; await klik('uraiIdeasi'); if (!p2.ideasi.kandidat.length) throw new Error('kandidat tidak terbaca, salin teksnya ke ringkasan.'); }
+      if (S.terimaMutu[j]) await S.terimaMutu[j](p2, h, d);
+      else if (j === 'ideasi') { p2.ideasi.jawaban = h; await klik('uraiIdeasi'); if (!p2.ideasi.kandidat.length) throw new Error('kandidat tidak terbaca, salin teksnya ke ringkasan.'); }
       else if (j === 'outline') { p2.outlineJawaban = h; await klik('terapkanOutline'); }
       else if (j === 'kontrak') { p2.kontrakJawaban = h; await klik('terapkanKontrak'); }
       else if (j === 'instrumen') { p2.instrumenJawaban = h; await klik('terapkanInstrumen'); if (!MAS.instrumen.ada(p2)) throw new Error('konstruk tidak terbaca.'); }
-      else if (j === 'uji') { p2.ujiJawaban = h; await klik('terimaUji'); }
       else if (j === 'skala') { p2.skalaJawaban = h; await klik('terapkanSkala'); }
       else if (j === 'penilaian') { p2.penilaianJawaban = h; await klik('terimaPenilaian'); }
       else if (j === 'analisis') { S.terimaAnalisis(p2, tanya, h, gambar.length); }
@@ -110,18 +112,29 @@
       else if (j === 'nota') { S.ui.tempelNota = h; S.toast('Nota terbaca. Periksa dulu, lalu tekan "Tambahkan transaksi".'); }
     }) });
   };
+  // Rangkaian: satu tugas demi satu, berhenti bila dihentikan, gagal, atau tidak ada kemajuan
+  A.tigaReviewer = async () => { const p = S.p(); for (const r of Object.keys(MAS.prompt.PERAN)) if (!await A.kerjakan({ dataset: { x: 'reviewer', r, pid: p.id, sebut: MAS.prompt.PERAN[r][0], asal: 'salinPrompt' } })) return; S.toast('Tiga reviewer selesai menilai.'); };
+  A.batchTelaah = async (el) => {
+    const p = S.p(); const j = el.dataset.x; const L = MAS.telaah; const sisa = () => { const { korpus, putus } = S.dataKorpus(p); return j === 'saring' ? L.antreSaring(korpus, putus, 1e6).length : L.antreMatriks(p, korpus, putus, 1e6).length; }; const per = j === 'saring' ? 40 : 12; let n = sisa(); const kali = Math.ceil(n / per);
+    if (kali > 1 && !await S.yakin(`${n.toLocaleString('id-ID')} artikel dikerjakan dalam ${kali} kali panggilan Claude, satu per satu. Hasil tiap panggilan langsung tersimpan, dan bisa dihentikan lalu dilanjutkan kapan saja. Mulai?`)) return;
+    for (let k = 1; n; k++) { if (!await A.kerjakan({ dataset: { x: j, pid: p.id, sebut: `${k} dari ${kali}`, asal: 'salinPrompt' } })) return; const m = sisa(); if (m >= n) return; n = m; }
+  };
+  A.kodekanSemua = async () => {
+    const p = S.p(); const { korpus, putus } = S.dataKorpus(p); const sudah = new Set(putus.kutipan.map((x) => x.dok)); const t = []; p.kual.daftar.forEach((d) => { const dk = korpus.dokumen.find((x) => x.id === d.id); if (dk && !sudah.has(d.id)) MAS.kualitatif.potongan(dk.teks).forEach((_, b) => t.push({ r: d.id, b, sebut: `${d.kode}${b ? ' bagian ' + (b + 1) : ''}` })); });
+    if (t.length > 1 && !await S.yakin(`${t.length} bagian dikodekan satu per satu. Hasil tiap bagian langsung tersimpan. Mulai?`)) return; for (const x of t) if (!await A.kerjakan({ dataset: Object.assign({ x: 'koding', pid: p.id, asal: 'salinPrompt' }, x) })) return;
+  };
   C.gambarKirim = async (berkas) => { const out = []; for (const f of berkas) { const g = await S.kecilkanGambar(await S.bacaBerkas(f, 'url'), 1800); out.push(C.kaDataUrl(g.data)); } return out; };
   C.kaDataUrl = (s) => { const m = s.match(/^data:([^;,]+)(;base64)?,([\s\S]*)$/); const b = m[2] ? atob(m[3]) : decodeURIComponent(m[3]); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: m[1] }); };
 
   // Tombol "dengan Claude" menggantikan tombol salin sebagai tombol utama
-  const LABEL = { ideasi: 'Cari kandidat ide dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', skala: 'Cari sumber skala dengan Claude', uji: 'Uji konsep dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
+  const LABEL = { perkuat: 'Perkuat konsep dengan Claude', cekkonf: 'Periksa dengan Claude', presentasi: 'Susun presentasi dengan Claude', protokol: 'Susun protokol dan kueri dengan Claude', dokumen: 'Cari dokumen dengan Claude', koding: 'Kodekan dengan Claude', ideasi: 'Susun lima konsep dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', skala: 'Cari sumber skala dengan Claude', uji: 'Uji konsep dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
   S.setelahHtml = (m) => {
     if (!S.tersambung) return;
     m.querySelectorAll('[data-a="salinPrompt"],[data-a="salinRencana"],[data-a="salinReview"]').forEach((b) => {
       const j = b.dataset.a === 'salinRencana' ? 'rencana' : b.dataset.a === 'salinReview' ? 'review' : b.dataset.x; if (!LABEL[j]) return;
-      const n = document.createElement('button'); Object.assign(n.dataset, b.dataset, { a: 'kerjakan', asal: b.dataset.a }); const kr = b.textContent.match(/\((kurang [^)]+|\d+ temuan)\)/);
-      let lb = LABEL[j]; if (j === 'draf') { const u = (S.p() || { unit: [] }).unit.find((x) => x.id === b.dataset.u); if (u && u.draf) lb = 'Tulis ulang dengan Claude'; } if (j === 'rencana' && b.dataset.fase === 'hasil') lb = 'Susun rencana hasil dan pembahasan dengan Claude'; if (j === 'instrumen' && MAS.instrumen.ada(S.p() || {})) lb = 'Perbaiki instrumen dengan Claude'; n.textContent = lb + (kr ? ` (${kr[1]})` : '');
-      n.className = lb === 'Tulis ulang dengan Claude' ? '' : (b.classList.contains('aksen') ? 'aksen' : 'utama'); b.before(n); b.classList.remove('utama', 'aksen'); b.classList.add('manual'); if (b.parentElement.classList.contains('kartu')) n.style.margin = '8px 8px 0 0';
+      const n = document.createElement('button'); Object.assign(n.dataset, b.dataset, { a: 'kerjakan', asal: b.dataset.a }); const kr = b.textContent.match(/\((kurang [^)]+|\d+ temuan|putaran \d+ dari \d+)\)/);
+      let lb = LABEL[j]; if (j === 'draf') { const u = (S.p() || { unit: [] }).unit.find((x) => x.id === b.dataset.u); if (u && u.draf) lb = 'Tulis ulang dengan Claude'; } if (j === 'rencana' && b.dataset.fase === 'hasil') lb = 'Susun rencana hasil dan pembahasan dengan Claude'; if (j === 'instrumen' && MAS.instrumen.ada(S.p() || {})) lb = 'Perbaiki instrumen dengan Claude'; if (j === 'ideasi' && (S.p() || {}).jenis === 'buku') lb = 'Cari kandidat ide dengan Claude'; if (j === 'protokol' && /perbaikan/.test(b.textContent)) lb = 'Perbaiki kueri dengan Claude'; if (j === 'dokumen' && /rencana/.test(b.textContent)) lb = 'Susun rencana data dengan Claude'; if (j === 'koding') { const g = b.textContent.match(/bagian \d+/); if (g) lb = `Kodekan ${g[0]}`; } n.textContent = lb + (kr ? ` (${kr[1]})` : '');
+      n.className = lb === 'Tulis ulang dengan Claude' || (/^(ideasi|uji|protokol|dokumen|koding|cekkonf|presentasi)$/.test(j) && !b.classList.contains('utama')) ? (b.classList.contains('kecil') ? 'kecil' : '') : (b.classList.contains('kecil') ? 'kecil ' : '') + (b.classList.contains('aksen') ? 'aksen' : 'utama'); b.before(n); b.classList.remove('utama', 'aksen'); b.classList.add('manual'); if (b.parentElement.classList.contains('kartu')) n.style.margin = '8px 8px 0 0';
     });
   };
   A.gantiManual = (el) => { C.manual = el.checked; document.body.classList.toggle('lihat-manual', C.manual); };
@@ -176,7 +189,7 @@
       } else {
         let v = o; const l = await St.ambil('bank', pid, undefined);
         if (bentrok && Array.isArray(l) && Array.isArray(o)) { const kc = (x) => (x && x.id) || JSON.stringify(x); const ada = new Set(o.map(kc)); v = o.concat(l.filter((x) => !ada.has(kc(x)))); }
-        await St.tulisMentah('bank', v, pid); if (JSON.stringify(v) !== JSON.stringify(o)) AWAN.antre.add(kunci); AWAN.bankBerubah = true;
+        await St.tulisMentah('bank', v, pid); { const m = pid.match(/^(?:korpus|putus)-(.+)$/); if (m && S.ui.korpus) delete S.ui.korpus[m[1]]; } if (JSON.stringify(v) !== JSON.stringify(o)) AWAN.antre.add(kunci); AWAN.bankBerubah = true;
       }
     } finally { St.diam = false; }
     AWAN.tahu[id] = hash(JSON.stringify(o)) === kd.sidik ? kd.sidik : hash(JSON.stringify(o)); if (AWAN.tahu[id] !== kd.sidik) AWAN.antre.add(kunci); await simpanTahu();
@@ -190,7 +203,8 @@
     if (gagal) { ulang = Math.min(ulang + 1, 5); status('Belum tersimpan di akun, dicoba lagi', gagal); clearTimeout(tunda); tunda = setTimeout(kerjakanAntre, 15000 * ulang); } else { ulang = 0; status('Tersimpan di akun Claude, ' + jam()); if (AWAN.antre.size) antrekan(); }
   };
   const antrekan = () => { clearTimeout(tunda); tunda = setTimeout(kerjakanAntre, 2500); };
-  const hapusAwan = async (pid) => { const id = amanId('p-' + pid); const s = await dok('kepala', id).get(); if (!s.exists) return; const kd = s.data(); await dok('kepala', id).set({ kunci: 'p-' + pid, sidik: '', n: 0, hapus: true, waktu: new Date().toISOString() }); for (let i = 0; i < (kd.n || 0); i++) await dok('potong', `${id}~${kd.sidik}~${i}`).delete().catch(() => {}); delete AWAN.tahu[id]; await simpanTahu(); };
+  const hapusAwan = async (pid) => { for (const k of ['p-' + pid, 'b-korpus-' + pid, 'b-putus-' + pid]) await hapusKunci(k); };
+  const hapusKunci = async (kunci) => { const id = amanId(kunci); const s = await dok('kepala', id).get(); if (!s.exists) return; const kd = s.data(); await dok('kepala', id).set({ kunci, sidik: '', n: 0, hapus: true, waktu: new Date().toISOString() }); for (let i = 0; i < (kd.n || 0); i++) await dok('potong', `${id}~${kd.sidik}~${i}`).delete().catch(() => {}); delete AWAN.tahu[id]; await simpanTahu(); };
   let tarikTerakhir = 0;
   C.tarik = async () => {
     if (!AWAN.siap || AWAN.sibuk) return; AWAN.sibuk = true; tarikTerakhir = Date.now(); let berubah = 0; let gagal = '';
@@ -204,6 +218,7 @@
       }
       S.proyek.forEach((p) => { if (!ada.has('p-' + p.id)) AWAN.antre.add('p-' + p.id); });
       for (const k of St.BANK_KUNCI) if (!ada.has('b-' + k) && (await St.ambil('bank', k, undefined)) !== undefined) AWAN.antre.add('b-' + k);
+      for (const p of S.proyek) if (p.telaah || p.kual) for (const k of ['korpus-' + p.id, 'putus-' + p.id]) if (!ada.has('b-' + k) && (await St.ambil('bank', k, undefined)) !== undefined) AWAN.antre.add('b-' + k);
       if (AWAN.bankBerubah) { AWAN.bankBerubah = false; S.bank = await St.muatBank(); } await simpanTahu();
       status(gagal ? 'Sebagian data belum terbaca' : 'Tersimpan di akun Claude, ' + jam(), gagal);
     } catch (e) { console.error('tarik', e); status('Belum tersambung ke penyimpanan akun', (e && e.message) || String(e)); clearTimeout(tunda); tunda = setTimeout(C.tarik, 20000); }
@@ -225,7 +240,7 @@
     const sisi = document.querySelector('.sisi'); const k = document.createElement('div'); k.className = 'sisi-bawah';
     k.innerHTML = `<div id="awan" class="kecil"></div><label for="pilih-model">Model</label><select id="pilih-model" data-ganti="gantiModel">${C.MODEL.map(([v, n]) => `<option value="${v}" ${C.setelan.model === v ? 'selected' : ''}>${n}</option>`).join('')}</select><label for="pilih-effort">Effort</label><select id="pilih-effort" data-ganti="gantiEffort">${C.EFFORT.map(([v, n]) => `<option value="${v}" ${C.setelan.effort === v ? 'selected' : ''}>${n}</option>`).join('')}</select><div id="model-catatan" class="kecil">${catatanModel()}</div><label class="baris" style="margin-top:8px"><input type="checkbox" data-ganti="gantiManual"> Tampilkan cara salin-tempel</label>`; sisi.appendChild(k);
     document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - tarikTerakhir > 60000) C.tarik(); else if (document.hidden && AWAN.antre.size) kerjakanAntre(); });
-    try { const h = root.claude && root.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ ui: JSON.parse(JSON.stringify(S.ui, (kk, v) => (v instanceof Blob ? undefined : v))), hash: S.hash() })); if (h && h.ready) h.ready((s) => { if (s && s.ui) { S.ui = s.ui; S.ke(s.hash); } }); } catch (e) { /* abaikan */ }
+    try { const h = root.claude && root.claude.hot; if (h && h.snapshot) h.snapshot(() => ({ ui: JSON.parse(JSON.stringify(S.ui, (kk, v) => (v instanceof Blob || kk === 'korpus' || kk === 'pdfTelaah' ? undefined : v))), hash: S.hash() })); if (h && h.ready) h.ready((s) => { if (s && s.ui) { S.ui = s.ui; S.ui.korpus = {}; S.ke(s.hash); } }); } catch (e) { /* abaikan */ }
     pakai('sample').then((s) => { if (!s) return; S.tersambung = true; document.body.classList.add('tersambung'); S.render(); });
     mulaiAwan().catch((e) => status('Hanya tersimpan di browser ini', e.message));
   };

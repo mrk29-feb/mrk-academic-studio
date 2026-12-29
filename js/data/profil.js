@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const D = {};
-  D.VERSI = '2.8.0';
+  D.VERSI = '2.9.0';
 
   // ------------------------------------------------------------------
   // BIDANG (tag; bisa ditambah di Bank > Aturan)
@@ -64,17 +64,26 @@
       ambang: ['cr-ahp', 'kendall']
     },
     'kualitatif': {
-      nama: 'Kualitatif (tematik, studi kasus)', jenis: 'kualitatif',
+      nama: 'Kualitatif (dokumen, kasus, wawancara, dan lainnya)', jenis: 'kualitatif',
       bagian: [B('intro', 'Introduction', 0.17, ['I']), B('litrev', 'Literature Review', 0.19, ['I', 'L']),
         B('metode', 'Method', 0.14, ['M']), B('hasil', 'Findings', 0.24, ['M']),
         B('diskusi', 'Discussion', 0.14, ['I', 'L', 'D']), B('simpulan', 'Conclusion', 0.09, ['I'])],
       ambang: []
     },
+    'slr': {
+      nama: 'Systematic literature review (PRISMA, SPAR-4-SLR)', jenis: 'tinjauan',
+      bagian: [B('intro', 'Introduction', 0.16, ['I']), B('litrev', 'Conceptual Background', 0.1, ['I', 'L']),
+        B('metode', 'Review Method', 0.16, ['M'], true), B('hasil', 'Descriptive Results', 0.12, ['M'], true),
+        B('sintesis', 'Thematic Synthesis and Integrative Framework', 0.25, ['L', 'I'], true),
+        B('diskusi', 'Discussion and Future Research Agenda', 0.15, ['I', 'L', 'D'], true), B('simpulan', 'Conclusion', 0.06, ['I'])],
+      ambang: []
+    },
     'bibliometrik': {
-      nama: 'Bibliometrik / tinjauan sistematis', jenis: 'kuantitatif',
-      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('metode', 'Methodology: Data and Search Strategy', 0.15, ['M']),
-        B('hasil', 'Results: Performance Analysis and Science Mapping', 0.34, ['M'], true),
-        B('diskusi', 'Discussion and Future Research Agenda', 0.22, ['I', 'L']), B('simpulan', 'Conclusion', 0.09, ['I'])],
+      nama: 'Bibliometrik + sintesis isi', jenis: 'tinjauan',
+      bagian: [B('intro', 'Introduction', 0.17, ['I']), B('metode', 'Methodology: Data and Search Strategy', 0.15, ['M'], true),
+        B('hasil', 'Results: Performance Analysis and Science Mapping', 0.2, ['M'], true),
+        B('sintesis', 'Content Synthesis and Integrative Framework', 0.2, ['L', 'I'], true),
+        B('diskusi', 'Discussion and Future Research Agenda', 0.17, ['I', 'L'], true), B('simpulan', 'Conclusion', 0.08, ['I'])],
       ambang: []
     },
     'regresi': {
@@ -155,7 +164,36 @@
   D.KERTAS = { A4, F4, Letter: LETTER, A5, 'B5 buku (15,5 x 23)': { w: 15.5, h: 23 } };
 
   const decl = (...x) => x;
+  // Metode kualitatif. lapangan = butuh informan atau pengamatan; syarat dipakai Uji konsep, tulis dipakai saat menulis naskah
+  D.KUAL = {
+    'kasus-arsip': { nama: 'Studi kasus berbasis arsip', data: 'Beberapa jenis dokumen tentang kasus yang sama: laporan, peraturan, berita, notulen', syarat: ['Kasus dipilih dengan alasan teoretis, dan batasnya (unit, waktu, tempat) tegas', 'Setiap temuan penting didukung minimal dua jenis sumber yang berdiri sendiri', 'Ada penjelasan tandingan yang diuji terhadap bukti'], tulis: 'Jelaskan alasan pemilihan kasus, rangkaian bukti, triangulasi sumber, dan penjelasan tandingan yang ditolak.' },
+    dokumen: { nama: 'Analisis dokumen atau kebijakan', data: 'Peraturan, laporan tahunan, laporan keberlanjutan, notulen, pedoman', syarat: ['Populasi dokumen, kriteria pemilihan, dan periodenya bisa diulang orang lain', 'Keaslian, kredibilitas, keterwakilan, dan makna dokumen dinilai', 'Jumlah dokumen cukup untuk menunjukkan pola, bukan contoh pilihan'], tulis: 'Jelaskan cara dokumen ditemukan, disaring, dan dinilai keasliannya, lalu cara pengodeannya.' },
+    isi: { nama: 'Analisis isi atau tematik', data: 'Berita, pidato, laporan perusahaan, ulasan', syarat: ['Unit analisis dan aturan pengodean ditulis sebelum pengodean', 'Ada pengode kedua dan ukuran kesepakatan, atau alasan reflektif mengapa tidak dipakai', 'Tema menjawab pertanyaan, bukan sekadar ringkasan topik'], tulis: 'Tampilkan buku kode, jejak dari kutipan ke tema, dan ukuran kesepakatan bila ada.' },
+    wacana: { nama: 'Analisis wacana', data: 'Teks kebijakan, komunikasi publik perusahaan, debat', syarat: ['Aliran analisis wacana disebut dan alat analisisnya cocok', 'Teks dikaitkan dengan konteks produksi dan pembacanya', 'Tafsiran selalu menunjuk pada pilihan bahasa di teks'], tulis: 'Sebut aliran analisis wacananya, dan tunjukkan setiap tafsiran dengan kutipan teks.' },
+    netnografi: { nama: 'Netnografi', data: 'Percakapan dan ulasan di komunitas daring', syarat: ['Komunitas dipilih karena relevan, aktif, dan kaya isi', 'Etika jelas: status publik atau tertutup, penyamaran identitas, dan izin bila perlu', 'Periode, jumlah unggahan, dan cara pengambilan dicatat'], tulis: 'Jelaskan pemilihan komunitas, peran peneliti, periode, dan perlindungan identitas.' },
+    wawancara: { nama: 'Wawancara mendalam', lapangan: true, data: 'Informan yang mengalami langsung', syarat: ['Kriteria, jumlah, dan akses informan realistis', 'Cara menentukan kejenuhan ditetapkan sejak awal', 'Panduan wawancara diturunkan dari pertanyaan riset'], tulis: 'Jelaskan pemilihan informan, lama wawancara, kejenuhan, dan pemeriksaan ulang kepada informan.' },
+    fgd: { nama: 'Diskusi kelompok terarah', lapangan: true, data: 'Kelompok peserta', syarat: ['Interaksi kelompok memang dibutuhkan', 'Komposisi dan jumlah kelompok beralasan', 'Dominasi peserta dikendalikan'], tulis: 'Laporkan susunan kelompok dan interaksinya, bukan hanya pendapat perorangan.' },
+    etnografi: { nama: 'Observasi atau etnografi', lapangan: true, data: 'Pengamatan langsung dan catatan lapangan', syarat: ['Lama dan intensitas pengamatan memadai', 'Peran peneliti dan refleksivitas dijelaskan', 'Akses dan etika jelas'], tulis: 'Tampilkan catatan lapangan dan posisi peneliti.' },
+    fenomenologi: { nama: 'Fenomenologi', lapangan: true, data: 'Orang yang mengalami fenomena yang sama', syarat: ['Fenomena dan pengalaman yang dicari tegas', 'Informan benar-benar mengalaminya', 'Aliran deskriptif atau interpretatif disebut'], tulis: 'Tampilkan esensi pengalaman dan cara prasangka peneliti dikelola.' },
+    grounded: { nama: 'Grounded theory atau induktif (Gioia)', lapangan: true, data: 'Data kaya yang dikumpulkan bertahap', syarat: ['Teori yang ada memang belum menjelaskan gejalanya', 'Pengumpulan dan analisis berjalan bergantian', 'Hasil akhirnya model teori, bukan daftar tema'], tulis: 'Tampilkan struktur data dari konsep urutan pertama, tema, sampai dimensi, lalu model yang menghubungkannya.' }
+  };
+
   D.TEMPLAT = [
+    // ---------------- KONFERENSI ----------------
+    { id: 'konf-umum', jenis: 'konferensi', nama: 'Konferensi internasional (umum)', penerbit: 'Sesuaikan dengan call for papers', induk: null, sumber: 'contoh', bawaan: true,
+      catatan: 'Batas kata, format, dan gaya sitasi mengikuti call for papers. Ubah di Bank Templat bila berbeda.',
+      aturan: { bahasa: 'en', abstrak: { jenis: 'biasa', batasKata: 250 }, kataKunci: { min: 4, max: 6 }, batasKata: { min: 4000, max: 6000, target: 5200, termasukSemua: true }, referensi: { gaya: 'APA7', min: 25, max: 40 }, deklarasi: decl('Funding', 'Declaration of competing interest', 'Data availability'), penomoranBagian: true },
+      format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.15 } },
+    { id: 'konf-springer', jenis: 'konferensi', nama: 'Springer Proceedings', penerbit: 'Springer Nature', induk: 'konf-umum', sumber: 'resmi', bawaan: true,
+      catatan: 'Pedoman prosiding Springer: makalah penuh 10 sampai 20 halaman atau lebih, 300 sampai 400 kata per halaman; abstrak maksimal 250 kata. Makalah di bawah 4 halaman bisa tidak diindeks. Cek templat seri yang dituju dan kebijakan AI.',
+      aturan: { batasKata: { min: 3500, max: 7000, target: 5200, termasukSemua: true } }, format: { ukuran: 10, spasi: 1 } },
+    { id: 'konf-atlantis', jenis: 'konferensi', nama: 'Atlantis Press Proceedings', penerbit: 'Atlantis Press (Springer Nature)', induk: 'konf-umum', sumber: 'contoh', bawaan: true,
+      catatan: 'Atlantis Press mengikuti kebijakan Springer Nature dan meminta penggunaan AI diungkapkan. Abstrak tanpa sitasi. Jumlah halaman ditentukan panitia. Pakai templat Word dari panitia untuk versi akhir.',
+      aturan: { batasKata: { min: 3000, max: 5500, target: 4600, termasukSemua: true }, referensi: { gaya: 'APA7', min: 20, max: 35 } }, format: { ukuran: 10, spasi: 1 } },
+    { id: 'konf-nasional', jenis: 'konferensi', nama: 'Konferensi nasional (bahasa Indonesia)', penerbit: 'Sesuaikan dengan panduan panitia', induk: null, sumber: 'contoh', bawaan: true,
+      catatan: 'Mutu konsep dan metode tetap memakai standar internasional; yang berbeda bahasa dan format. Batas kata mengikuti panitia.',
+      aturan: { bahasa: 'id', abstrak: { jenis: 'biasa', batasKata: 250 }, kataKunci: { min: 3, max: 5 }, batasKata: { min: 3500, max: 5500, target: 4600, termasukSemua: true }, referensi: { gaya: 'APA7', min: 20, max: 35 }, deklarasi: decl('Pendanaan', 'Pernyataan konflik kepentingan'), penomoranBagian: true },
+      format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.15 } },
     // ---------------- JURNAL ----------------
     // Elsevier: bawaan mengikuti ARIA v6 (total 6.000 sampai 7.500 kata termasuk referensi dan tabel, sasaran 7.200)
     {
@@ -446,10 +484,11 @@
     { jenis: 'rangkuman', judul: 'Rangkuman', porsi: 0.06, ref: false }
   ];
   // Kode rencana referensi per bagian artikel
-  D.KODE_ARTIKEL = { intro: 'I', litrev: 'L', metode: 'M', hasil: 'R', robust: 'R', diskusi: 'D', simpulan: 'C', abstrak: null, katakunci: null, deklarasi: null };
+  D.KODE_ARTIKEL = { intro: 'I', litrev: 'L', metode: 'M', hasil: 'R', robust: 'R', sintesis: 'S', diskusi: 'D', simpulan: 'C', abstrak: null, katakunci: null, deklarasi: null };
 
   D.JENIS_PROYEK = {
     artikel: { nama: 'Artikel Scopus', ikon: 'A' },
+    konferensi: { nama: 'Artikel Konferensi', ikon: 'C' }, // disimpan sebagai artikel dengan kartu.forum = 'konferensi'
     'artikel-pkm': { nama: 'Artikel PKM', ikon: 'P' },
     buku: { nama: 'Buku Akademik', ikon: 'B' },
     riset: { nama: 'Laporan Riset', ikon: 'R' },

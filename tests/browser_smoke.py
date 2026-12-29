@@ -26,11 +26,11 @@ with sync_playwright() as pw:
     fc.value.set_files(UP + 'dde56d8f-Referensi_Scite_Article_A.docx'); page.wait_for_selector('text=Hasil impor terakhir', timeout=15000)
     cek('112' in page.inner_text('#main'), 'impor Scite: 112 karya unik')
     # proyek riset baru
-    page.goto(BASE + '#/baru/riset'); page.fill('[data-ui="baru.judul"]', 'Konektivitas Maritim Kalimantan Timur'); page.click('.chip >> text=Muhammad'); page.click('text=Buat proyek'); page.wait_for_selector('text=Prompt ideasi')
+    page.goto(BASE + '#/baru/riset'); page.fill('[data-ui="baru.judul"]', 'Konektivitas Maritim Kalimantan Timur'); page.click('.chip >> text=Muhammad'); page.click('text=Buat proyek'); page.wait_for_selector('text=Lima konsep dari Claude')
     cek('RISET HIBAH PRO' in page.inner_text('#main'), 'ideasi memakai Project RISET HIBAH PRO')
-    page.fill('[data-p="ideasi.jawaban"]', '===MULAI===\n### KANDIDAT 1\nJudul: Maritime Connectivity AHP Stakeholder Kalimantan\nRumusan masalah: x\n### KANDIDAT 2\nJudul: Alternatif\n===SELESAI==='); page.click('text=Urai kandidat'); page.wait_for_selector('text=Pilih kandidat ini', state='attached')
+    page.fill('[data-p="ideasi.jawaban"]', '===MULAI===\n### KANDIDAT 1\nJudul: Maritime Connectivity AHP Stakeholder Kalimantan\nRumusan masalah: x\n### KANDIDAT 2\nJudul: Alternatif\n===SELESAI==='); page.click('text=Urai konsep'); page.wait_for_selector('text=Pilih konsep ini', state='attached')
     page.on('dialog', lambda d: d.accept())
-    page.click('details summary >> nth=0'); page.click('text=Pilih kandidat ini >> nth=0'); page.wait_for_timeout(300)
+    page.locator('[data-a="pilihKandidat"]').first.evaluate('(e) => e.click()'); page.wait_for_timeout(300)
     # referensi: setujui saran
     url = page.url; pid = url.split('/proyek/')[1].split('/')[0]
     page.goto(BASE + f'#/proyek/{pid}/referensi'); page.wait_for_timeout(300)
@@ -69,7 +69,7 @@ with sync_playwright() as pw:
     with page.expect_download() as dl: page.click('text=Unduh formulir + surat pernyataan (.docx)')
     dl.value.save_as(OUT + '/hki.docx'); cek(os.path.getsize(OUT + '/hki.docx') > 4000, 'unduh HKI')
     # turunan artikel
-    page.click('text=Buat artikel Scopus'); page.wait_for_selector('text=Prompt ideasi'); cek('TITIK AWAL: LAPORAN' in page.inner_text('#main'), 'turunan: ideasi dari laporan')
+    page.click('text=Buat artikel Scopus'); page.wait_for_selector('text=Lima konsep dari Claude'); cek('Titik awal: laporan' in page.inner_text('#main') and 'TITIK AWAL: LAPORAN' in page.evaluate("MAS_UI.teksPrompt(MAS_UI.p(), { x: 'ideasi' })"), 'turunan: ideasi dari laporan')
     page.goto(BASE + f'#/proyek/{pid}/keuangan'); page.click('text=+ Item'); page.wait_for_timeout(200)
     page.fill('[data-p="keuangan.rab.0.uraian"]', 'Kertas HVS A4'); page.fill('[data-p="keuangan.rab.0.harga"]', '55000'); page.keyboard.press('Tab'); page.wait_for_timeout(400)
     page.fill('[data-ui="tempelNota"]', 'tanggal\tno_bukti\turaian\tvolume\tsatuan\tharga_satuan\tjumlah\tvendor\n2026-04-02\tN-01\tKertas HVS 80gr\t2\trim\t56000\t112000\tToko A'); page.click('text=Tambahkan transaksi'); page.wait_for_timeout(300)
@@ -79,7 +79,7 @@ with sync_playwright() as pw:
     page.goto(BASE + f'#/proyek/{pid}/temuan'); page.wait_for_timeout(400); cek('Pemeriksaan seluruh proyek' in page.inner_text('#main'), 'temuan global')
     page.screenshot(path=OUT + '/temuan.png', full_page=False)
     # artikel baru + naskah screenshot
-    page.goto(BASE + '#/baru/artikel'); page.click('text=Buat proyek'); page.wait_for_selector('text=Prompt ideasi')
+    page.goto(BASE + '#/baru/artikel'); page.click('text=Buat proyek'); page.wait_for_selector('text=Lima konsep dari Claude')
     aid = page.url.split('/proyek/')[1].split('/')[0]
     page.goto(BASE + f'#/proyek/{aid}/naskah'); page.wait_for_timeout(400); page.screenshot(path=OUT + '/naskah.png')
     page.goto(BASE + f'#/proyek/{aid}/output')

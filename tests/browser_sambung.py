@@ -6,6 +6,7 @@ BASE = 'http://localhost:8766/index.html'; SJR = '/home/claude/uji-sjr/scimagojr
 def cek(k, p):
     print(('OK   ' if k else 'GAGAL ') + p); galat.append(p) if not k else None
 JAWAB = {
+ 'uji': '===MULAI===\n## Status\nKUAT\n## Alasan\nBaik.\n## Nilai\n- Kontribusi teori | 4 | terlihat pada rumusan mekanisme di konsep | -\n===SELESAI===',
  'ideasi': '===MULAI===\n### KANDIDAT 1\nJudul: Tariff Shocks and Materials Firms\nRumusan masalah: apakah\n### KANDIDAT 2\nJudul: Lain\n===SELESAI===',
  'kontrak': '===MULAI===\n## Celah riset\nBelum ada uji lintas negara.\n## Hipotesis\nH1 (-): Tariff exposure lowers CAR | teori A\n## Istilah baku\ntariff announcement\n## Variabel\n| Variabel | Singkatan | Definisi & satuan | Arti nilai tinggi | Sumber |\n|---|---|---|---|---|\n| Book to market | BTM | rasio | saham value | Investing |\n===SELESAI===',
  'analisis': '===MULAI===\n### Langkah 1: Periksa data\n- Mengapa: dasar\n- Perintah atau menu: `summarize car btm`\nSimpan ke Registri: tidak ada\n===SELESAI===',
@@ -20,7 +21,7 @@ def jawab(inp, t, opts):
     KIRIM.append({'n': 1 if isinstance(inp, str) else len(inp), 't': t, 'o': opts})
     if not isinstance(inp, str): return {'text': JAWAB['draf2'], 'truncated': False}
     if 'GAGALKAN' in t: return {'galat': 'rate_limited', 'text': '===MULAI===\nSebagian teks yang sudah ada.'}
-    for k, kunci in (('kandidat', 'ideasi'), ('Susun Kontrak', 'kontrak'), ('Perbarui Kontrak', 'kontrak'), ('pendampingan olah data', 'analisis'), ('penilai independen', 'penilaian'), ('Susun instrumen', 'instrumen')):
+    for k, kunci in (('susun 5 konsep', 'ideasi'), ('Uji konsep ini', 'uji'), ('Susun Kontrak', 'kontrak'), ('Perbarui Kontrak', 'kontrak'), ('pendampingan olah data', 'analisis'), ('penilai independen', 'penilaian'), ('Susun instrumen', 'instrumen')):
         if k in t.split('TUGAS\n', 1)[-1][:700]: return {'text': JAWAB[kunci], 'truncated': False}
     return {'text': JAWAB['draf1'], 'truncated': True}
 STUB = r'''
@@ -50,12 +51,12 @@ from PIL import Image
 im = Image.effect_noise((120, 120), 90); bio = BytesIO(); im.save(bio, 'PNG'); PNG = bio.getvalue()
 with sync_playwright() as pw:
     b = pw.chromium.launch(); page = perangkat(b); ke = lambda h: (page.evaluate('(h) => MAS_UI.ke(h)', h), page.wait_for_timeout(250)); isi = lambda: page.inner_text('#main'); beres = lambda: page.wait_for_selector('#kerja-tutup:not([hidden])', timeout=15000)
-    page.click('#main a[href="#/baru/artikel"] >> nth=0'); page.fill('[data-ui="baru.judul"]', 'Uji Tarif'); page.select_option('[data-ui="baru.target"]', 'jur-els-pbfj'); page.click('text=Buat proyek'); page.wait_for_selector('text=Cari kandidat ide dengan Claude')
+    page.click('#main a[href="#/baru/artikel"] >> nth=0'); page.fill('[data-ui="baru.judul"]', 'Uji Tarif'); page.select_option('[data-ui="baru.target"]', 'jur-els-pbfj'); page.select_option('[data-ui="baru.metode"]', 'event-study'); page.click('text=Buat proyek'); page.wait_for_selector('text=Susun lima konsep dengan Claude')
     pid = page.evaluate("MAS_UI.proyek[0].id"); cek(not page.is_visible('[data-p="ideasi.jawaban"]'), 'kotak tempel disembunyikan'); cek('Langkah yang disarankan' in isi(), 'penunjuk langkah')
-    page.click('text=Cari kandidat ide dengan Claude'); beres(); cek('Tariff Shocks and Materials Firms' in isi(), 'ideasi langsung'); cek('=== INSTRUKSI ARIA' in KIRIM[-1]['t'] and KIRIM[-1]['o']['model'] == 'claude-opus-5-6' and KIRIM[-1]['o']['effort'] == 'high', 'instruksi ARIA ikut terkirim')
-    page.click('details summary >> nth=0') if not page.is_visible('text=Pilih kandidat ini') else None; page.locator('text=Pilih kandidat ini').first.click(); page.wait_for_timeout(200)
+    page.click('text=Susun lima konsep dengan Claude'); beres(); cek('Tariff Shocks and Materials Firms' in isi(), 'ideasi langsung'); cek('=== INSTRUKSI ARIA' in KIRIM[-1]['t'] and KIRIM[-1]['o']['model'] == 'claude-opus-5-6' and KIRIM[-1]['o']['effort'] == 'high', 'instruksi ARIA ikut terkirim')
+    page.locator('[data-a="pilihKandidat"]').nth(0).evaluate('(e) => e.click()'); page.wait_for_timeout(300)
     if page.is_visible('#dialog-ya'): page.click('#dialog-ya')
-    ke(f'#/proyek/{pid}/kontrak'); page.click('text=Susun Kontrak dengan Claude'); beres(); page.click('text=Kunci kontrak'); page.wait_for_timeout(300); cek('v1, dikunci' in isi() and page.evaluate("MAS_UI.proyek[0].registri.hipotesis.length") == 1, 'kontrak terkunci dan hipotesis masuk registri')
+    page.wait_for_function('!!MAS_UI.p().uji'); beres(); ke(f'#/proyek/{pid}/kontrak'); page.click('text=Susun Kontrak dengan Claude'); beres(); page.click('text=Kunci kontrak'); page.wait_for_timeout(300); cek('v1, dikunci' in isi() and page.evaluate("MAS_UI.proyek[0].registri.hipotesis.length") == 1, 'kontrak terkunci dan hipotesis masuk registri')
     ke(f'#/proyek/{pid}/olah'); page.click('text=Kirim ke Claude'); beres(); cek('Langkah 1' in isi(), 'olah data langkah 1'); page.fill('[data-ui^="analisis."]', 'Variabel\tCAR\tt\nTARIFF\t-0.0123***\t-3.10\nBTM\t0.0040\t0.80'); page.click('text=Kirim ke Claude'); page.wait_for_timeout(300); beres(); page.click('text=Simpan sebagai tabel di Registri'); page.fill('#dialog-isi', 'Hasil CAR'); page.click('#dialog-ya'); page.wait_for_timeout(300); cek(page.evaluate("MAS_UI.proyek[0].registri.tabel[0].judul") == 'Hasil CAR', 'keluaran menjadi tabel')
     ke(f'#/proyek/{pid}/naskah');
     u = page.evaluate("(() => { const p = MAS_UI.proyek[0]; const u = p.unit.find(x => x.kunci==='intro'); MAS_UI.ui.unit[p.id]=u.id; MAS_UI.render(); return u.id })()"); page.wait_for_timeout(200); page.fill('[data-p$=".arahan"]', 'Tekankan pasar berkembang.'); page.click('text=Tulis dengan Claude'); ke('#/bank/tim'); beres()

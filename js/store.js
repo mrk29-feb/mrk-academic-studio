@@ -32,6 +32,10 @@
   S.ambil = async (toko, k, bawaan) => { let v; if (S.mode === 'ls') { const x = LS.getItem(`mas_${toko}_${k}`); v = x == null ? undefined : JSON.parse(x); } else v = await get(toko, k); return v === undefined ? bawaan : v; };
   S.simpan = async (toko, k, v) => { if (S.mode === 'ls') LS.setItem(`mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => s.put(salin(v), k)); if (toko === 'bank') { await S.catatPerubahan(); if (S.saatSimpan) S.saatSimpan('bank', k); } };
 
+  // Korpus per proyek (rekaman Scopus, dokumen, keputusan) disimpan terpisah supaya proyek tetap ringan
+  S.KORPUS = ['korpus-', 'putus-'];
+  S.ambilKorpus = async (pid) => { const [k, v] = await Promise.all(S.KORPUS.map((a) => S.ambil('bank', a + pid, null))); return { korpus: k && k.rekaman ? k : { rekaman: [], dokumen: [] }, putus: v && v.r ? v : { r: {}, kutipan: [] } }; };
+  S.simpanKorpus = async (pid, d, hanya) => { if (hanya !== 'putus') await S.simpan('bank', 'korpus-' + pid, d.korpus); if (hanya !== 'korpus') await S.simpan('bank', 'putus-' + pid, d.putus); };
   S.migrasiV6 = (b) => { if (!b.aturanV6) { (b.templat || []).forEach((t) => { const a = t.aturan || {}; if (t.jenis !== 'jurnal') return; if (a.batasKata && a.batasKata.min === 6000 && a.batasKata.max === 7000) a.batasKata = { min: 6000, max: 7500, target: 7200, termasukSemua: true }; if (a.referensi && a.referensi.min === 26 && a.referensi.max === 50) Object.assign(a.referensi, { min: 40, max: 50 }); if (t.id === 'pen-emerald' && !a.kebijakanAI) a.kebijakanAI = 'tidak'; }); b.aturanV6 = 1; } };
   // Bank: muat semua sekaligus, isi bawaan bila kosong
   S.muatBank = async () => {
@@ -72,6 +76,7 @@
   S.buatCadangan = async (denganGambar) => {
     const proyek = await S.semuaProyek(); const bank = await S.muatBank(); const setelan = {};
     const out = { aplikasi: 'MRK Academic Studio', versi: root.MAS_DATA.VERSI, dibuat: new Date().toISOString(), denganGambar: !!denganGambar, proyek, bank, setelan };
+    out.korpus = {}; for (const p of proyek) if (p.telaah || p.kual) { const d = await S.ambilKorpus(p.id); if (d.korpus.rekaman.length || d.korpus.dokumen.length) out.korpus[p.id] = d; }
     delete bank.sjr; // daftar jurnal bisa diunduh lagi; label tiap referensi tetap ikut
     if (!denganGambar) {
       out.proyek = salin(proyek).map((p) => { (p.registri.gambar || []).forEach((g) => { if (g.data) { g.data = null; g.gambarDibuang = true; } }); if (p.cover) { delete p.cover.latar; } return p; });
@@ -89,7 +94,7 @@
       const ada = lama.find((x) => x.id === p.id);
       if (ada && Date.parse(ada.diubah) > Date.parse(p.diubah)) { peringatan.push(`"${p.judul || p.id}" di perangkat ini lebih baru; versi cadangan dilewati.`); continue; }
       if (ada && p.registri) (p.registri.gambar || []).forEach((g) => { if (!g.data) { const ga = (ada.registri.gambar || []).find((x) => x.id === g.id); if (ga && ga.data) g.data = ga.data; } });
-      S._pulih = true; try { await S.simpanProyek(p); } finally { S._pulih = false; } n++;
+      S._pulih = true; try { await S.simpanProyek(p); } finally { S._pulih = false; } n++; if (data.korpus && data.korpus[p.id]) await S.simpanKorpus(p.id, data.korpus[p.id]);
     }
     const bank = await S.muatBank(); const b = data.bank || {}; S.migrasiV6(b);
     if (b.pustaka) MAS.pustaka.gabung(bank.pustaka, b.pustaka);

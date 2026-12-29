@@ -85,7 +85,7 @@
   // ---- fase: bagian hasil dan pembahasan dicari setelah tabel ada di Registri
   R.itemUnit = (p, u) => { const k = R.kodeUnit(p, u); return (p.rencanaRef || []).filter((x) => R.cocokKode(x.kode, k)); };
   R.adaHasil = (p) => !!p.hasilSiap || ((p.registri || {}).tabel || []).some((t) => t.baris && t.baris.length > 1 && t.jenis !== 'dataset' && !/^constructs, items|descriptive|deskriptif|definition|definisi|operasional/i.test(t.judul || ''));
-  R.menungguHasil = (p, u) => R.artikel(p) && /^(hasil|robust|diskusi)$/.test(u.kunci) && !R.adaHasil(p);
+  R.menungguHasil = (p, u) => R.artikel(p) && /^(hasil|robust|diskusi)$/.test(u.kunci) && !R.adaHasil(p) || u.kunci === 'sintesis' && !(p.telaah || {}).dikirim; // bagian sintesis disitasi dari artikel hasil Telaah
 
   // Satu referensi hanya dihitung untuk satu bagian (pencocokan berkapasitas), supaya jumlahnya sama dengan entri unik di Daftar Pustaka
   R.bagiUnik = (p, bank) => {
@@ -113,7 +113,7 @@
   R.jumlahTanya = (p, u, bank) => { if (!R.artikel(p)) return 1; const k = (R.kodeUnit(p, u) || '')[0]; if (u.kunci === 'robust') return 1; const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); if (k === 'D' || (k === 'R' && !adaD)) return Math.min(6, Math.max(3, ((p.registri || {}).hipotesis || []).length, Math.ceil(R.kuota(p, u, bank) / 3))); if (k === 'R') return 2; return Math.max(3, Math.min(5, Math.ceil(R.kuota(p, u, bank) / 3))); };
   // fase 'awal' = bagian yang bisa dicari sekarang; 'hasil' = hasil dan pembahasan, disusun dari temuan
   R.promptRencana = (p, bank, tim, fase) => {
-    const art = R.artikel(p); const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); const tahap = (u) => /^(hasil|robust|diskusi)$/.test(u.kunci); let units = R.unitButuh(p); if (art) units = units.filter((u) => (fase === 'hasil' ? tahap(u) : !tahap(u)));
+    const art = R.artikel(p); const adaD = R.unitButuh(p).some((x) => x.kunci === 'diskusi'); const tahap = (u) => /^(hasil|robust|diskusi)$/.test(u.kunci); let units = R.unitButuh(p).filter((u) => u.kunci !== 'sintesis'); if (art) units = units.filter((u) => (fase === 'hasil' ? tahap(u) : !tahap(u)));
     const awal = {}; const nomor = units.map((u) => { const k = R.kodeUnit(p, u); const n = R.jumlahTanya(p, u, bank); if (!art) return { u, k: [k] }; const m = awal[k] || 0; awal[k] = m + n; return { u, k: Array.from({ length: n }, (_, i) => k + (m + i + 1)) }; });
     const daftar = nomor.map(({ u, k }) => `- ${k.join(', ')} | ${R.namaUnit(p, u)}${u.outline ? '\n' + u.outline.slice(0, 300) : ''}`).join('\n');
     const hip = fase === 'hasil' ? MAS.registri.ringkasHipotesis(p.registri).filter((h) => h.pernyataan) : [];

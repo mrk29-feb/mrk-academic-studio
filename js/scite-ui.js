@@ -59,6 +59,19 @@
     await S.masukkanRekaman({ rekaman, judulKode: {}, statistik: { unik: rekaman.length } }, '', p.id); await kuota(); if (gagal.length) S.toast(`${gagal.length} karya tidak dimasukkan karena daftar penulisnya tidak lengkap di Scite.`, true); S.render();
   };
 
+  // Peta tema sebelum menyusun konsep: dua kueri singkat, sekali per tema (disimpan di proyek)
+  C.sciteTema = async (p) => {
+    const k = p.kartu; const tema = [(k.topik || '').trim() || (k.bidang || []).join(', '), (k.gagasan || '').trim()].filter(Boolean).join('. '); if (!tema || p.ideasi.sciteTema === tema) return;
+    S.toast('Memeriksa literatur di Scite lebih dulu…');
+    try {
+      const r = await C.kirim(`Ubah tema riset ini menjadi DUA kueri pencarian literatur berbahasa Inggris, masing-masing 3 sampai 7 kata, tanpa tanda kutip dan tanpa operator. Kueri pertama tentang inti temanya, kueri kedua tentang mekanisme atau teori yang paling sering dipakai. Jawab hanya dua baris.\n\nTema: ${tema.slice(0, 1500)}`, { pilihan: C.pilihan(false), onTeks: () => {} });
+      const q = r.teks.split('\n').map((x) => x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/, '').replace(/["“”*]/g, '').trim()).filter((x) => x && U.kata(x) <= 12).slice(0, 2); const ada = new Set(); const b = [];
+      for (const x of q) T.kandidat(await cari(x, []), 'T').filter((z) => !z.tarik && !ada.has(z.doi)).slice(0, 12).forEach((z) => { ada.add(z.doi); b.push(`- ${z.penulis[0] || ''}${z.penulis.length > 1 ? ' dkk.' : ''} (${z.tahun}). ${z.judul}. ${z.jurnal}. https://doi.org/${z.doi} | didukung ${z.dukung}, dibantah ${z.bantah}, disebut ${z.sebut}${z.temuan ? ' | ' + z.temuan.slice(0, 320) : ''}`); });
+      if (b.length) { p.ideasi.scite = `Kueri: ${q.join(' ; ')}\n${b.join('\n')}`; p.ideasi.sciteTema = tema; S.simpanP(p); }
+      await kuota();
+    } catch (e) { S.toast('Scite dilewati, konsep tetap disusun dengan pencarian web. ' + pesan(e), true); }
+  };
+
   const barisQ = (s) => { const L = { scopus: ['hijau', 'Scopus'], bukan: ['merah', 'Bukan Scopus'], buku: ['', 'Buku / resmi'], belum: ['kuning', 'Belum pasti'] }[s.s]; return L ? `<span class="lencana ${L[0]}">${L[1]}${s.q ? ' ' + s.q : ''}</span>` : '<span class="lencana abu">belum diperiksa</span>'; };
   // Tombol dan panel di tab Referensi
   S.panelScite = (p) => {

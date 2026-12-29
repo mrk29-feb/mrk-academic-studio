@@ -131,7 +131,7 @@
   };
 
   // Naskah milik sendiri sebagai pembanding kemiripan: artikel terbit di Bank dan proyek artikel lain
-  PR.korpusSendiri = (p, bank) => (bank.artikelSaya || []).map((x) => ({ id: x.id, judul: x.judul, teks: x.teks })).concat(((root.MAS_UI || {}).proyek || []).filter((x) => x.id !== p.id && (x.jenis === 'artikel' || x.jenis === 'artikel-pkm') && !(p.turunan && p.turunan.dari === x.id)).map((x) => ({ id: x.id, judul: x.judul, teks: x.unit.map((u) => u.draf || '').join('\n') })).filter((x) => x.teks.length > 1500));
+  PR.korpusSendiri = (p, bank) => (bank.artikelSaya || []).map((x) => ({ id: x.id, judul: x.judul, teks: x.teks })).concat(((root.MAS_UI || {}).proyek || []).filter((x) => x.id !== p.id && (x.jenis === 'artikel' || x.jenis === 'artikel-pkm') && !(p.turunan && p.turunan.dari === x.id && !p.turunan.konferensi)).map((x) => ({ id: x.id, judul: x.judul, teks: x.unit.map((u) => u.draf || '').join('\n') })).filter((x) => x.teks.length > 1500));
   PR.kebijakanAI = (p, bank) => { const t = PR.templat(bank.templat, p.kartu.target) || {}; const pen = String(t.penerbit || ''); return { penerbit: pen, melarang: (t.aturan || {}).kebijakanAI === 'tidak' || /emerald/i.test(pen), elsevier: /elsevier/i.test(pen) }; };
   PR.cekKebijakanAI = (p, bank) => {
     if (p.jenis !== 'artikel' && p.jenis !== 'artikel-pkm') return []; const k = PR.kebijakanAI(p, bank); if (!p.unit.some((u) => u.draf && u.dariClaude)) return [];
@@ -155,6 +155,7 @@
     // batas isian formulir hibah: dihitung per bagian, bukan per subbagian
     p.unit.filter((b) => b.batas || b.batasItem).forEach((b) => { const s = p.unit.filter((u) => u.induk === b.id && u.draf); if (!s.length) return; if (b.batasItem) { const k = s.map((u) => u.draf).join(';').split(/[;,\n]/).map((x) => x.trim()).filter(Boolean).length; if (k > b.batasItem) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `${b.judul}: ${k} isian, batas ${b.batasItem}.`, unit: b.judul, cuplikan: '' }); return; } const n = s.reduce((z, u) => z + U.kataNaskah(u.draf), 0); if (n > b.batas) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `${b.judul}: ${n} kata, batas ${b.batas}. Kelebihan ${n - b.batas} kata.`, unit: b.judul, cuplikan: '', saran: 'Ringkas sebelum disalin ke formulir.' }); });
     { const jm = tp && tp.aturan && tp.aturan.judulMaks; if (jm && U.kata(p.judul) > jm) t.push({ tingkat: 'merah', kode: 'batas-isian', pesan: `Judul ${U.kata(p.judul)} kata, batas ${jm}.`, unit: 'Judul', cuplikan: p.judul }); }
+    t = t.concat(MAS.telaah.temuan(p).map((x) => Object.assign({ unit: 'Telaah' }, x)), MAS.kualitatif.temuan(p).map((x) => Object.assign({ unit: 'Data kualitatif' }, x)));
     t = t.concat(MAS.kontrak.selaras(p).map((x) => Object.assign({ unit: 'Peta penelitian' }, x)));
     return { temuan: t, dipakai: [...dipakai] };
   };

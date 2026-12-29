@@ -13,7 +13,7 @@
   U.esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   U.salin = (o) => JSON.parse(JSON.stringify(o));
   U.kata = (t) => (String(t || '').match(/[\p{L}\p{N}][\p{L}\p{N}'’.,%/-]*/gu) || []).length;
-  U.tanggal = () => new Date().toISOString().slice(0, 10);
+  U.tanggal = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }; // tanggal setempat, bukan UTC
   U.namaBerkas = (s) => String(s || 'dokumen').replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 90) || 'dokumen';
   U.normal = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   U.rupiah = (n) => 'Rp' + Math.round(Number(n) || 0).toLocaleString('id-ID');
