@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const D = {};
-  D.VERSI = '2.9.0';
+  D.VERSI = '2.10.0';
 
   // ------------------------------------------------------------------
   // BIDANG (tag; bisa ditambah di Bank > Aturan)
@@ -195,6 +195,10 @@
       aturan: { bahasa: 'id', abstrak: { jenis: 'biasa', batasKata: 250 }, kataKunci: { min: 3, max: 5 }, batasKata: { min: 3500, max: 5500, target: 4600, termasukSemua: true }, referensi: { gaya: 'APA7', min: 20, max: 35 }, deklarasi: decl('Pendanaan', 'Pernyataan konflik kepentingan'), penomoranBagian: true },
       format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.15 } },
     // ---------------- JURNAL ----------------
+    { id: 'jur-sinta', jenis: 'jurnal', nama: 'Jurnal nasional terakreditasi (Sinta)', penerbit: 'Sesuaikan dengan author guidelines', induk: null, sumber: 'contoh', bawaan: true,
+      catatan: 'Angka umum, bukan aturan resmi satu jurnal. Cek author guidelines jurnal yang dituju, lalu ubah di sini. Mutu konsep dan metode tetap memakai ukuran jurnal Scopus.',
+      aturan: { bahasa: 'en', abstrak: { jenis: 'biasa', batasKata: 200 }, kataKunci: { min: 3, max: 5 }, batasKata: { min: 5000, max: 7500, target: 6500, termasukSemua: true }, referensi: { gaya: 'APA7', min: 30, max: 50 }, deklarasi: decl('Funding', 'Declaration of competing interest', 'Data availability'), penomoranBagian: true },
+      format: { kertas: 'A4', margin: [2.54, 2.54, 2.54, 2.54], font: 'Times New Roman', ukuran: 12, spasi: 1.15 } },
     // Elsevier: bawaan mengikuti ARIA v6 (total 6.000 sampai 7.500 kata termasuk referensi dan tabel, sasaran 7.200)
     {
       id: 'pen-elsevier', jenis: 'jurnal', nama: 'Elsevier (umum)', penerbit: 'Elsevier', induk: null, sumber: 'contoh', bawaan: true,

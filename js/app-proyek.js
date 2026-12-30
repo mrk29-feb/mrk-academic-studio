@@ -8,7 +8,7 @@
   const S = root.MAS_UI; const A = S.aksi; const esc = U.esc; const $ = (q) => document.querySelector(q);
   const T = S.T = {};
   const TAB = {
-    artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['instrumen', 'Instrumen'], ['telaah', 'Telaah'], ['kualitatif', 'Data Kualitatif'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output']],
+    artikel: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['instrumen', 'Instrumen'], ['telaah', 'Telaah'], ['kualitatif', 'Data Kualitatif'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output'], ['revisi', 'Revisi']],
     buku: [['kartu', 'Kartu'], ['rps', 'RPS'], ['ideasi', 'Ideasi'], ['outline', 'Struktur'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['registri', 'Tabel & Gambar'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output']],
     riset: [['kartu', 'Kartu'], ['ideasi', 'Ideasi'], ['kontrak', 'Kontrak'], ['referensi', 'Referensi'], ['instrumen', 'Instrumen'], ['telaah', 'Telaah'], ['kualitatif', 'Data Kualitatif'], ['olah', 'Olah Data'], ['registri', 'Registri'], ['outline', 'Outline'], ['naskah', 'Naskah'], ['temuan', 'Temuan'], ['penilaian', 'Penilaian'], ['output', 'Output & Turunan'], ['keuangan', 'RAB & SPJ']]
   };
@@ -68,7 +68,7 @@
   S.view.proyek = async () => {
     const p = S.pRute(); if (!p) return '<div class="kartu">Proyek tidak ditemukan. <a href="#/beranda">Kembali</a></div>';
     if (p.jenis === 'review') return S.reviewView(p);
-    const tabs = (TAB[p.jenis] || TAB.artikel).filter(([k]) => (k !== 'instrumen' || MAS.instrumen.cocok(p)) && (k !== 'telaah' || MAS.konsep.tinjauan(p)) && (k !== 'kualitatif' || MAS.konsep.kualitatif(p)) && (k !== 'olah' || !(MAS.konsep.tinjauan(p) || MAS.konsep.kualitatif(p)))); await S.muatKorpus(p); const tab = S.rute[2] || 'naskah';
+    const tabs = (TAB[p.jenis] || TAB.artikel).filter(([k]) => (k !== 'instrumen' || MAS.instrumen.cocok(p)) && (k !== 'telaah' || MAS.konsep.tinjauan(p)) && (k !== 'kualitatif' || MAS.konsep.kualitatif(p)) && (k !== 'olah' || !(MAS.konsep.tinjauan(p) || MAS.konsep.kualitatif(p)))); await S.muatKorpus(p); await S.muatVersi(p); const tab = S.rute[2] || 'naskah';
     const t = MAS.proyek.templat(S.bank.templat, p.kartu.target);
     const h = U.hitungTemuan([].concat(...p.unit.map((u) => u.temuan || [])));
     return `<div class="baris" style="justify-content:space-between"><div style="flex:1;min-width:300px"><input type="text" data-p="judul" value="${esc(p.judul)}" placeholder="Judul proyek" style="font:600 20px 'Source Serif 4',Georgia,serif;color:var(--navy);border:0;background:transparent;padding:2px 0"><div class="kecil">${esc(D.JENIS_PROYEK[p.kartu.forum === 'konferensi' ? 'konferensi' : p.jenis].nama)} • ${esc(t ? t.nama : 'tanpa templat')} • ${esc((D.METODE[p.kartu.metode] || {}).nama || '')}${p.turunan ? ' • turunan dari "' + esc(p.turunan.dariJudul || '') + '"' : ''}</div></div>
@@ -77,8 +77,8 @@
       ${S.barLangkah(p, tab)}
       ${(T[tab] || T.naskah)(p)}`;
   };
-  A.hapusProyek = async () => { const p = S.p(); if (!await S.yakin(`Hapus proyek "${p.judul}"? Tindakan ini tidak bisa dibatalkan (kecuali dari cadangan).`)) return; await St.hapusProyek(p.id); if (p.telaah || p.kual) await St.simpanKorpus(p.id, { korpus: { rekaman: [], dokumen: [] }, putus: { r: {}, kutipan: [] } }); S.proyek = S.proyek.filter((x) => x.id !== p.id); S.ke('#/beranda'); };
-  A.duplikatProyek = async () => { const p = U.salin(S.p()); const asal = p.id; p.id = U.id('p'); p.judul += ' (salinan)'; if (p.telaah || p.kual) await St.simpanKorpus(p.id, U.salin(await St.ambilKorpus(asal))); S.proyek.push(p); await St.simpanProyek(p); S.ke(`#/proyek/${p.id}/kartu`); };
+  A.hapusProyek = async () => { const p = S.p(); if (!await S.yakin(`Hapus proyek "${p.judul}"? Tindakan ini tidak bisa dibatalkan (kecuali dari cadangan).`)) return; await St.hapusProyek(p.id); if (p.telaah || p.kual) await St.simpanKorpus(p.id, { korpus: { rekaman: [], dokumen: [] }, putus: { r: {}, kutipan: [] } }); if (S.ui.versi[p.id] && S.ui.versi[p.id].length) await St.simpan('bank', 'versi-' + p.id, []); S.proyek = S.proyek.filter((x) => x.id !== p.id); S.ke('#/beranda'); };
+  A.duplikatProyek = async () => { const p = U.salin(S.p()); const asal = p.id; p.id = U.id('p'); p.judul += ' (salinan)'; if (p.telaah || p.kual) await St.simpanKorpus(p.id, U.salin(await St.ambilKorpus(asal))); { const v = await St.ambil('bank', 'versi-' + asal, null); if (v && v.length) await St.simpan('bank', 'versi-' + p.id, v); } S.proyek.push(p); await St.simpanProyek(p); S.ke(`#/proyek/${p.id}/kartu`); };
   A.gantiTahap = async (el) => { const p = S.p(); const lama = p.tahap; p.tahap = el.value; S.simpanP(p, true); if (D.TAHAP_RISET.findIndex((x) => x.id === el.value) > D.TAHAP_RISET.findIndex((x) => x.id === lama)) { MAS.proyek.unitAktif(p).forEach((u) => { if (u.draf) MAS.proyek.periksaUnit(p, u, S.bank); }); const n = p.unit.filter((u) => (u.temuan || []).some((t) => t.kode === 'rencana')).length; S.toast(n ? `${n} bagian masih memuat kalimat rencana. Lihat tab Naskah (tombol "Prompt realisasi").` : 'Tahap dinaikkan.'); } S.render(); };
 
   // ------------------------------------------------------------------
@@ -88,7 +88,7 @@
     const k = p.kartu; const jTpl = { artikel: MAS.konsep.forum(p) ? 'konferensi' : 'jurnal', 'artikel-pkm': 'jurnal-pkm', buku: 'buku', riset: 'laporan', pkm: 'pkm' }[p.jenis];
     const tpls = S.bank.templat.filter((t) => t.jenis === jTpl || (p.jenis === 'artikel-pkm' && t.jenis === 'jurnal'));
     const inp = (jalur, nama, tipe) => `<div><label>${nama}</label><input type="${tipe || 'text'}" data-p="kartu.${jalur}" value="${esc(k[jalur] == null ? '' : k[jalur])}"></div>`;
-    return `${S.spandukRps(p)}${S.panelKonferensi(p)}<div class="kartu"><h3>Kartu Proyek</h3><div class="kisi k3">
+    return `${S.spandukRps(p)}${S.panelTujuan(p)}${S.panelKonferensi(p)}<div class="kartu"><h3>Kartu Proyek</h3><div class="kisi k3">
       <div><label>Templat / target</label><select data-ganti="gantiTarget">${tpls.map((t) => `<option value="${t.id}" ${k.target === t.id ? 'selected' : ''}>${esc(t.nama)}</option>`).join('')}</select></div>
       <div><label>Metode</label><select data-p="kartu.metode" data-render="1">${Object.entries(D.METODE).map(([a, v]) => `<option value="${a}" ${k.metode === a ? 'selected' : ''}>${esc(v.nama)}</option>`).join('')}</select>${k.metode === 'kualitatif' ? `<select data-p="kartu.jenisKual" data-render="1" style="margin-top:4px"><option value="">pilih jenis kualitatif</option>${Object.entries(D.KUAL).map(([a, v]) => `<option value="${a}" ${k.jenisKual === a ? 'selected' : ''}>${esc(v.nama)}${v.lapangan ? ' (butuh lapangan)' : ''}</option>`).join('')}</select>` : ''}</div>
       <div><label>Bahasa naskah</label><select data-p="kartu.bahasa"><option value="en" ${k.bahasa === 'en' ? 'selected' : ''}>English</option><option value="id" ${k.bahasa === 'id' ? 'selected' : ''}>Indonesia</option></select></div>

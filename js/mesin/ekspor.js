@@ -18,8 +18,9 @@
   // ------------------------------------------------------------------
   // Paragraf & potongan teks
   // ------------------------------------------------------------------
-  E.run = (teks, o) => new (X().TextRun)(Object.assign({ text: teks }, o || {}));
-  E.runs = (teks, o) => U.inline(teks).map((s) => E.run(s.teks, Object.assign({}, o || {}, s.b ? { bold: true } : {}, s.i ? { italics: true } : {})));
+  E.run = (teks, o) => new (X().TextRun)(Object.assign({ text: String(teks == null ? '' : teks).replace(/[\u0001\u0002]/g, '') }, o || {}));
+  // \u0001 dan \u0002 mengapit teks baru di naskah revisi berwarna
+  E.runs = (teks, o) => { let baru = false; return [].concat(...U.inline(teks).map((s) => { const g = Object.assign({}, o || {}, s.b ? { bold: true } : {}, s.i ? { italics: true } : {}); if (!/[\u0001\u0002]/.test(s.teks) && !baru) return [E.run(s.teks, g)]; return s.teks.split(/([\u0001\u0002])/).map((x) => { if (x === '\u0001') { baru = true; return null; } if (x === '\u0002') { baru = false; return null; } return x ? E.run(x, baru ? Object.assign({}, g, { color: '1F4FD8' }) : g) : null; }).filter(Boolean); })); };
   E.para = (teks, o) => { const x = X(); const opt = o || {}; return new x.Paragraph(Object.assign({ children: E.runs(teks, opt.run), alignment: opt.rata || x.AlignmentType.JUSTIFIED, spacing: { after: opt.setelah == null ? 120 : opt.setelah, before: opt.sebelum || 0 } }, opt.indent ? { indent: opt.indent } : {}, opt.gaya ? { style: opt.gaya } : {}, opt.heading ? { heading: opt.heading } : {}, opt.pageBreakBefore ? { pageBreakBefore: true } : {}, opt.keepNext ? { keepNext: true } : {})); };
   E.kosong = (n) => Array.from({ length: n || 1 }, () => new (X().Paragraph)({ children: [] }));
 
@@ -185,7 +186,7 @@
   // ARTIKEL
   // ------------------------------------------------------------------
   E.artikel = (p, bank, opsi) => {
-    const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t); const o = opsi || {};
+    const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t); const o = opsi || {}; const dr = (u) => (o.warna || {})[u.id] || u.draf;
     E.siapkanRujukan(ctx, p.unit.filter((u) => u.draf && !['abstrak', 'katakunci'].includes(u.kunci)).map((u) => ({ teks: u.draf })));
     const isi = [E.para(p.judul || 'Untitled', { rata: x.AlignmentType.CENTER, run: { bold: true, size: pt(ctx.f.ukuran + 2) }, setelah: 240 })];
     if (!o.anonim) {
@@ -196,14 +197,14 @@
       if (!u.draf && !o.sertakanKosong) return;
       if (u.kunci === 'abstrak') {
         isi.push(E.para('Abstract', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
-        U.mdKeBlok(u.draf).forEach((b) => { if (b.teks) b.teks = E.gantiRujukan(b.teks, ctx); const m = (b.teks || '').match(/^\**(Purpose|Design\/methodology\/approach|Findings|Research limitations\/implications|Practical implications|Social implications|Originality\/value)\**\s*[:–-]?\s*(.*)$/i); if (m) isi.push(new x.Paragraph({ alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 80 }, children: [E.run(m[1] + ' – ', { bold: true })].concat(E.runs(m[2])) })); else if (b.teks) isi.push(E.para(b.teks)); });
+        U.mdKeBlok(dr(u)).forEach((b) => { if (b.teks) b.teks = E.gantiRujukan(b.teks, ctx); const m = (b.teks || '').match(/^\**(Purpose|Design\/methodology\/approach|Findings|Research limitations\/implications|Practical implications|Social implications|Originality\/value)\**\s*[:–-]?\s*(.*)$/i); if (m) isi.push(new x.Paragraph({ alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 80 }, children: [E.run(m[1] + ' – ', { bold: true })].concat(E.runs(m[2])) })); else if (b.teks) isi.push(E.para(b.teks)); });
         return;
       }
       if (u.kunci === 'katakunci') { isi.push(new x.Paragraph({ spacing: { after: 120 }, children: [E.run('Keywords: ', { bold: true }), E.run(u.draf.replace(/\n+/g, '; ').replace(/;\s*;/g, ';'))] })); if (a.jel && p.kartu.jel) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('JEL Classifications: ', { bold: true }), E.run(p.kartu.jel)] })); if (a.jenisPaper) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('Paper type: ', { bold: true }), E.run(p.kartu.jenisPaper || 'Research paper')] })); return; }
-      if (u.kunci === 'deklarasi') { isi.push(...E.blokUnit(u.draf, Object.assign(ctx, { geserHeading: 0 }))); return; }
+      if (u.kunci === 'deklarasi') { isi.push(...E.blokUnit(dr(u), Object.assign(ctx, { geserHeading: 0 }))); return; }
       nomorBagian++;
       isi.push(E.para((a.penomoranBagian ? nomorBagian + '. ' : '') + u.judul, { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT, keepNext: true }));
-      isi.push(...E.blokUnit(u.draf, Object.assign(ctx, { geserHeading: 0 })));
+      isi.push(...E.blokUnit(dr(u), Object.assign(ctx, { geserHeading: 0 })));
     });
     if (p.kartu.deklarasiAI) { const d = root.MAS_DATA.DEKLARASI_AI; isi.push(E.para(d.judul, { heading: x.HeadingLevel.HEADING_3, rata: x.AlignmentType.LEFT, keepNext: true }), E.para(p.kartu.teksDeklarasiAI || d.teks)); }
     isi.push(...daftarPustaka(p, bank, (a.referensi || {}).gaya, a.bahasa === 'id' ? 'Daftar Pustaka' : 'References'));

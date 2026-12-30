@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.9.0)
+# MRK Academic Studio (v2.10.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.10.0**: Telaah lebih ringan: penilaian kedua yang mencari artikel relevan yang terbuang, hanya yang berbeda yang diputuskan sendiri, unggah banyak PDF sekaligus dengan usulan dan kutipan bukti, pencarian versi legal, email ke penulis, perbandingan arah temuan, dan uji sampel untuk penulis tunggal. Ubah tujuan (konferensi dan jurnal, termasuk Sinta) di proyek yang sama. Tab Revisi: komentar reviewer dipecah, diperbaiki per bagian, surat tanggapan disusun dari perubahan nyata, naskah berwarna, dan versi beku. Bank Pelajaran Review. Bagian yang dibuka tidak lagi menutup sendiri.
 - **v2.9.0**: lima konsep dari Claude (pertanyaan riset dirumuskan Claude, metode mengikuti pertanyaan), skor ketat enam aspek dengan tombol Perkuat maksimal dua putaran. Metode SLR baru; bibliometrik selalu digabung sintesis isi; tab Telaah (kueri Scopus dan pemeriksanya, uji artikel kunci, impor CSV/RIS/WoS, dua penyaring dengan kappa, PRISMA, matriks). Tab Data Kualitatif untuk sepuluh jenis kualitatif dengan pencocokan kutipan. Mode konferensi: cek konferensi, tiga reviewer, bahan presentasi, versi jurnal. Sampel responden berkelompok (design effect).
 - **v2.8.0**: Uji konsep di tab Ideasi (syarat per metode, jurnal, dan hibah; semua kelemahan disebut sebelum Kontrak disusun). Isian proposal BIMA Penelitian Dasar (batas kata per bagian, sitasi bernomor). Peta penelitian. Konsep awal mengikat: hipotesis dipindahkan apa adanya ke Kontrak, setiap variabel punya peran sejak awal, perubahan inti harus disetujui, dan ketidakselarasan ditandai. Pencarian sumber skala dengan Claude (atau salin-tempel) dan Bank Skala.
 - **v2.7.0**: butir skala bisa ditempel dari artikel; konstruk bisa ditandai dikembangkan untuk studi ini; tabel variabel di Kontrak tidak lagi terbelah di titik koma (kontrak lama dipulihkan sendiri).

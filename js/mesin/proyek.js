@@ -147,7 +147,7 @@
     const met = D().METODE[p.kartu.metode];
     t = t.concat(MAS.registri.cekUji(p.registri, met ? met.ambang : null).map((x) => Object.assign({ unit: 'Registri' }, x)));
     t = t.concat(MAS.registri.cekGambar(p.registri, PR.teksSemua(p)).map((x) => Object.assign({ unit: 'Registri' }, x)));
-    t = t.concat(MAS.mutu.tabel(p.registri).map((x) => Object.assign({ unit: 'Registri' }, x)), PR.cekKebijakanAI(p, bank));
+    t = t.concat(MAS.mutu.tabel(p.registri).map((x) => Object.assign({ unit: 'Registri' }, x)), PR.cekKebijakanAI(p, bank).filter((x) => x.kode !== 'ai-deklarasi'), MAS.revisi.temuan(p)); // pernyataan AI cukup diingatkan di tab Output; keputusannya pada Bapak
     const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id));
     const dipakai = new Set(); p.unit.forEach((u) => MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => dipakai.add(i)));
     const tp = PR.templat(bank.templat, p.kartu.target); const rr = tp && tp.aturan && tp.aturan.referensi;

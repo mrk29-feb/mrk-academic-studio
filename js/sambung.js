@@ -82,9 +82,9 @@
   // Aksi lama memakai S.p(); pastikan proyeknya tetap yang memulai tugas walau Bapak sudah pindah halaman
   C.untuk = async (pid, f) => { const p = S.proyek.find((x) => x.id === pid); if (!p) throw new Error('Proyek sudah tidak ada.'); S._pPaksa = pid; try { await f(p); } finally { S._pPaksa = null; } S.render(); };
 
-  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'skala', 'uji', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan', 'perkuat', 'reviewer', 'presentasi', 'protokol', 'ekstraksi', 'dokumen', 'koding']);
-  const WEB = new Set(['harga', 'skala', 'ideasi', 'uji', 'perkuat', 'cekkonf', 'protokol', 'dokumen']);
-  const NAMA = { perkuat: 'Memperkuat konsep', reviewer: 'Menilai naskah', cekkonf: 'Memeriksa konferensi', presentasi: 'Menyusun bahan presentasi', protokol: 'Menyusun protokol dan kueri', saring: 'Mengusulkan penyaringan', ekstraksi: 'Mengisi matriks', dokumen: 'Menyusun daftar data', koding: 'Mengodekan sumber', ideasi: 'Memetakan literatur dan menyusun konsep', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', skala: 'Mencari sumber skala', uji: 'Menguji konsep', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
+  const BERAT = new Set(['ideasi', 'outline', 'kontrak', 'instrumen', 'skala', 'uji', 'analisis', 'penilaian', 'draf', 'perluas', 'lanjutan', 'perbaikan', 'realisasi', 'review', 'rencana', 'pb', 'ringkasan', 'perkuat', 'reviewer', 'presentasi', 'protokol', 'ekstraksi', 'dokumen', 'koding', 'penuh', 'petareview', 'revisibagian', 'balasan', 'pelajaran']);
+  const WEB = new Set(['harga', 'skala', 'ideasi', 'uji', 'perkuat', 'cekkonf', 'protokol', 'dokumen', 'legal']);
+  const NAMA = { saring2: 'Penilaian kedua', penuh: 'Membaca naskah', legal: 'Mencari versi legal', arah: 'Membaca arah temuan', petareview: 'Memecah komentar reviewer', revisibagian: 'Merevisi', balasan: 'Menyusun surat tanggapan', pelajaran: 'Mengambil pelajaran', perkuat: 'Memperkuat konsep', reviewer: 'Menilai naskah', cekkonf: 'Memeriksa konferensi', presentasi: 'Menyusun bahan presentasi', protokol: 'Menyusun protokol dan kueri', saring: 'Mengusulkan penyaringan', ekstraksi: 'Mengisi matriks', dokumen: 'Menyusun daftar data', koding: 'Mengodekan sumber', ideasi: 'Memetakan literatur dan menyusun konsep', outline: 'Menyusun outline', kontrak: 'Menyusun Kontrak Naskah', instrumen: 'Menyusun instrumen kuesioner', skala: 'Mencari sumber skala', uji: 'Menguji konsep', analisis: 'Mendampingi olah data', penilaian: 'Menilai naskah', draf: 'Menulis', perluas: 'Memperluas', lanjutan: 'Melanjutkan', perbaikan: 'Memperbaiki', realisasi: 'Mengubah ke realisasi', ringkasan: 'Menulis ringkasan eksekutif', pb: 'Menulis policy brief', poster: 'Menulis teks poster', sinopsis: 'Menulis sinopsis', harga: 'Mencari harga', nota: 'Membaca nota', rencana: 'Menyusun rencana referensi', review: 'Menilai artikel' };
   A.kerjakan = async (el) => {
     const d = Object.assign({}, el.dataset); const p = d.pid ? S.proyek.find((x) => x.id === d.pid) : S.p(); if (!p) return false; const j = d.asal === 'salinRencana' ? 'rencana' : d.asal === 'salinReview' ? 'review' : d.x; const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
     let gambar = []; if (j === 'nota') { const fs = await S.pilihBerkas('image/*', true); if (!fs.length) return; gambar = await C.gambarKirim(fs.slice(0, 8)); }
@@ -114,10 +114,11 @@
   };
   // Rangkaian: satu tugas demi satu, berhenti bila dihentikan, gagal, atau tidak ada kemajuan
   A.tigaReviewer = async () => { const p = S.p(); for (const r of Object.keys(MAS.prompt.PERAN)) if (!await A.kerjakan({ dataset: { x: 'reviewer', r, pid: p.id, sebut: MAS.prompt.PERAN[r][0], asal: 'salinPrompt' } })) return; S.toast('Tiga reviewer selesai menilai.'); };
+  const ANTRE = { saring: [40, (p, k, v) => MAS.telaah.antreSaring(k, v, 1e6)], ekstraksi: [12, (p, k, v) => MAS.telaah.antreMatriks(p, k, v, 1e6)], saring2: [40, (p, k, v, ragu) => MAS.telaah.antreKedua(k, v, 1e6, ragu)], legal: [10, (p, k, v) => MAS.telaah.antreLegal(k, v, 1e6)], arah: [40, (p, k, v) => MAS.telaah.antreArah(k, v, 1e6)] };
   A.batchTelaah = async (el) => {
-    const p = S.p(); const j = el.dataset.x; const L = MAS.telaah; const sisa = () => { const { korpus, putus } = S.dataKorpus(p); return j === 'saring' ? L.antreSaring(korpus, putus, 1e6).length : L.antreMatriks(p, korpus, putus, 1e6).length; }; const per = j === 'saring' ? 40 : 12; let n = sisa(); const kali = Math.ceil(n / per);
+    const p = S.p(); const j = el.dataset.x; const ragu = el.dataset.ragu || ''; const [per, f] = ANTRE[j]; const sisa = () => { const { korpus, putus } = S.dataKorpus(p); return f(p, korpus, putus, !!ragu).length; }; let n = sisa(); const kali = Math.ceil(n / per);
     if (kali > 1 && !await S.yakin(`${n.toLocaleString('id-ID')} artikel dikerjakan dalam ${kali} kali panggilan Claude, satu per satu. Hasil tiap panggilan langsung tersimpan, dan bisa dihentikan lalu dilanjutkan kapan saja. Mulai?`)) return;
-    for (let k = 1; n; k++) { if (!await A.kerjakan({ dataset: { x: j, pid: p.id, sebut: `${k} dari ${kali}`, asal: 'salinPrompt' } })) return; const m = sisa(); if (m >= n) return; n = m; }
+    for (let k = 1; n; k++) { if (!await A.kerjakan({ dataset: Object.assign({ x: j, pid: p.id, sebut: `${k} dari ${kali}`, asal: 'salinPrompt' }, ragu ? { ragu } : {}) })) return; const m = sisa(); if (m >= n) return; n = m; }
   };
   A.kodekanSemua = async () => {
     const p = S.p(); const { korpus, putus } = S.dataKorpus(p); const sudah = new Set(putus.kutipan.map((x) => x.dok)); const t = []; p.kual.daftar.forEach((d) => { const dk = korpus.dokumen.find((x) => x.id === d.id); if (dk && !sudah.has(d.id)) MAS.kualitatif.potongan(dk.teks).forEach((_, b) => t.push({ r: d.id, b, sebut: `${d.kode}${b ? ' bagian ' + (b + 1) : ''}` })); });
@@ -127,7 +128,7 @@
   C.kaDataUrl = (s) => { const m = s.match(/^data:([^;,]+)(;base64)?,([\s\S]*)$/); const b = m[2] ? atob(m[3]) : decodeURIComponent(m[3]); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return new Blob([a], { type: m[1] }); };
 
   // Tombol "dengan Claude" menggantikan tombol salin sebagai tombol utama
-  const LABEL = { perkuat: 'Perkuat konsep dengan Claude', cekkonf: 'Periksa dengan Claude', presentasi: 'Susun presentasi dengan Claude', protokol: 'Susun protokol dan kueri dengan Claude', dokumen: 'Cari dokumen dengan Claude', koding: 'Kodekan dengan Claude', ideasi: 'Susun lima konsep dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', skala: 'Cari sumber skala dengan Claude', uji: 'Uji konsep dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
+  const LABEL = { petareview: 'Pecah komentar dengan Claude', revisibagian: 'Perbaiki dengan Claude', balasan: 'Susun surat tanggapan dengan Claude', pelajaran: 'Ambil pelajaran dengan Claude', perkuat: 'Perkuat konsep dengan Claude', cekkonf: 'Periksa dengan Claude', presentasi: 'Susun presentasi dengan Claude', protokol: 'Susun protokol dan kueri dengan Claude', dokumen: 'Cari dokumen dengan Claude', koding: 'Kodekan dengan Claude', ideasi: 'Susun lima konsep dengan Claude', outline: 'Susun outline dengan Claude', kontrak: 'Susun Kontrak dengan Claude', instrumen: 'Susun instrumen dengan Claude', skala: 'Cari sumber skala dengan Claude', uji: 'Uji konsep dengan Claude', analisis: 'Kirim ke Claude', penilaian: 'Nilai naskah dengan Claude', draf: 'Tulis dengan Claude', perluas: 'Perluas dengan Claude', lanjutan: 'Lanjutkan dengan Claude', perbaikan: 'Perbaiki dengan Claude', realisasi: 'Ubah ke realisasi dengan Claude', ringkasan: 'Tulis dengan Claude', pb: 'Tulis dengan Claude', poster: 'Tulis teks poster dengan Claude', sinopsis: 'Tulis sinopsis dengan Claude', harga: 'Cari harga dengan Claude (item dicentang)', nota: 'Baca foto nota dengan Claude', rencana: 'Susun rencana referensi dengan Claude', review: 'Nilai artikel dengan Claude' };
   S.setelahHtml = (m) => {
     if (!S.tersambung) return;
     m.querySelectorAll('[data-a="salinPrompt"],[data-a="salinRencana"],[data-a="salinReview"]').forEach((b) => {
@@ -189,7 +190,9 @@
       } else {
         let v = o; const l = await St.ambil('bank', pid, undefined);
         if (bentrok && Array.isArray(l) && Array.isArray(o)) { const kc = (x) => (x && x.id) || JSON.stringify(x); const ada = new Set(o.map(kc)); v = o.concat(l.filter((x) => !ada.has(kc(x)))); }
-        await St.tulisMentah('bank', v, pid); { const m = pid.match(/^(?:korpus|putus)-(.+)$/); if (m && S.ui.korpus) delete S.ui.korpus[m[1]]; } if (JSON.stringify(v) !== JSON.stringify(o)) AWAN.antre.add(kunci); AWAN.bankBerubah = true;
+        // keputusan artikel yang diubah di dua perangkat digabung per artikel, tidak ada yang dibuang
+        if (bentrok && /^putus-/.test(pid) && l && l.r && o && o.r) { v = Object.assign({}, o, { r: Object.assign({}, o.r) }); Object.keys(l.r).forEach((k) => { v.r[k] = Object.assign({}, o.r[k], l.r[k]); }); const ada = new Set((o.kutipan || []).map((x) => x.id)); v.kutipan = (o.kutipan || []).concat((l.kutipan || []).filter((x) => !ada.has(x.id))); }
+        await St.tulisMentah('bank', v, pid); { const m = pid.match(/^(?:korpus|putus|versi)-(.+)$/); if (m && S.ui.korpus) delete S.ui.korpus[m[1]]; if (m && S.ui.versi) delete S.ui.versi[m[1]]; } if (JSON.stringify(v) !== JSON.stringify(o)) AWAN.antre.add(kunci); AWAN.bankBerubah = true;
       }
     } finally { St.diam = false; }
     AWAN.tahu[id] = hash(JSON.stringify(o)) === kd.sidik ? kd.sidik : hash(JSON.stringify(o)); if (AWAN.tahu[id] !== kd.sidik) AWAN.antre.add(kunci); await simpanTahu();
@@ -203,7 +206,7 @@
     if (gagal) { ulang = Math.min(ulang + 1, 5); status('Belum tersimpan di akun, dicoba lagi', gagal); clearTimeout(tunda); tunda = setTimeout(kerjakanAntre, 15000 * ulang); } else { ulang = 0; status('Tersimpan di akun Claude, ' + jam()); if (AWAN.antre.size) antrekan(); }
   };
   const antrekan = () => { clearTimeout(tunda); tunda = setTimeout(kerjakanAntre, 2500); };
-  const hapusAwan = async (pid) => { for (const k of ['p-' + pid, 'b-korpus-' + pid, 'b-putus-' + pid]) await hapusKunci(k); };
+  const hapusAwan = async (pid) => { for (const k of ['p-' + pid, 'b-korpus-' + pid, 'b-putus-' + pid, 'b-versi-' + pid]) await hapusKunci(k); };
   const hapusKunci = async (kunci) => { const id = amanId(kunci); const s = await dok('kepala', id).get(); if (!s.exists) return; const kd = s.data(); await dok('kepala', id).set({ kunci, sidik: '', n: 0, hapus: true, waktu: new Date().toISOString() }); for (let i = 0; i < (kd.n || 0); i++) await dok('potong', `${id}~${kd.sidik}~${i}`).delete().catch(() => {}); delete AWAN.tahu[id]; await simpanTahu(); };
   let tarikTerakhir = 0;
   C.tarik = async () => {
@@ -218,6 +221,7 @@
       }
       S.proyek.forEach((p) => { if (!ada.has('p-' + p.id)) AWAN.antre.add('p-' + p.id); });
       for (const k of St.BANK_KUNCI) if (!ada.has('b-' + k) && (await St.ambil('bank', k, undefined)) !== undefined) AWAN.antre.add('b-' + k);
+      for (const p of S.proyek) { const k = 'versi-' + p.id; if (!ada.has('b-' + k) && ((await St.ambil('bank', k, null)) || []).length) AWAN.antre.add('b-' + k); }
       for (const p of S.proyek) if (p.telaah || p.kual) for (const k of ['korpus-' + p.id, 'putus-' + p.id]) if (!ada.has('b-' + k) && (await St.ambil('bank', k, undefined)) !== undefined) AWAN.antre.add('b-' + k);
       if (AWAN.bankBerubah) { AWAN.bankBerubah = false; S.bank = await St.muatBank(); } await simpanTahu();
       status(gagal ? 'Sebagian data belum terbaca' : 'Tersimpan di akun Claude, ' + jam(), gagal);
