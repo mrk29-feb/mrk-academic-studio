@@ -137,12 +137,12 @@
         let baru = !kini || tabel || lalu.tabel || judul !== !!lalu.judul || (judul && !(besar && sebelum && Math.abs(sebelum.t - b.t) < 0.6 && d !== null && d < jarak * 1.6)) || butir || gantung;
         if (!baru) baru = d === null ? (habis && (buntu || b.x > kiri + 7)) : (d > jarak * 1.35 || inden || (habis && buntu));
         if (baru) { kini = { teks: tabel ? b.sel.join(' | ') : b.teks, h: i + 1, b: baris, judul, tabel, gantung: false }; par.push(kini); }
-        else { kini.teks = sambung(kini.teks, b.teks); if (sebelum && sebelum.x <= kiri + 3 && b.x > kiri + 9 && !habis) kini.gantung = true; } // daftar pustaka: inden menggantung
-        lalu = { b, tabel, judul };
+        else { if (i + 1 !== kini.akhir) (kini.pindah = kini.pindah || []).push([i + 1, kini.teks.length]); kini.teks = sambung(kini.teks, b.teks); if (sebelum && sebelum.x <= kiri + 3 && b.x > kiri + 9 && !habis) kini.gantung = true; } // daftar pustaka: inden menggantung
+        kini.akhir = i + 1; lalu = { b, tabel, judul };
       });
     });
-    let teks = ''; par.forEach((q, i) => { const pr = par[i - 1]; teks += (i ? '\n' : '') + (q.judul && i && !pr.judul ? '\n' : '') + (i && q.tabel !== pr.tabel && !q.judul ? '\n' : '') + q.teks; });
-    return { teks, lokasi: par.filter((q) => q.teks.length > 25).map((q) => [q.h, q.b, q.teks.slice(0, 50)]), tanpaTeks, nomorBaris, duaKolom, halaman: hal.length };
+    let teks = ''; const awal = []; const tandai = (h, o) => { if (!awal.length || awal[awal.length - 1][0] < h) awal.push([h, o]); }; par.forEach((q, i) => { const pr = par[i - 1]; teks += (i ? '\n' : '') + (q.judul && i && !pr.judul ? '\n' : '') + (i && q.tabel !== pr.tabel && !q.judul ? '\n' : ''); tandai(q.h, teks.length); (q.pindah || []).forEach(([h, o]) => tandai(h, teks.length + o)); teks += q.teks; });
+    return { teks, awal, lokasi: par.filter((q) => q.teks.length > 25).map((q) => [q.h, q.b, q.teks.slice(0, 50)]), tanpaTeks, nomorBaris, duaKolom, halaman: hal.length };
   };
 
   // sisipkan penanda lokasi hanya untuk prompt; teks yang disunting penulis tetap aman karena dicocokkan dari awal paragraf

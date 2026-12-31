@@ -13,6 +13,7 @@
     rq: ['Pertanyaan riset', 'RQ1: ... (satu per baris)'],
     hipotesis: ['Hipotesis', 'H1 (+): ... | mekanisme dan teori (satu per baris). Tanda: (+), (-), atau (≠).'],
     sampel: ['Sampel dan data', 'N awal, N akhir, N tiap kelompok, periode, sumber data.'],
+    data: ['Data minimum', 'Untuk tiap pertanyaan: RQ | kelompok data | jumlah minimum (angka) | sumbernya. Satu per baris.'],
     istilah: ['Istilah baku', 'Satu istilah untuk satu konsep, satu per baris.'],
     klaim: ['Klaim utama', 'Diisi setelah hasil ada. Tiap klaim menunjuk tabel dan kolomnya.'],
     batas: ['Batas klaim', 'Apa yang TIDAK dibuktikan studi ini.']
@@ -37,10 +38,11 @@
   // Kunci: nomor versi naik hanya bila isinya berubah; bagian yang ditulis dengan versi lama ditandai untuk diperiksa ulang
   K.kunci = (p) => { const k = K.siapkan(p); const s = sidik(k); if (k.sidik !== s) { k.versi++; k.sidik = s; } k.inti = K.inti(p); k.dikunci = true; k.tanggal = U.tanggal(); return k.versi; };
   K.perluPeriksa = (p) => (p.kontrak && p.kontrak.versi ? p.unit.filter((u) => u.draf && u.kontrakVersi && u.kontrakVersi < p.kontrak.versi) : []);
-  K.teks = (p) => {
+  K.teks = (p, polos) => {
     if (!K.ada(p)) return ''; const k = p.kontrak; const out = [`KONTRAK NASKAH v${k.versi || 'draf'}${k.dikunci ? ' (dikunci)' : ''}`];
     K.bidang(p).forEach((f) => { const v = String(k.isi[f.k] || '').trim(); if (v) out.push(`${f.nama}:\n${v}`); });
     if ((k.variabel || []).length && K.pakaiVariabel(p)) out.push('Variabel (nama | nama Inggris | singkatan | peran | definisi | arti nilai TINGGI | sumber):\n' + K.peran(p).filter((v) => v.nama || v.singkatan).map((v) => '- ' + K.KOLOM.map(([x]) => (x === 'peran' ? K.PERAN[v.peran] || 'belum ditetapkan' : v[x] || '-')).join(' | ')).join('\n'));
+    const bt = !polos && MAS.data ? MAS.data.batas(p) : []; if (bt.length) out.push('Batas data yang sudah diputuskan penulis (akui terus terang di metode dan keterbatasan; jangan mengklaim pertanyaannya terjawab penuh):\n' + bt.map((x) => '- ' + x).join('\n'));
     return out.join('\n');
   };
   K.formatJawaban = (p) => K.bidang(p).map((f) => `## ${f.nama}\n<${f.bantu}>`).join('\n') + (K.pakaiVariabel(p) ? '\n## Variabel\n| Variabel | Nama Inggris | Singkatan | Peran | Definisi & satuan | Arti nilai tinggi | Sumber |\n|---|---|---|---|---|---|---|\n| ... | ... | ... | bebas, mediator, moderator, terikat, kontrol, pembeda kelompok, atau pembanding | ... | ... | ... |\n## Usulan perubahan\n<perubahan pada konsep awal yang menurutmu perlu, beserta alasannya; tulis "tidak ada" bila tidak ada>' : '');
@@ -83,6 +85,7 @@
     const t = []; if (p.jenis === 'buku' || !K.ada(p)) return t; const T = (tingkat, pesan, saran) => t.push({ tingkat, kode: 'selaras', pesan, cuplikan: '', saran: saran || '' }); const v = K.peran(p).filter((x) => x.nama); const h = K.hipotesis(p); const awal = K.hipotesisAwal(p);
     const hilang = awal.filter((a) => !h.some((x) => x.id === a.id)); if (hilang.length) T('merah', `${hilang.map((x) => x.id).join(', ')} ada di konsep awal (tab Ideasi) tetapi tidak ada di Kontrak. Konsep awal memuat ${awal.length} hipotesis, Kontrak ${h.length}.`, 'Perbarui Kontrak agar hipotesisnya kembali seperti konsep awal, atau ubah ringkasan bila memang sengaja.');
     const tambah = awal.length ? h.filter((x) => !awal.some((a) => a.id === x.id)) : []; if (tambah.length) T('kuning', `${tambah.map((x) => x.id).join(', ')} ada di Kontrak tetapi tidak ada di konsep awal.`);
+    if (p.jenis === 'artikel' && !(p.cekData || {}).baris && !p.unit.some((u) => u.draf)) { const s = String((p.kontrak.isi || {}).data || ''); if (!/\d/.test(s)) T('kuning', 'Data minimum tiap pertanyaan belum berupa angka.', 'Isi kolom Data minimum sebelum mengunci. Tanpa itu, kekurangan data baru ketahuan setelah naskah ditulis.'); }
     if (MAS.konsep.berhipotesis(p)) v.filter((x) => !x.peran).forEach((x) => T('kuning', `${x.nama} belum punya peran dan tidak muncul di hipotesis.`, 'Pilih perannya di Kamus variabel, atau hapus bila tidak dipakai.'));
     v.filter((x) => K.UTAMA.includes(x.peran) && !x.hip.length).forEach((x) => T('merah', `${x.nama} berperan sebagai ${K.PERAN[x.peran].toLowerCase()} tetapi tidak ada di hipotesis mana pun.`, 'Tambahkan hipotesisnya, atau ubah perannya menjadi kontrol, pembeda kelompok, atau pembanding.'));
     const kk = (p.instrumen || {}).konstruk || []; const cocok = (k) => v.some((x) => (x.singkatan && U.normal(x.singkatan) === U.normal(k.singkatan)) || U.normal(x.nama) === U.normal(k.nama)); kk.filter((k) => !cocok(k)).forEach((k) => T('merah', `Konstruk "${k.nama}" ada di instrumen tetapi tidak ada di Kontrak.`, 'Samakan nama atau singkatannya dengan Kontrak.')); return t;

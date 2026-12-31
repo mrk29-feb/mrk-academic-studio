@@ -32,6 +32,8 @@
     hibah: ['Urgensi dan keselarasan prioritas', 'Kebaruan dan peta jalan', 'Kekuatan metode', 'Kelayakan tim, waktu, dan dana', 'Luaran dan dampak', 'Kejelasan gagasan'],
     buku: ['Posisi terhadap buku lain', 'Kedalaman isi', 'Keruntutan argumen', 'Kebutuhan pembaca', 'Kejelasan gagasan', 'Manfaat jangka panjang']
   };
+  // Syarat yang dipakai penilai naskah; disebut sejak uji konsep supaya tidak menjadi kejutan di akhir
+  Q.AKHIR = ['Setiap klaim utama bisa ditunjukkan di tabel atau kutipan', 'Data cukup untuk setiap pertanyaan riset, bukan hanya sebagian', 'Paket uji atau prosedur minimal metodenya bisa dijalankan lengkap', 'Setiap referensi nyata dan bisa diverifikasi', 'Hasilnya tetap berarti apa pun arahnya'];
   Q.aspek = (p) => Q.ASPEK[Q.jenis(p)];
   Q.forum = (p) => (p.kartu || {}).forum === 'konferensi';
   Q.sebutan = (p) => (Q.jenis(p) === 'hibah' ? 'unggul di antara proposal pesaing' : Q.forum(p) ? 'potensial best paper' : 'kelas jurnal teratas');
@@ -90,11 +92,14 @@
     const syarat = kolom(g(/^syarat/)).filter((x) => x.length >= 2).map((x) => { const v = U.normal(x[1]); const nanti = /nanti|berikut/.test(v); return { syarat: x[0], lulus: !/gagal|tidak|belum/.test(v) && !nanti, nanti, bukti: x[2] || '', tindakan: x[3] || '' }; });
     // Skor 4 atau 5 tanpa bukti yang jelas diturunkan menjadi 3
     const nilai = kolom(g(/^nilai/)).filter((x) => x.length >= 2 && /\d/.test(x[1])).map((x) => { const n = angka(x[1]); const bukti = x[2] || ''; const turun = n >= 4 && U.kata(bukti) < 3; return { aspek: x[0], n: turun ? 3 : n, alasan: bukti, perbaikan: x[3] || '', turun }; });
+    // Skor data tidak boleh tinggi sebelum datanya terbukti ada
+    const data = kolom(g(/^kebutuhan data/)).filter((x) => x.length >= 4).map((x) => { const v = U.normal(x[x.length - 1]); return { rq: x[0], butuh: x[1], ada: x.slice(2, -1).join(' | '), v: /belum|tidak/.test(v) ? 'belum' : /sebagian/.test(v) ? 'sebagian' : /terbukti|ada/.test(v) ? 'terbukti' : 'belum' }; }); const batas = data.some((x) => x.v === 'belum') ? 2 : data.some((x) => x.v === 'sebagian') ? 3 : 5;
+    nilai.forEach((x) => { if (x.n > batas && /data/i.test(x.aspek)) { x.n = batas; x.turun = 'data'; if (!x.perbaikan || /^tidak/i.test(x.perbaikan)) x.perbaikan = 'Temukan dulu datanya sejumlah minimum, atau sempitkan pertanyaannya.'; } });
     const rata = nilai.length ? nilai.reduce((s, x) => s + x.n, 0) / nilai.length : 0; const min = nilai.length ? Math.min(...nilai.map((x) => x.n)) : 0; const gagal = syarat.some((x) => !x.lulus && !x.nanti);
     // Status dihitung dari rinciannya, bukan dari pujian penguji
     const status = /ganti/.test(st) ? 'ganti' : nilai.length ? (gagal || min < 3 || rata < 3 ? 'perlu' : min >= 4 ? 'kuat' : 'layak') : (/perlu|belum/.test(st) || gagal ? 'perlu' : 'kuat');
     const nanti = kolom(g(/^tahap berikutnya/)).map((x) => (x.length > 1 ? { tahap: x[0], hal: x.slice(1).join(' | ') } : { tahap: '', hal: x[0] })).concat(syarat.filter((x) => x.nanti).map((x) => ({ tahap: '', hal: x.tindakan || x.syarat })));
-    const u = { status, alasan: g(/^alasan/), syarat, nilai, rata, min, wajib: baris(g(/^(putuskan sekarang|wajib)/)), nanti, terdekat: baris(g(/^studi terdekat/)), ringkasan: g(/^ringkasan yang diperkuat/), ke: ((p.uji || {}).ke || 0) + 1, tanggal: U.tanggal(), sidik: Q.sidik(p) }; p.uji = u; return u;
+    const u = { status, alasan: g(/^alasan/), syarat, nilai, data, rata, min, wajib: baris(g(/^(putuskan sekarang|wajib)/)), nanti, terdekat: baris(g(/^studi terdekat/)), ringkasan: g(/^ringkasan yang diperkuat/), ke: ((p.uji || {}).ke || 0) + 1, tanggal: U.tanggal(), sidik: Q.sidik(p) }; p.uji = u; return u;
   };
   Q.uraiPerkuat = (p, teks) => {
     const g = seksi(teks, /^ringkasan yang diperkuat/); const r = g(/^ringkasan yang diperkuat/); if (U.kata(r) < 30) return null;
