@@ -444,7 +444,7 @@
     await root.MAS_GERBANG; await St.buka();
     S.bank = await St.muatBank(); S.proyek = await St.semuaProyek();
     const amb = await St.ambil('setelan', 'ambang', null); if (amb) Object.entries(amb).forEach(([k, v]) => { if (D.AMBANG[k]) Object.assign(D.AMBANG[k], { batas: v.batas, arah: v.arah, catatan: v.catatan }); });
-    S.render(); if (root.MAS_SAMBUNG) await root.MAS_SAMBUNG.mulai();
+    if (!root.MAS_ARTEFAK && S.betulkanNama) await S.betulkanNama(); S.render(); if (root.MAS_SAMBUNG) await root.MAS_SAMBUNG.mulai();
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', S.mulai); else setTimeout(S.mulai, 0);
 })(window);

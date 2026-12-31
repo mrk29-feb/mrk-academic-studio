@@ -13,12 +13,13 @@
     const l = [
       ['ideasi', 'Ide', !!p.ringkasan && (p.jenis === 'buku' || MAS.konsep.cukup(p) || !!(p.kontrak && p.kontrak.versi) || p.unit.some((u) => u.draf)), p.ringkasan ? 'Uji dan perkuat konsepnya, baru susun Kontrak.' : 'Claude menyusun 5 konsep; Bapak memilih satu.'],
       ['kontrak', 'Kontrak', !!(p.kontrak && p.kontrak.versi && !K.berubah(p)), MAS.konsep.berhipotesis(p) ? 'Kunci celah, hipotesis, arti variabel, dan istilah.' : 'Kunci celah, pertanyaan, konsep, dan istilah.'],
-      ['referensi', 'Referensi', MAS.rujukan.pool(p, S.bank).length >= (jurnal ? 20 : 5), 'Cari di Scite dengan kueri yang disiapkan, lalu impor hasilnya.']];
+      ['referensi', 'Referensi', MAS.rujukan.pool(p, S.bank).length >= (jurnal ? 20 : 5), 'Cari di Scite dengan kueri yang disiapkan, lalu impor hasilnya.']].filter((x) => x[0] !== 'referensi' || !(jurnal && MAS.konsep.tinjauan(p)));
     if (p.kartu.metode === 'pls-sem' && p.jenis !== 'buku' && !usul) { const s = MAS.instrumen.ada(p); l.push(['instrumen', 'Instrumen', p.registri.tabel.some((t) => t.baris.length) || (s && !MAS.instrumen.periksa(p).some((t) => t.tingkat === 'merah')), 'Susun kuesioner dan periksa butirnya sebelum disebar.']); }
     if (tl && !usul) l.push(['telaah', 'Telaah', !!((p.telaah || {}).hitung || {}).masuk && !!(p.telaah || {}).matriks, 'Cari di Scopus, saring, lalu baca naskah lengkapnya.']); if (kl && !usul) l.push(['kualitatif', 'Data', !!((p.kual || {}).hitung || {}).kutipan, 'Kumpulkan sumbernya, lalu kodekan satu per satu.']);
     if (data) l.push(['olah', 'Olah data', p.registri.tabel.some((t) => t.baris.length), 'Olah data selangkah demi selangkah, lalu simpan tabelnya ke Registri.']);
     if (p.jenis === 'artikel' && !MAS.konsep.forum(p)) l.push(['jurnal', 'Jurnal', !!(p.jurnal || {}).pilih || tulis > 0, 'Pilih jurnal tujuan sebelum menulis.']);
-    l.push(['naskah', 'Naskah', isi.length > 0 && tulis === isi.length, `Tulis per bagian (${tulis} dari ${isi.length} terisi).`], ['penilaian', 'Penilaian', !!(nl && nl.status === 'layak' && !nl.usang), 'Minta penilaian independen, lalu perbaiki yang wajib.'], ['output', 'Ekspor', false, 'Unduh naskah Word dan cek sebelum dikirim.']);
+    l.push(['naskah', 'Naskah', isi.length > 0 && tulis === isi.length, jurnal ? 'Tekan Tulis naskah, lalu baca hasilnya.' : `Tulis per bagian (${tulis} dari ${isi.length} terisi).`], ['penilaian', 'Penilaian', !!(nl && nl.status === 'layak' && !nl.usang), 'Minta penilaian independen, lalu perbaiki yang wajib.'], ['output', 'Ekspor', false, 'Unduh naskah Word dan cek sebelum dikirim.']);
+    if (jurnal) l.splice(l.findIndex((x) => x[0] === 'penilaian'), 1); // penilaian ditawarkan setelah naskah selesai, bukan langkah wajib
     if (jurnal && (p.revisi || []).some((r) => !r.selesai)) l.push(['revisi', 'Revisi', false, 'Kerjakan butir reviewer, lalu susun surat tanggapannya.']);
     return l;
   };

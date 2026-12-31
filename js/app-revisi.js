@@ -10,6 +10,7 @@
   // ------------------------------------------------------------------ versi beku (kunci bank versi-<pid>)
   S.ui.versi = {}; S.muatVersi = async (p) => { if (!artikel(p) || S.ui.versi[p.id]) return; S.ui.versi[p.id] = await St.ambil('bank', 'versi-' + p.id, []) || []; };
   S.dataVersi = (p) => S.ui.versi[p.id] || []; const bekukan = async (p, label, info) => { await S.muatVersi(p); const v = V.bekukan(p, label, info); const a = S.ui.versi[p.id] = S.dataVersi(p).concat(v); await St.simpan('bank', 'versi-' + p.id, a); return v; };
+  S.bekukan = bekukan;
   const versi = (p, id) => S.dataVersi(p).find((x) => x.id === id);
   const eksporVersi = (p, v) => Object.assign(U.salin(Object.assign({}, p, { unit: [] })), { judul: v.judul, kartu: U.salin(v.kartu), unit: U.salin(v.unit), pustaka: v.pustaka, registri: Object.assign({}, p.registri, { tabel: v.tabel }) });
   A.unduhVersi = async (el) => { const p = S.p(); const v = versi(p, el.dataset.x); MAS.ekspor.unduh(await MAS.ekspor.blob(MAS.ekspor.artikel(eksporVersi(p, v), S.bank, {})), U.namaBerkas(`${v.label} ${v.judul}`) + '.docx'); };

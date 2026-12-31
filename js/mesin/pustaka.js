@@ -43,11 +43,55 @@
   P.idRef = (r) => r.doi ? 'doi:' + r.doi : 'ttl:' + nama(r.judul).slice(0, 60) + r.tahun;
 
   // ------------------------------------------------------------------
+  // NAMA PENULIS GAYA SCOPUS: "Liu Y., Kuang X., Chen S." (inisial di belakang, dipisah koma)
+  // ------------------------------------------------------------------
+  const RE_BELAKANG = /^(.+?)\s+((?:\p{Lu}\p{Ll}?\.[\s-]?)+)$/u;
+  P.uraiPenulis = (s) => {
+    const a = String(s || '').split(/\s*,\s*/).filter(Boolean); if (!a.length || !a.every((x) => RE_BELAKANG.test(x))) return null;
+    return a.map((x) => { const m = x.match(RE_BELAKANG); return { family: m[1].trim(), given: m[2].trim().replace(/\.\s*(?=\p{Lu})/gu, '. ') }; });
+  };
+  P.namaAPA = (ps) => { const nm = ps.map((a) => (a.given ? `${a.family}, ${a.given}` : a.family)); return nm.length > 20 ? nm.slice(0, 19).join(', ') + ', ... ' + nm[nm.length - 1] : nm.length > 1 ? nm.slice(0, -1).join(', ') + ', & ' + nm[nm.length - 1] : nm[0] || ''; };
+  // Rekaman lama yang seluruh penulisnya tersimpan sebagai satu nama dibetulkan; kunci lamanya dipakai untuk menemukan sitasinya
+  P.betulkanNama = (r) => {
+    const a = r.penulis || []; if (a.length !== 1 || !RE_BELAKANG.test(a[0].family)) return false; const ps = P.uraiPenulis([a[0].family, a[0].given].filter(Boolean).join(', ')); if (!ps) return false;
+    r.penulis = ps; const s = String(r.apa || ''); const i = s.search(/\s\(\d{4}[a-z]?\)/); if (i > 0) r.apa = P.namaAPA(ps) + s.slice(i); r.alias = [...new Set((r.alias || []).concat(nama(a[0].family) + r.tahun, nama(ps[0].family) + r.tahun))]; r.kunci = P.kunciSitasi(r); return true;
+  };
+  const amanRe = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  // Tiga cara sebuah kunci ditulis di teks: "A & B, 2025", "A and B, 2025", dan naratif "A and B (2025)"
+  const bentukKunci = (k) => { const m = String(k).match(/^(.+), (\d{4}[a-z]?)$/); if (!m) return []; const dan = m[1].replace(' & ', ' and '); return [...new Set([k, `${dan}, ${m[2]}`, `${m[1]} (${m[2]})`, `${dan} (${m[2]})`])]; };
+  // peta: kunci lama → kunci baru. Sekali jalan, jadi kunci yang bertukar tidak saling menimpa
+  P.gantiKunci = (teks, peta) => {
+    const o = {}; Object.entries(peta).forEach(([l, b]) => { if (l === b) return; const x = bentukKunci(l), y = bentukKunci(b); if (!x.length || !y.length) return; x.forEach((z) => { o[z] = /\(\d{4}[a-z]?\)$/.test(z) ? y.find((w) => / and .*\(|et al\. \(/.test(w)) || y[y.length - 1] : b; }); });
+    const k = Object.keys(o).sort((a, b) => b.length - a.length); if (!k.length || !teks) return teks; return String(teks).replace(new RegExp(`(?<![\\p{L}\\d])(?:${k.map(amanRe).join('|')})(?![\\p{L}\\d])`, 'gu'), (m) => o[m]);
+  };
+  // Betulkan seluruh bank, lalu sesuaikan sitasi di semua proyek. Mengembalikan proyek yang berubah.
+  P.betulkanBank = (pustaka, proyek) => {
+    const lama = new Map(pustaka.map((r) => [r.id, r.kunci])); let n = 0; pustaka.forEach((r) => { if (P.betulkanNama(r)) n++; }); if (!n) return { n: 0, proyek: [] }; P.gabung(pustaka, []);
+    const beda = pustaka.filter((r) => lama.get(r.id) !== r.kunci); const kena = [];
+    (proyek || []).forEach((p) => { const milik = new Set(p.pustaka || []); const peta = {}; beda.filter((r) => milik.has(r.id)).forEach((r) => { peta[lama.get(r.id)] = r.kunci; }); if (!Object.keys(peta).length) return; let u0 = false; (p.unit || []).forEach((u) => { ['draf', 'outline', 'arahan'].forEach((f) => { if (!u[f]) return; const b = P.gantiKunci(u[f], peta); if (b !== u[f]) { u[f] = b; u0 = true; } }); }); ((p.registri || {}).tabel || []).forEach((t) => { t.baris = t.baris.map((b) => b.map((c) => { const z = P.gantiKunci(c, peta); if (z !== c) u0 = true; return z; })); }); if (u0) kena.push(p); });
+    return { n, proyek: kena };
+  };
+
+  // ------------------------------------------------------------------
+  // SITASI KURUNG SIKU: "[Liu et al., 2026]" menjadi "(Liu et al., 2026)" atau "Liu et al. (2026)" menurut letaknya
+  // ------------------------------------------------------------------
+  const ISI_KUNCI = "\\p{Lu}[^\\[\\]()\\n;]{0,80}?, \\d{4}[a-z]?"; const RE_SIKU = new RegExp(`(?<!\\[)\\[(${ISI_KUNCI}(?:\\s*;\\s*${ISI_KUNCI})*)\\](?!\\])`, 'gu'); const PENANDA = /^(PERLU|TABEL|TABLE|GAMBAR|FIGURE|BENTURAN|CEK|DATASET|ISI|T\d|GBR|p\.)/;
+  P.sikuKeKurung = (teks) => String(teks || '').replace(RE_SIKU, (m, a) => (PENANDA.test(a) ? m : `(${a})`));
+  const SEBELUM = /(?:^|[.!?:,;(]\s*|\b(?:in|by|of|from|and|or|while|whereas|but|because|that|as|with|to|than|since|although|though|where|when|like|unlike|both|for|if|dan|oleh|dari|menurut|pada|sedangkan|sementara|seperti|bahwa|namun|tetapi|dengan)\s+)$/i;
+  P.rapikanSitasi = (teks) => {
+    const s = String(teks || ''); return s.split('\n').map((b) => (/^\s*\|/.test(b) ? P.sikuKeKurung(b) : b.replace(RE_SIKU, (m, a, i) => {
+      if (PENANDA.test(a)) return m; const depan = b.slice(0, i); const belakang = b.slice(i + m.length); const m1 = a.match(/^([^;]+), (\d{4}[a-z]?)$/); if (!m1) return `(${a})`;
+      const naratif = (SEBELUM.test(depan.replace(/^\s*(?:[-*•]|#+)\s*/, '')) && /^(?:['’]s)?\s*,?\s*(?:\p{Ll}|and\b|\()/u.test(belakang)) || /^,?\s(?:who|which find|whose)\b/.test(belakang) || /\b(?:in|by|of|from|to)\s+$/i.test(depan) || (/\band\s+$/.test(depan) && /\d{4}[a-z]?\]\s+and\s+$/.test(depan) && /\b(?:in|by|of|from|to)\s+\[[^\]]+\]\s+and\s+$/i.test(depan));
+      return naratif ? `${m1[1].replace(' & ', ' and ')} (${m1[2]})` : `(${a})`;
+    }))).join('\n');
+  };
+
+  // ------------------------------------------------------------------
   // Ekstrak sitasi di teks: kembalikan [{nama, tahun, akhiran, teks}]
   // ------------------------------------------------------------------
   const BUKAN_NAMA = /^(January|February|March|April|May|June|July|August|September|October|November|December|Januari|Februari|Maret|Mei|Juni|Juli|Agustus|Oktober|Desember|Table|Tabel|Figure|Gambar|Section|Model|Panel|Appendix|Equation|Version|Stata|SmartPLS|SPSS|EViews|Hypothesis|Hipotesis|H\d+)\b/;
   P.sitasiDiTeks = (teks) => {
-    const out = []; const t = String(teks || '');
+    const out = []; const t = P.sikuKeKurung(teks);
     const reKurung = /\(([^()]*?\b\d{4}[a-z]?\b[^()]*?)\)/g; let m;
     while ((m = reKurung.exec(t))) {
       const isi = m[1];
@@ -161,8 +205,8 @@
   // ------------------------------------------------------------------
   // PERIKSA SITASI naskah terhadap kumpulan proyek
   // ------------------------------------------------------------------
-  P.periksa = (teks, kumpulan) => {
-    const temuan = []; const sit = P.sitasiDiTeks(teks);
+  P.periksa = (teks0, kumpulan) => {
+    const teks = P.sikuKeKurung(teks0); const temuan = []; const sit = P.sitasiDiTeks(teks);
     const idx = {};
     (kumpulan || []).forEach((r) => {
       const n = nama(r.penulis[0].family);
@@ -183,9 +227,11 @@
   // ------------------------------------------------------------------
   // FORMAT DAFTAR PUSTAKA
   // ------------------------------------------------------------------
+  const noArt = (r) => (String(r.apa || '').match(/\bArticle\s+([\w.-]+?)\.?(?=\s|$)/) || [])[1] || '';
   const inisialRapat = (g) => g.replace(/\s+/g, '');
-  P.format = (r, gaya) => {
-    if (gaya === 'Vancouver') { const nm = (r.penulis || []).map((p) => `${p.family}${p.given ? ' ' + p.given.replace(/[^\p{Lu}]/gu, '') : ''}`); return `${nm.slice(0, 6).join(', ')}${nm.length > 6 ? ', et al' : ''}. ${r.judul}. ${r.jurnal}. ${r.tahun}${r.volume ? `;${r.volume}${r.isu ? `(${r.isu})` : ''}` : ''}${r.halaman ? `:${r.halaman}` : ''}.${r.doi ? ` https://doi.org/${r.doi}` : ''}`.replace(/\.\./g, '.'); }
+  P.format = (r0, gaya, opsi) => {
+    let r = r0; if ((r0.penulis || []).length === 1 && RE_BELAKANG.test(r0.penulis[0].family)) { r = Object.assign({}, r0); P.betulkanNama(r); }
+    if (gaya === 'Vancouver') { const nm = (r.penulis || []).map((p) => `${p.family}${p.given ? ' ' + p.given.replace(/[^\p{Lu}]/gu, '').replace(/./gu, (opsi || {}).titik ? '$&.' : '$&') : ''}`); return `${nm.slice(0, 6).join(', ')}${nm.length > 6 ? ', et al' : ''}. ${String(r.judul).replace(/[.\s]+$/, '')}${/\?$/.test(r.judul) ? '' : '.'} ${r.jurnal}. ${r.tahun}${r.volume ? `;${r.volume}${r.isu ? `(${r.isu})` : ''}` : ''}${r.halaman ? `:${r.halaman}` : noArt(r) ? `:${noArt(r)}` : ''}.${r.doi ? ` https://doi.org/${r.doi}` : ''}`.replace(/\.\./g, '.'); }
     if (gaya === 'Emerald' && r.penulis && r.penulis[0].given) {
       const nm = r.penulis.map((p) => `${p.family}, ${inisialRapat(p.given)}`);
       const daftar = nm.length > 1 ? nm.slice(0, -1).join(', ') + ' and ' + nm[nm.length - 1] : nm[0];
@@ -201,15 +247,19 @@
     return s;
   };
   // Sitasi bernomor menurut urutan kemunculan: (Smith, 2020; Lee, 2021) menjadi [1,2]; Smith (2020) menjadi Smith [1]
-  P.penomor = (pool) => {
+  const rentang = (a) => { const o = []; a.forEach((n) => { const z = o[o.length - 1]; if (z && n === z[1] + 1) z[1] = n; else o.push([n, n]); }); return o.map(([x, y]) => (x === y ? String(x) : y === x + 1 ? `${x},${y}` : `${x}–${y}`)).join(','); };
+  P.penomor = (pool, opsi) => {
+    const pk = new Map(pool.map((r) => [r.kunci, r.id]));
     const urut = []; const no = (id) => { let i = urut.indexOf(id); if (i < 0) { urut.push(id); i = urut.length - 1; } return i + 1; };
     const ubah = (teks) => {
-      const t = String(teks || ''); const kena = []; let m; const re = /\(([^()]*?\b\d{4}[a-z]?\b[^()]*?)\)/g;
+      const t = P.rapikanSitasi(teks); const kena = []; let m; const re = /\(([^()]*?\b\d{4}[a-z]?\b[^()]*?)\)/g;
       while ((m = re.exec(t))) { if (!/[A-Za-zÀ-ž]{2,}/.test(m[1])) continue; const ids = m[1].split(';').map((x) => P.periksa(`(${x.trim()})`, pool).dipakai); if (ids.length && ids.every((x) => x.length)) kena.push({ i: m.index, n: m[0].length, ids: [].concat(...ids), depan: '' }); }
       let dari = 0; P.sitasiDiTeks(t).filter((s) => !s.teks.startsWith('(')).forEach((s) => { const i = t.indexOf(s.teks, dari); if (i < 0) return; dari = i + s.teks.length; const id = P.periksa(s.teks, pool).dipakai; if (id.length) kena.push({ i, n: s.teks.length, ids: id, depan: s.teks.replace(/\s*\(\d{4}[a-z]?[^)]*\)$/, ' ') }); });
-      let out = '', k = 0; kena.sort((a, b) => a.i - b.i).forEach((x) => { if (x.i < k) return; out += t.slice(k, x.i) + x.depan + '[' + [...new Set(x.ids.map(no))].sort((a, b) => a - b).join(',') + ']'; k = x.i + x.n; }); return out + t.slice(k);
+      let out = '', k = 0; kena.sort((a, b) => a.i - b.i).forEach((x) => { if (x.i < k) return; out += t.slice(k, x.i) + x.depan + '[' + rentang([...new Set(x.ids.map(no))].sort((a, b) => a - b)) + ']'; k = x.i + x.n; }); return out + t.slice(k);
     };
-    return { ubah, daftar: () => urut.map((id, i) => `[${i + 1}] ` + P.format(pool.find((r) => r.id === id), 'Vancouver')) };
+    // Sel tabel: satu kunci menjadi "Liu et al. [3]", beberapa kunci menjadi "[3,5–9]"
+    const sel = (c) => { const a = String(c || '').split(/\s*;\s*/).filter(Boolean); if (a.length && a.every((x) => pk.has(x))) { const n = '[' + rentang([...new Set(a.map((x) => no(pk.get(x))))].sort((x, y) => x - y)) + ']'; return a.length === 1 ? `${a[0].replace(/, \d{4}[a-z]?$/, '')} ${n}` : n; } return ubah(c); };
+    return { ubah, sel, jumlah: () => urut.length, daftar: () => urut.map((id, i) => `[${i + 1}] ` + P.format(pool.find((r) => r.id === id), 'Vancouver', opsi)) };
   };
   P.daftar = (kumpulan, idDipakai, gaya) => {
     const set = idDipakai ? new Set(idDipakai) : null;

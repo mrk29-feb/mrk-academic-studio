@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.11.0)
+# MRK Academic Studio (v2.12.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.12.0**: satu tombol Tulis naskah untuk artikel: bukti dikodekan dan diuji (uji permutasi), referensi dipilih dashboard, semua bagian ditulis dan dirapikan, dan paling banyak tiga pertanyaan untuk penulis. Tampilan baca, tab yang jarang dipakai dilipat, kuota dan daftar temuan tidak lagi menjadi tugas penulis. Sitasi dan daftar pustaka mengikuti gaya jurnal saat ekspor (bernomor atau nama dan tahun), nama penulis Scopus dibetulkan, dan semua artikel tinjauan ikut menjadi bahan sintesis.
 - **v2.11.0**: tab Jurnal: kandidat dihitung dari SCImago dan literatur proyek, situs resminya diperiksa (lingkup, metode yang diterima, biaya kirim dan biaya terbit terpisah, lama review, indeks), lalu dikelompokkan dengan aturan tetap. Bank Jurnal untuk proyek berikutnya, termasuk isian biaya manual dan pengalaman dari tab Revisi. Memilih jurnal langsung menyiapkan templat untuk Ubah tujuan. Uji sampel penyaringan menjadi opsional, 50 artikel.
 - **v2.10.0**: Telaah lebih ringan: penilaian kedua yang mencari artikel relevan yang terbuang, hanya yang berbeda yang diputuskan sendiri, unggah banyak PDF sekaligus dengan usulan dan kutipan bukti, pencarian versi legal, email ke penulis, perbandingan arah temuan, dan uji sampel untuk penulis tunggal. Ubah tujuan (konferensi dan jurnal, termasuk Sinta) di proyek yang sama. Tab Revisi: komentar reviewer dipecah, diperbaiki per bagian, surat tanggapan disusun dari perubahan nyata, naskah berwarna, dan versi beku. Bank Pelajaran Review. Bagian yang dibuka tidak lagi menutup sendiri.
 - **v2.9.0**: lima konsep dari Claude (pertanyaan riset dirumuskan Claude, metode mengikuti pertanyaan), skor ketat enam aspek dengan tombol Perkuat maksimal dua putaran. Metode SLR baru; bibliometrik selalu digabung sintesis isi; tab Telaah (kueri Scopus dan pemeriksanya, uji artikel kunci, impor CSV/RIS/WoS, dua penyaring dengan kappa, PRISMA, matriks). Tab Data Kualitatif untuk sepuluh jenis kualitatif dengan pencocokan kutipan. Mode konferensi: cek konferensi, tiga reviewer, bahan presentasi, versi jurnal. Sampel responden berkelompok (design effect).

@@ -112,3 +112,10 @@ body:has(#kerja) #toasts{bottom:auto;top:18px}
 @media(max-width:900px){.sisi{padding:10px 12px}.merek{margin-bottom:8px}.sisi nav{display:flex;overflow-x:auto;gap:2px}.sisi nav .grup{display:none}.sisi nav a{white-space:nowrap}.sisi-bawah{margin:8px 4px 0;padding-top:8px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.sisi-bawah label{margin:0!important}.sisi-bawah select{width:auto}}
 tr.tersaring>td:nth-child(-n+2){opacity:.5}
 .beda{max-height:420px;overflow:auto;background:#fff;border:1px solid var(--garis,#e3ddd0);border-radius:5px;padding:8px 12px}.beda ins{background:#dff1e2;text-decoration:none}.beda del{background:#fbe3e0;color:#8a3a32}.cup{border-left:3px solid #c9c2b4;padding-left:8px;margin-top:4px;font-style:italic}
+
+/* v2.12: alur tulis naskah */
+.tab-lain{display:inline-flex;flex-wrap:wrap}.tab-lain summary{padding:8px 13px;color:var(--redup);cursor:pointer;font-weight:500}.tab-lain[open]{flex-basis:100%;border-top:1px solid var(--garis)}.tab-lain a{display:inline-block}
+.tulis-tahap{list-style:none;padding:0;margin:10px 0 14px;display:grid;gap:6px}.tulis-tahap li{padding-left:28px;position:relative;color:var(--redup)}.tulis-tahap li::before{content:"";position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;border:2px solid var(--garis);box-sizing:border-box}.tulis-tahap .beres{color:inherit}.tulis-tahap .beres::before{background:var(--hijau);border-color:var(--hijau)}.tulis-tahap .kini{color:var(--navy);font-weight:600}.tulis-tahap .kini::before{border-color:var(--aksen)}
+.tulis-tanya{border-left:4px solid var(--aksen)}.tulis-tanya label{margin-top:10px}
+.tulis-baca h2{margin:0}.tulis-isi{font-family:'Source Serif 4',Georgia,serif;font-size:16.5px;line-height:1.7;max-width:74ch;margin-top:8px;overflow-x:auto}.tulis-isi .data{font-family:Inter,system-ui,sans-serif;font-size:13px}
+.alat-lanjut{margin-top:12px}.alat-lanjut>summary{cursor:pointer;padding:8px 0;font-weight:600}

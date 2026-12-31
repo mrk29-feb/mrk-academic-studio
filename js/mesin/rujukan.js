@@ -159,8 +159,8 @@
 
   // ---- referensi terpilih untuk prompt draf (pernyataan Scite yang kodenya cocok didahulukan)
   R.untukPrompt = (p, u, bank) => {
-    const kode = R.kodeUnit(p, u); const pool = R.pool(p, bank); const ids = u.refPilih || [];
-    return ids.map((id) => pool.find((r) => r.id === id)).filter(Boolean).map((r) => {
+    const kode = R.kodeUnit(p, u); const pool = R.pool(p, bank); const ids = u.refPilih || []; const matriks = MAS.konsep.tinjauan(p) && /^(sintesis|hasil|diskusi|simpulan)$/.test(u.kunci); // isinya sudah ada di matriks
+    return (matriks ? '- Semua artikel di MATRIKS ARTIKEL boleh disitasi.\n' : '') + ids.map((id) => pool.find((r) => r.id === id)).filter((r) => r && !(matriks && (r.tag || []).includes('telaah'))).map((r) => {
       const st = (r.pernyataan || []).slice().sort((a, b) => (R.cocokKode(b.kode, kode) ? 1 : 0) - (R.cocokKode(a.kode, kode) ? 1 : 0))[0];
       return `- [${r.kunci}] ${r.judul}. ${r.jurnal}${st ? `\n  Temuan (Scite ${st.kode}): ${st.teks.slice(0, 300)}` : ''}`;
     }).join('\n');

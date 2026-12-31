@@ -59,6 +59,12 @@
     await S.masukkanRekaman({ rekaman, judulKode: {}, statistik: { unik: rekaman.length } }, '', p.id); await kuota(); if (gagal.length) S.toast(`${gagal.length} karya tidak dimasukkan karena daftar penulisnya tidak lengkap di Scite.`, true); S.render();
   };
 
+  // Referensi yang kurang saat menulis: paling banyak dua artikel per kueri, hanya yang lolos saringan
+  C.sciteTambah = async (p, kurang) => {
+    if (!mcp || kerja || !kurang.length) return 0; const punya = new Set(p.pustaka); const pil = []; for (const x of kurang.slice(0, 4)) { const k = T.kandidat(await cari(x.q, p.pustaka.filter((z) => z.startsWith('doi:')).map((z) => z.slice(4))), x.kode).filter((z) => { z.indeks = T.indeks(z, S.bank); return !punya.has('doi:' + z.doi) && !z.ragu && T.lolos(p, z, S.bank); }).slice(0, 2); k.forEach((z) => { punya.add('doi:' + z.doi); pil.push(z); }); } if (!pil.length) return 0;
+    const r = await panggil('bibliography', { dois: pil.map((x) => x.doi), format: 'apa' }); const { rekaman } = T.rekaman(pil, (r && r.content) || ''); if (rekaman.length) await S.masukkanRekaman({ rekaman, judulKode: {}, statistik: { unik: rekaman.length } }, '', p.id); await kuota(); return rekaman.length;
+  };
+
   // Peta tema sebelum menyusun konsep: dua kueri singkat, sekali per tema (disimpan di proyek)
   C.sciteTema = async (p) => {
     const k = p.kartu; const tema = [(k.topik || '').trim() || (k.bidang || []).join(', '), (k.gagasan || '').trim()].filter(Boolean).join('. '); if (!tema || p.ideasi.sciteTema === tema) return;

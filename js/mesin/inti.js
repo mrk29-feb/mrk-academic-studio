@@ -181,9 +181,10 @@
     }
     // 9) akronim belum dijabarkan saat pertama muncul
     if (k.cekAkronim !== false) {
-      const umum = new Set(A.akronimUmum || []); const dilihat = new Set();
+      const umum = new Set((A.akronimUmum || []).concat(['COVID-19', 'COVID', 'PRISMA', 'SPAR-4-SLR', 'SPAR', 'SLR', 'SWiM', 'PECOS', 'TCCM', 'DOI', 'GDP', 'US', 'UK', 'EU', 'AI', 'ESG', 'ROA', 'ROE', 'SME', 'IT', 'ICT', 'CEO', 'OLS', 'GMM'])); const dilihat = new Set();
       const re = /\b([A-Z][A-Z0-9]{1,7}(?:-[A-Z0-9]{2,8})*s?)\b/g; let m;
       while ((m = re.exec(t))) {
+        if (/^(?:T|GBR|RQ|H|P)-?\d*$/.test(m[1]) || /\[[^\]\n]*$/.test(t.slice(Math.max(0, m.index - 200), m.index))) continue; // penanda tabel, gambar, dan catatan kerja bukan akronim
         const a = m[1]; if (umum.has(a) || umum.has(a.replace(/s$/, '')) || dilihat.has(a) || /^\d/.test(a)) continue;
         dilihat.add(a);
         const sekitar = t.slice(Math.max(0, m.index - 120), m.index + a.length + 3);

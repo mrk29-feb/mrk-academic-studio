@@ -50,7 +50,7 @@ from io import BytesIO
 from PIL import Image
 im = Image.effect_noise((120, 120), 90); bio = BytesIO(); im.save(bio, 'PNG'); PNG = bio.getvalue()
 with sync_playwright() as pw:
-    b = pw.chromium.launch(); page = perangkat(b); ke = lambda h: (page.evaluate('(h) => MAS_UI.ke(h)', h), page.wait_for_timeout(250)); isi = lambda: page.inner_text('#main'); beres = lambda: page.wait_for_selector('#kerja-tutup:not([hidden])', timeout=15000)
+    b = pw.chromium.launch(); page = perangkat(b); ke = lambda h: (page.evaluate('(h) => { if (/naskah$/.test(h)) MAS_UI.ui.sunting[h.split("/")[2]] = true; MAS_UI.ke(h); }', h), page.wait_for_timeout(250), page.evaluate('() => document.querySelectorAll(".alat-lanjut").forEach((d) => { d.open = true; })')); isi = lambda: page.inner_text('#main'); beres = lambda: page.wait_for_selector('#kerja-tutup:not([hidden])', timeout=15000)
     page.click('#main a[href="#/baru/artikel"] >> nth=0'); page.fill('[data-ui="baru.judul"]', 'Uji Tarif'); page.select_option('[data-ui="baru.target"]', 'jur-els-pbfj'); page.select_option('[data-ui="baru.metode"]', 'event-study'); page.click('text=Buat proyek'); page.wait_for_selector('text=Susun lima konsep dengan Claude')
     pid = page.evaluate("MAS_UI.proyek[0].id"); cek(not page.is_visible('[data-p="ideasi.jawaban"]'), 'kotak tempel disembunyikan'); cek('Langkah yang disarankan' in isi(), 'penunjuk langkah')
     page.click('text=Susun lima konsep dengan Claude'); beres(); cek('Tariff Shocks and Materials Firms' in isi(), 'ideasi langsung'); cek('=== INSTRUKSI ARIA' in KIRIM[-1]['t'] and KIRIM[-1]['o']['model'] == 'claude-opus-5-6' and KIRIM[-1]['o']['effort'] == 'high', 'instruksi ARIA ikut terkirim')

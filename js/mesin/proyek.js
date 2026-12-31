@@ -94,9 +94,9 @@
       if (MAS.rujukan.tanpaSitasi(p, u) && cs.jumlahSitasi) t.push({ tingkat: 'abu', kode: 'sitasi-simpulan', pesan: `${cs.jumlahSitasi} sitasi di ${u.judul}. Biasanya bagian ini tanpa sitasi baru.`, cuplikan: '', saran: 'Pindahkan ke pembahasan, kecuali jurnal target membolehkannya.' });
       if (MAS.rujukan && MAS.rujukan.butuh(p, u) && u.draf) {
         const pilih = u.refPilih || []; const tak = pilih.filter((id) => !cs.dipakai.includes(id));
-        if (pilih.length && tak.length) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });
+        if (pilih.length && tak.length && !u.refOto) t.push({ tingkat: 'abu', kode: 'ref-tak-dipakai', pesan: `${tak.length} dari ${pilih.length} referensi terpilih belum disitasi.`, cuplikan: tak.map((id) => (pool.find((r) => r.id === id) || {}).kunci).filter(Boolean).join('; ') });
         const kuota = MAS.rujukan.kuota(p, u, bank);
-        if (kuota > 2 && cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
+        if (!u.refOto && kuota > 2 && cs.dipakai.length < Math.ceil(kuota * 0.6)) t.push({ tingkat: 'kuning', kode: 'ref-tipis', pesan: `Hanya ${cs.dipakai.length} referensi berbeda disitasi; kuota bagian ini sekitar ${kuota}.`, cuplikan: '' });
       }
     }
     t = t.concat(MAS.mutu.teks(p, u), MAS.mutu.cekMirip(u.draf, PR.korpusSendiri(p, bank)), (u.catatanPenilai || []).map((x) => ({ tingkat: 'kuning', kode: 'penilai', pesan: 'Penilai: ' + x, cuplikan: '' })));

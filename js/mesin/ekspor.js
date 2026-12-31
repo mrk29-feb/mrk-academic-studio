@@ -185,7 +185,18 @@
   // ------------------------------------------------------------------
   // ARTIKEL
   // ------------------------------------------------------------------
-  E.artikel = (p, bank, opsi) => {
+  // Sitasi yang benar-benar muncul di naskah, termasuk di tabel yang ditempatkan
+  const RE_TBL = /^\s*\[(?:TABEL|TABLE)\s+([^\]]+)\]\s*$/i;
+  E.idSitasi = (p, pool) => { const kunci = new Map(pool.map((r) => [r.kunci, r.id])); const s = new Set(); p.unit.forEach((u) => { if (!u.draf) return; MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => s.add(i)); u.draf.split('\n').forEach((b) => { const m = b.match(RE_TBL); const t = m && (p.registri.tabel || []).find((z) => z.id === m[1].trim()); if (t) t.baris.forEach((r) => r.forEach((c) => { const a = String(c).split(/\s*;\s*/); if (a.every((z) => kunci.has(z))) a.forEach((z) => s.add(kunci.get(z))); })); }); }); return [...s]; };
+  // Salinan proyek dengan sitasi menurut gaya jurnal; data aslinya tidak disentuh
+  E.sesuaiGaya = (p, bank, opsi) => {
+    const a = (MAS.proyek.templat(bank.templat, p.kartu.target) || {}).aturan || {}; const rr = a.referensi || {}; const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id)); const nomor = rr.gaya === 'Vancouver'; const nom = nomor ? MAS.pustaka.penomor(pool, { titik: rr.inisialTitik }) : null; const W = (opsi || {}).warna || {}; const tabel = (p.registri.tabel || []).map((t) => Object.assign({}, t, { baris: t.baris.map((b) => b.slice()) })); const sudah = new Set(); const dan = rr.gaya === 'Emerald' || rr.gaya === 'Harvard';
+    const olah = (s) => String(s || '').split('\n').map((b) => { const m = b.match(RE_TBL); if (m && nomor) { const t = tabel.find((z) => z.id === m[1].trim()); if (t && !sudah.has(t.id)) { sudah.add(t.id); t.baris = t.baris.map((r) => r.map((c) => nom.sel(c))); } return b; } if (m) return b; if (nomor) return nom.ubah(b); const z = MAS.pustaka.rapikanSitasi(b); return dan ? z.replace(/\(([^()]*\d{4}[a-z]?)\)/g, (q, i) => `(${i.replace(/ & /g, ' and ')})`) : z; }).join('\n');
+    const unit = p.unit.map((u) => Object.assign({}, u, { draf: u.draf ? olah(W[u.id] || u.draf) : u.draf })); const salin = Object.assign({}, p, { unit, registri: Object.assign({}, p.registri, { tabel }) });
+    const daftar = nomor ? nom.daftar() : MAS.pustaka.daftar(pool, E.idSitasi(p, pool).concat('-'), rr.gaya); return { p: salin, daftar };
+  };
+  E.artikel = (p0, bank, opsi) => {
+    const sg = E.sesuaiGaya(p0, bank, opsi); const p = sg.p; opsi = Object.assign({}, opsi || {}, { warna: null });
     const x = X(); const t = MAS.proyek.templat(bank.templat, p.kartu.target) || {}; const a = t.aturan || {}; const ctx = E.konteks(p, t); const o = opsi || {}; const dr = (u) => (o.warna || {})[u.id] || u.draf;
     E.siapkanRujukan(ctx, p.unit.filter((u) => u.draf && !['abstrak', 'katakunci'].includes(u.kunci)).map((u) => ({ teks: u.draf })));
     const isi = [E.para(p.judul || 'Untitled', { rata: x.AlignmentType.CENTER, run: { bold: true, size: pt(ctx.f.ukuran + 2) }, setelah: 240 })];
@@ -207,7 +218,9 @@
       isi.push(...E.blokUnit(dr(u), Object.assign(ctx, { geserHeading: 0 })));
     });
     if (p.kartu.deklarasiAI) { const d = root.MAS_DATA.DEKLARASI_AI; isi.push(E.para(d.judul, { heading: x.HeadingLevel.HEADING_3, rata: x.AlignmentType.LEFT, keepNext: true }), E.para(p.kartu.teksDeklarasiAI || d.teks)); }
-    isi.push(...daftarPustaka(p, bank, (a.referensi || {}).gaya, a.bahasa === 'id' ? 'Daftar Pustaka' : 'References'));
+    isi.push(E.para(a.bahasa === 'id' ? 'Daftar Pustaka' : 'References', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
+    sg.daftar.forEach((d) => isi.push(new x.Paragraph({ style: 'Pustaka', children: E.runs(d.replace(/“([^”]+)”, ([^,]+),/, '“$1”, *$2*,')) })));
+    if (!sg.daftar.length) isi.push(E.para('[Belum ada sitasi di naskah]', { run: { color: 'C00000' } }));
     return new x.Document({ creator: 'MRK Academic Studio', title: p.judul, styles: E.gaya(ctx.f), features: { updateFields: false },
       sections: [{ properties: halaman(ctx.f), footers: { default: footer(null) }, children: isi }] });
   };
