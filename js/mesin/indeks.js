@@ -21,22 +21,25 @@
     if (s || r.length) { r.push(s); out.push(r); } return out;
   };
   // Hasil: daftar ringkas {tahun, nama, n, t}; satu baris = judul \t kuartil \t negara \t jenis \t penerbit
+  // v2: untuk bidang sosial, ekonomi, dan lintas ilmu ditambah \t open access \t jumlah artikel \t kategori
+  const LUAS = /business|econom|social|decision|multidisciplinary|environmental|psycholog|computer/i;
   I.uraiDaftar = (baris, nama) => {
     if (typeof baris === 'string') baris = csv(baris.replace(/^\uFEFF/, '')); const h = (baris[0] || []).map((x) => String(x).trim()); const kol = (re) => h.findIndex((x) => re.test(x));
-    const k = { j: kol(/^title$/i), q: kol(/best quartile/i), sjr: kol(/^sjr$/i), n: kol(/^country$/i), y: kol(/^type$/i), p: kol(/^publisher$/i) };
+    const k = { j: kol(/^title$/i), q: kol(/best quartile/i), sjr: kol(/^sjr$/i), n: kol(/^country$/i), y: kol(/^type$/i), p: kol(/^publisher$/i), oa: kol(/^open access$/i), od: kol(/diamond/i), dok: kol(/^total docs\. \(20\d\d\)/i), c: kol(/^categories$/i), a: kol(/^areas$/i) };
     if (k.j < 0 || k.sjr < 0 || k.q < 0) return null; const bersih = (x) => String(x == null ? '' : x).replace(/[\t\n\r]+/g, ' ').trim(); const ada = new Set(); const out = [];
-    baris.slice(1).forEach((r) => { const j = bersih(r[k.j]); if (!j) return; const q = (bersih(r[k.q]).match(/Q[1-4]/) || [''])[0]; const y = bersih(r[k.y]); const b = [j, q, bersih(r[k.n]), /conference|proceeding/i.test(y) ? 'p' : /book/i.test(y) ? 'b' : /trade/i.test(y) ? 't' : 'j', bersih(r[k.p]).slice(0, 24)].join('\t'); if (!ada.has(b)) { ada.add(b); out.push(b); } });
+    baris.slice(1).forEach((r) => { const j = bersih(r[k.j]); if (!j) return; const q = (bersih(r[k.q]).match(/Q[1-4]/) || [''])[0]; const y = bersih(r[k.y]); const b = [j, q, bersih(r[k.n]), /conference|proceeding/i.test(y) ? 'p' : /book/i.test(y) ? 'b' : /trade/i.test(y) ? 't' : 'j', bersih(r[k.p]).slice(0, 24)].concat(/journal/i.test(y) && LUAS.test(k.a < 0 ? '' : r[k.a]) ? [/^y/i.test(bersih(r[k.od])) ? 'D' : /^y/i.test(bersih(r[k.oa])) ? 'Y' : '', bersih(r[k.dok]), bersih(r[k.c]).replace(/ \((Q[1-4])\)/g, ':$1')] : []).join('\t'); if (!ada.has(b)) { ada.add(b); out.push(b); } });
     if (out.length < 1000) return null; const th = h.join(' ').match(/\((20\d\d)\)/) || String(nama || '').match(/(20\d\d)/);
-    return { tahun: th ? th[1] : '', nama: nama || '', diunggah: U.tanggal(), n: out.length, t: out.join('\n') };
+    return { v: 2, tahun: th ? th[1] : '', nama: nama || '', diunggah: U.tanggal(), n: out.length, t: out.join('\n') };
   };
 
   let tembolok = null;
   const siapkan = (d) => {
     const sidik = d.t.length + ':' + d.tahun + ':' + d.diunggah; if (tembolok && tembolok.sidik === sidik) return tembolok;
-    const persis = new Map(), pokok = new Map(), kata = new Map(); const isi = d.t.split('\n').map((b) => { const [j, q, n, y, p] = b.split('\t'); return { j, q, n, y, p }; }); const tambah = (m, k, x) => { if (!k) return; const a = m.get(k); if (a) { if (!a.includes(x)) a.push(x); } else m.set(k, [x]); };
+    const persis = new Map(), pokok = new Map(), kata = new Map(); const isi = d.t.split('\n').map((b) => { const [j, q, n, y, p, oa, dok, c] = b.split('\t'); return { j, q, n, y, p, oa: oa || '', dok: dok || '', c: (c || '').split(';').map((z) => z.trim().split(':')).filter((z) => z[0]) }; }); const tambah = (m, k, x) => { if (!k) return; const a = m.get(k); if (a) { if (!a.includes(x)) a.push(x); } else m.set(k, [x]); };
     isi.forEach((x) => { tambah(persis, rapat(x.j), x); tambah(pokok, dasar(x.j), x); const w = [...new Set(dasar(x.j).split(' ').filter((z) => z.length > 3))]; x.w = w; w.forEach((z) => tambah(kata, z, x)); });
-    tembolok = { sidik, persis, pokok, kata }; return tembolok;
+    tembolok = { sidik, persis, pokok, kata, isi }; return tembolok;
   };
+  I.isi = (d) => siapkan(d).isi;
   // Awalan DOI → penerbit, untuk memastikan jurnal bernama umum (mis. Sustainability)
   const DOI = [['10.3390', /mdpi|multidisciplinary/i], ['10.1016', /elsevier|academic press|keai|pergamon|jai/i], ['10.1108', /emerald/i], ['10.1080', /routledge|taylor|informa|cogent/i], ['10.1007', /springer|physica|palgrave/i], ['10.1057', /palgrave|springer/i], ['10.1186', /biomed|springer/i], ['10.1002', /wiley/i], ['10.1111', /wiley|blackwell/i], ['10.1177', /sage/i], ['10.3389', /frontiers/i], ['10.1371', /public library/i], ['10.1038', /nature/i], ['10.1093', /oxford/i], ['10.1017', /cambridge/i], ['10.1504', /inderscience/i], ['10.1145', /computing machinery/i], ['10.1109', /ieee|electrical and electronics/i], ['10.1142', /world scientific/i], ['10.2307', /./]];
   const penerbit = (r) => { const d = DOI.find(([a]) => String(r.doi || '').startsWith(a + '/')); return d ? d[1] : null; };

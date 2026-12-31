@@ -9,7 +9,7 @@
   // localStorage bisa ditolak di dalam bingkai; pakai ingatan sementara agar halaman tetap jalan
   class Ingatan { getItem(k) { return Object.prototype.hasOwnProperty.call(this, k) ? this[k] : null; } setItem(k, v) { this[k] = String(v); } removeItem(k) { delete this[k]; } }
   const LS = (() => { try { const l = root.localStorage; l.setItem('mas_uji', '1'); l.removeItem('mas_uji'); return l; } catch (e) { S.sementara = true; return new Ingatan(); } })();
-  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev', 'artikelSaya', 'aturanV6', 'sjr', 'skala', 'pelajaran'];
+  const BANK_KUNCI = ['pustaka', 'templat', 'templatDihapus', 'tim', 'aturan', 'harga', 'logo', 'pajak', 'skema', 'standar', 'peta', 'aturanPelajaran', 'bidang', 'bidangRev', 'artikelSaya', 'aturanV6', 'sjr', 'skala', 'pelajaran', 'jurnal', 'kursJurnal'];
 
   S.BANK_KUNCI = BANK_KUNCI;
   S.tulisMentah = async (toko, v, k) => { if (S.mode === 'ls') LS.setItem(toko === 'proyek' ? 'mas_p_' + v.id : `mas_${toko}_${k}`, JSON.stringify(v)); else await tx(toko, 'readwrite', (s) => (toko === 'proyek' ? s.put(salin(v)) : s.put(salin(v), k))); };
@@ -49,7 +49,7 @@
     D.TEMPLAT.forEach((t) => { const i = b.templat.findIndex((x) => x.id === t.id); if (i >= 0 && b.templat[i].bawaan && (t.rev || 1) > (b.templat[i].rev || 1)) b.templat[i] = salin(t); });
     // v2.0: profil jurnal yang masih memakai batas lama persis ikut angka ARIA v6; yang sudah Bapak ubah tidak disentuh
     if (!b.artikelSaya) b.artikelSaya = [];
-    if (!b.sjr) b.sjr = null; if (!b.skala) b.skala = []; if (!b.pelajaran) b.pelajaran = [];
+    if (!b.sjr) b.sjr = null; if (!b.skala) b.skala = []; if (!b.pelajaran) b.pelajaran = []; if (!b.jurnal) b.jurnal = []; if (!b.kursJurnal) b.kursJurnal = null;
     // Skema BIMA bawaan lama memuat Honorarium, padahal tidak boleh dibiayai; diganti hanya bila belum Bapak ubah
     { const i = (b.skema || []).findIndex((x) => x.id === 'skema-bima'); const s = i >= 0 ? b.skema[i] : null; if (s && s.kategori.length === 7 && s.kategori[0].nama === 'Honorarium' && s.kategori.every((k) => k.maks == null)) b.skema[i] = salin(D.SKEMA.find((x) => x.id === 'skema-bima')); }
     S.migrasiV6(b);
@@ -100,7 +100,7 @@
     }
     const bank = await S.muatBank(); const b = data.bank || {}; S.migrasiV6(b);
     if (b.pustaka) MAS.pustaka.gabung(bank.pustaka, b.pustaka);
-    ['templat', 'tim', 'harga', 'logo', 'skema', 'standar', 'artikelSaya', 'pelajaran'].forEach((k) => { bank[k] = bank[k] || []; (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
+    ['templat', 'tim', 'harga', 'logo', 'skema', 'standar', 'artikelSaya', 'pelajaran', 'jurnal'].forEach((k) => { bank[k] = bank[k] || []; (b[k] || []).forEach((x) => { const i = bank[k].findIndex((y) => (y.id && y.id === x.id) || (!y.id && JSON.stringify(y) === JSON.stringify(x))); if (i < 0) bank[k].push(x); else if (!(k === 'logo' && !x.data)) bank[k][i] = x; }); });
     ['aturan', 'peta'].forEach((k) => { if (b[k]) bank[k] = Object.assign({}, bank[k], b[k]); });
     if (b.templatDihapus) { bank.templatDihapus = [...new Set([...(bank.templatDihapus || []), ...b.templatDihapus])]; bank.templat = bank.templat.filter((t) => !bank.templatDihapus.includes(t.id)); }
     if (b.pajak) bank.pajak = b.pajak; if (b.bidang) bank.bidang = [...new Set([...bank.bidang, ...b.bidang])];

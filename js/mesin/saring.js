@@ -36,7 +36,9 @@
 
   // ------------------------------------------------------------------ UJI SAMPEL (penulis menilai ulang tanpa melihat keputusan lama)
   const acak = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; };
-  L.mulaiUji = (p, korpus, porsi) => { const a = L.saring(korpus); const n = Math.min(a.length, Math.max(Math.min(50, a.length), Math.min(200, Math.round(a.length * (porsi || 0.2))))); const benih = p.id + U.tanggal(); const ids = a.map((r) => r.id).sort((x, y) => acak(x + benih) - acak(y + benih)).slice(0, n); p.telaah.sampel = { ids, mulai: U.tanggal(), n }; return ids; };
+  // Sah dipakai di naskah hanya bila lajunya wajar untuk membaca abstrak (median minimal 6 detik per artikel)
+  L.ujiSah = (p) => { const w = ((p.telaah || {}).sampel || {}).waktu || []; const s = ((p.telaah || {}).sampel || {}).ids || []; if (w.length < s.length * 0.9 || !w.length) return false; const b = w.slice().sort((x, y) => x - y); return b[Math.floor(b.length / 2)] >= 6; };
+  L.mulaiUji = (p, korpus, jumlah) => { const a = L.saring(korpus); const n = Math.min(a.length, jumlah || 50); const benih = p.id + U.tanggal(); const ids = a.map((r) => r.id).sort((x, y) => acak(x + benih) - acak(y + benih)).slice(0, n); p.telaah.sampel = { ids, mulai: U.tanggal(), n, waktu: [] }; return ids; };
   L.hasilUji = (p, korpus, putus) => {
     const s = (p.telaah || {}).sampel; if (!s) return null; const ada = new Set(korpus.rekaman.map((r) => r.id)); const ids = s.ids.filter((i) => ada.has(i)); const x = ids.map((i) => [i, putus.r[i] || {}]); const isi = x.filter(([, y]) => y.s); const pas = isi.map(([i, y]) => [i, y.s === 'r' ? 'm' : y.s, L.putus(y)]).filter((z) => z[2]);
     const lewat = pas.filter((z) => z[1] === 'm' && z[2] === 'k'); const berlebih = pas.filter((z) => z[1] === 'k' && z[2] === 'm'); const kel = pas.filter((z) => z[2] === 'k').length;
