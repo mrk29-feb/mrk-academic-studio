@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.13.0)
+# MRK Academic Studio (v2.14.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.14.0**: data kualitatif: tombol Rapikan struktur kode menggabungkan kode, tema, dan dimensi yang semakna (usulan dilihat dulu, bisa dikembalikan), peringatan dokumen yang terunggah dua kali, dan kesepakatan pengode kedua dihitung di tingkat tema.
 - **v2.13.0**: tombol Perbaiki semua di tab Penilaian: catatan penilai dipilah, kode bukti dibaca ulang, analisis tambahan dihitung (uji kepekaan, tabel silang, peta keterujian), bagian yang terdampak ditulis ulang, lalu dinilai lagi, paling banyak dua putaran dan bisa dibatalkan. Penilai menerima daftar pustaka lengkap dan peran editor jurnal, jawaban penulis langsung masuk ke Declarations, dan berkas pelengkap bisa diunduh di Ekspor.
 - **v2.12.0**: satu tombol Tulis naskah untuk artikel: bukti dikodekan dan diuji (uji permutasi), referensi dipilih dashboard, semua bagian ditulis dan dirapikan, dan paling banyak tiga pertanyaan untuk penulis. Tampilan baca, tab yang jarang dipakai dilipat, kuota dan daftar temuan tidak lagi menjadi tugas penulis. Sitasi dan daftar pustaka mengikuti gaya jurnal saat ekspor (bernomor atau nama dan tahun), nama penulis Scopus dibetulkan, dan semua artikel tinjauan ikut menjadi bahan sintesis.
 - **v2.11.0**: tab Jurnal: kandidat dihitung dari SCImago dan literatur proyek, situs resminya diperiksa (lingkup, metode yang diterima, biaya kirim dan biaya terbit terpisah, lama review, indeks), lalu dikelompokkan dengan aturan tetap. Bank Jurnal untuk proyek berikutnya, termasuk isian biaya manual dan pengalaman dari tab Revisi. Memilih jurnal langsung menyiapkan templat untuk Ubah tujuan. Uji sampel penyaringan menjadi opsional, 50 artikel.
