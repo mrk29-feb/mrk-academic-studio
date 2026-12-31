@@ -42,6 +42,7 @@
     if (!K.ada(p)) return ''; const k = p.kontrak; const out = [`KONTRAK NASKAH v${k.versi || 'draf'}${k.dikunci ? ' (dikunci)' : ''}`];
     K.bidang(p).forEach((f) => { const v = String(k.isi[f.k] || '').trim(); if (v) out.push(`${f.nama}:\n${v}`); });
     if ((k.variabel || []).length && K.pakaiVariabel(p)) out.push('Variabel (nama | nama Inggris | singkatan | peran | definisi | arti nilai TINGGI | sumber):\n' + K.peran(p).filter((v) => v.nama || v.singkatan).map((v) => '- ' + K.KOLOM.map(([x]) => (x === 'peran' ? K.PERAN[v.peran] || 'belum ditetapkan' : v[x] || '-')).join(' | ')).join('\n'));
+    const pb = MAS.bib ? MAS.bib.pengaturan(p) : []; if (pb.length) out.push('Pengaturan peta (dicatat otomatis dari berkas):\n' + pb.map((x) => '- ' + x).join('\n'));
     const bt = !polos && MAS.data ? MAS.data.batas(p) : []; if (bt.length) out.push('Batas data yang sudah diputuskan penulis (akui terus terang di metode dan keterbatasan; jangan mengklaim pertanyaannya terjawab penuh):\n' + bt.map((x) => '- ' + x).join('\n'));
     return out.join('\n');
   };
