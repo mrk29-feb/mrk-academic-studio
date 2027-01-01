@@ -80,7 +80,7 @@
   if (root.MAS_ARTEFAK) document.addEventListener('click', (e) => { const a = e.target.closest('a[href^="#/"]'); if (a) { e.preventDefault(); S.ke(a.getAttribute('href')); } }); else root.addEventListener('hashchange', () => S.render());
   const NAV = [
     ['grup', 'Kerja'], ['#/beranda', 'Beranda'], ['#/baru', 'Proyek baru'], ['#/scribo', 'SCRIBO'],
-    ['grup', 'Bank'], ['#/bank/pustaka', 'Pustaka Referensi'], ['#/bank/templat', 'Templat'], ['#/bank/artikel', 'Artikel Saya'], ['#/bank/skala', 'Bank Skala'], ['#/bank/jurnal', 'Bank Jurnal'], ['#/bank/pelajaran', 'Pelajaran Review'], ['#/bank/tim', 'Profil Tim'], ['#/bank/logo', 'Logo'], ['#/bank/aturan', 'Aturan'], ['#/bank/biaya', 'Harga, Biaya & Pajak'],
+    ['grup', 'Bank'], ['#/bank/dokumen', 'Dokumen Panduan'], ['#/bank/pustaka', 'Pustaka Referensi'], ['#/bank/templat', 'Templat'], ['#/bank/artikel', 'Artikel Saya'], ['#/bank/skala', 'Bank Skala'], ['#/bank/jurnal', 'Bank Jurnal'], ['#/bank/pelajaran', 'Pelajaran Review'], ['#/bank/tim', 'Profil Tim'], ['#/bank/logo', 'Logo'], ['#/bank/aturan', 'Aturan'], ['#/bank/biaya', 'Harga, Biaya & Pajak'],
     ['grup', 'Lainnya'], ['#/cadangan', 'Cadangan'], ['#/panduan', 'Panduan']
   ];
   S.render = async () => {
@@ -122,11 +122,12 @@
   S.view.beranda = async () => {
     const cad = await St.perluCadangan();
     const grup = {}; S.proyek.slice().sort((a, b) => b.diubah.localeCompare(a.diubah)).forEach((p) => { const j = (p.kartu || {}).forum === 'konferensi' ? 'konferensi' : p.jenis; (grup[j] = grup[j] || []).push(p); });
+    Object.keys(grup).forEach((j) => { const sisa = []; grup[j].forEach((p) => { const l = (S.bank.panduan || []).find((x) => x.setuju && x.tujuan === 'baru' && x.templat === p.kartu.target); if (l) (grup['lini:' + l.nama] = grup['lini:' + l.nama] || []).push(p); else sisa.push(p); }); if (sisa.length) grup[j] = sisa; else delete grup[j]; });
     const ubin = (p) => { const n = p.unit.filter((u) => !u.tanpaDraf).length, isi = p.unit.filter((u) => u.draf).length; return `<a class="ubin" href="#/proyek/${p.id}/naskah"><div class="kartu"><div class="baris"><div class="ikon">${(D.JENIS_PROYEK[p.jenis] || {}).ikon || '?'}</div><div style="flex:1"><b>${esc(p.judul || '(tanpa judul)')}</b><div class="kecil">${esc((D.JENIS_PROYEK[p.jenis] || {}).nama || p.jenis)}${p.tahap ? ' • ' + esc((D.TAHAP_RISET.find((t) => t.id === p.tahap) || {}).nama || '') : ''} • ${isi}/${n} bagian terisi • diubah ${new Date(p.diubah).toLocaleDateString('id-ID')}</div></div></div></div></a>`; };
     return `<h1>Beranda</h1>
       ${cad.perlu ? `<div class="spanduk peringatan">Ada ${cad.perubahan} perubahan sejak cadangan terakhir${cad.terakhir ? ' (' + cad.hari + ' hari lalu)' : ''}. <a href="#/cadangan">Cadangkan sekarang</a> agar aman bila data browser terhapus.</div>` : ''}
-      <div class="baris" style="margin-bottom:14px">${Object.entries(D.JENIS_PROYEK).map(([k, v]) => `<a class="tombol ${k === 'artikel' ? 'utama' : ''}" href="#/baru/${k}">+ ${v.nama}</a>`).join('')}</div>
-      ${S.proyek.length ? Object.entries(grup).map(([j, arr]) => `<h2>${esc((D.JENIS_PROYEK[j] || {}).nama || j)}</h2><div class="kisi k2">${arr.map(ubin).join('')}</div>`).join('') : '<div class="kartu"><p>Belum ada proyek. Mulai dengan memilih jenis proyek di atas.</p><p class="kecil">Alur umum: Kartu Proyek → Ide → Kontrak Naskah → Referensi → Olah data → Naskah per bagian → Penilaian → Ekspor. Semua pemeriksaan hanya peringatan; tidak ada tahap yang dikunci.</p></div>'}
+      <div class="baris" style="margin-bottom:14px">${Object.entries(D.JENIS_PROYEK).map(([k, v]) => `<a class="tombol ${k === 'artikel' ? 'utama' : ''}" href="#/baru/${k}">+ ${v.nama}</a>`).join('')}${S.tombolLini()}</div>
+      ${S.proyek.length ? Object.entries(grup).map(([j, arr]) => `<h2>${esc((D.JENIS_PROYEK[j] || {}).nama || j.replace(/^lini:/, ''))}</h2><div class="kisi k2">${arr.map(ubin).join('')}</div>`).join('') : '<div class="kartu"><p>Belum ada proyek. Mulai dengan memilih jenis proyek di atas.</p><p class="kecil">Alur umum: Kartu Proyek → Ide → Kontrak Naskah → Referensi → Olah data → Naskah per bagian → Penilaian → Ekspor. Semua pemeriksaan hanya peringatan; tidak ada tahap yang dikunci.</p></div>'}
       <div class="kartu kecil">Pustaka Global: <b>${S.bank.pustaka.length}</b> referensi • Templat: <b>${S.bank.templat.length}</b> • Tim: <b>${S.bank.tim.length}</b> orang</div>`;
   };
 
@@ -140,11 +141,11 @@
     if (!u.target && tpls[0]) u.target = tpls[0].id;
     if (jenis === 'review') return S.view.reviewBaru();
     return `<h1>Proyek baru: ${esc(D.JENIS_PROYEK[jenis].nama)}</h1>
-    <div class="tab">${Object.entries(D.JENIS_PROYEK).map(([k, v]) => `<a href="#/baru/${k}" class="${k === jenis ? 'aktif' : ''}">${v.nama}</a>`).join('')}</div>
-    <div class="kartu"><h3>Kartu Proyek</h3>
+    <div class="tab">${Object.entries(D.JENIS_PROYEK).map(([k, v]) => `<a href="#/baru/${k}" class="${k === jenis && !S.liniDari(u.target) ? 'aktif' : ''}">${v.nama}</a>`).join('')}${S.tombolLini(u.target)}</div>
+    ${S.ringkasLini(u.target)}<div class="kartu"><h3>Kartu Proyek</h3>
       <div class="kisi k2">
         <div><label>Judul kerja</label><input type="text" data-ui="baru.judul" value="${esc(u.judul || '')}" placeholder="Boleh sementara; bisa diganti setelah ideasi"></div>
-        <div><label>${jenis === 'buku' ? 'Templat penerbit' : jenis === 'riset' || jenis === 'pkm' ? 'Templat laporan' : 'Jurnal / penerbit tujuan'}</label><select data-ui="baru.target">${tpls.map((t) => `<option value="${t.id}" ${u.target === t.id ? 'selected' : ''}>${esc(t.nama)}${t.penerbit ? ' (' + esc(t.penerbit) + ')' : ''}</option>`).join('')}</select><div class="kecil">Templat Bapak tidak muncul? Buka <a href="#/bank/templat">Bank Templat</a>, pilih templatnya, lalu atur <b>Jenis</b> menjadi "${esc(JENIS_TPL[jTpl] || jTpl)}".</div></div>
+        <div><label>${jenis === 'buku' ? 'Templat penerbit' : jenis === 'riset' || jenis === 'pkm' ? 'Templat laporan' : 'Jurnal / penerbit tujuan'}</label><select data-ui="baru.target" data-render="1">${tpls.map((t) => `<option value="${t.id}" ${u.target === t.id ? 'selected' : ''}>${esc(t.nama)}${t.penerbit ? ' (' + esc(t.penerbit) + ')' : ''}</option>`).join('')}</select><div class="kecil">Templat Bapak tidak muncul? Buka <a href="#/bank/templat">Bank Templat</a>, pilih templatnya, lalu atur <b>Jenis</b> menjadi "${esc(JENIS_TPL[jTpl] || jTpl)}".</div></div>
       </div>
       <label style="margin-top:10px">Bidang (boleh lebih dari satu)</label><div>${S.bank.bidang.map((b) => `<span class="chip ${u.bidang.includes(b) ? 'pilih' : ''}" data-a="chipBaru" data-x="${esc(b)}">${esc(b)}</span>`).join('')}</div>
       <div class="kisi k2" style="margin-top:10px">
@@ -173,7 +174,7 @@
     if (u.jenis === 'konferensi') { kartu.forum = 'konferensi'; kartu.bahasa = u.target === 'konf-nasional' ? 'id' : u.bahasa; } kartu.batasan = (u.batasan || '').trim(); kartu.gagasan = (u.gagasan || '').trim(); if (u.metode === 'kualitatif') kartu.jenisKual = u.jenisKual || '';
     const p = MAS.proyek.baru(u.jenis === 'konferensi' ? 'artikel' : u.jenis, kartu, u.judul || '');
     if (u.jenis === 'buku' && (u.rps || '').trim()) { MAS.rps.siapkan(p).teks = u.rps.trim(); MAS.rps.pecahUlang(p); }
-    p.unit = MAS.proyek.bentukUnit(p, S.bank.templat);
+    p.unit = MAS.proyek.bentukUnit(p, S.bank.templat); S.pasangSkema(p);
     S.proyek.push(p); await St.simpanProyek(p); S.ui.baru = null;
     S.ke(`#/proyek/${p.id}/ideasi`);
   };
@@ -257,6 +258,7 @@
   // BANK: Templat
   // ------------------------------------------------------------------
   const JENIS_TPL = { jurnal: 'Artikel Scopus (jurnal)', konferensi: 'Artikel konferensi (prosiding)', 'jurnal-pkm': 'Artikel PKM (jurnal)', buku: 'Buku akademik (penerbit)', laporan: 'Laporan riset', pkm: 'Laporan PKM', review: 'Review artikel', policybrief: 'Policy brief', ringkasan: 'Ringkasan eksekutif' };
+  S.JENIS_TPL = JENIS_TPL;
   A.jenisTemplat = async (el) => { const t = S.bank.templat.find((x) => x.id === el.dataset.x); if (!t) return; t.jenis = el.value; if (t.induk && !S.bank.templat.some((x) => x.id === t.induk && x.jenis === t.jenis)) t.induk = null; await St.simpanBank(S.bank, 'templat'); S.toast(`Jenis diubah: ${JENIS_TPL[t.jenis] || t.jenis}.`); S.render(); };
   const NAMA_SUMBER = { guideline: 'author guideline (tertinggi)', templat: 'templat resmi (tinggi)', contoh: 'contoh terbit (struktur saja)' };
   S.bankView.templat = () => {

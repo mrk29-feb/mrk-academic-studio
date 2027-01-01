@@ -27,6 +27,7 @@
       if (x.tanggal && Date.parse(x.tanggal) < enamBulan) t.push({ tingkat: 'abu', kode: 'rab-lama', pesan: `${x.uraian}: harga diakses ${x.tanggal}, lebih dari 6 bulan lalu. Cek ulang.`, cuplikan: '' });
       if (!(Number(x.volume) > 0) || !(Number(x.harga) > 0)) t.push({ tingkat: 'kuning', kode: 'rab-nol', pesan: `${x.uraian || '(tanpa uraian)'}: volume atau harga kosong.`, cuplikan: '' });
     });
+    if (MAS.panduan) t.push(...MAS.panduan.cekRAB(keu, skema));
     return t;
   };
 

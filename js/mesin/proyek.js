@@ -11,7 +11,9 @@
   // Gabungkan profil induk (penerbit) dengan profil jurnal
   const gabungDalam = (a, b) => { const o = U.salin(a || {}); Object.entries(b || {}).forEach(([k, v]) => { o[k] = v && typeof v === 'object' && !Array.isArray(v) ? gabungDalam(o[k], v) : v; }); return o; };
   PR.templat = (semua, id) => {
-    const t = (semua || []).find((x) => x.id === id); if (!t) return null;
+    let t = (semua || []).find((x) => x.id === id); if (!t) return null;
+    // lapis: aturan dari dokumen panduan yang dipasang di lini ini; templat asalnya tidak diubah
+    if (t.lapis) { const l = Object.values(t.lapis); t = Object.assign({}, t); l.forEach((z) => { t.aturan = gabungDalam(t.aturan, z.aturan); t.format = gabungDalam(t.format, z.format); }); }
     if (!t.induk) return t;
     const ind = PR.templat(semua, t.induk) || {};
     return Object.assign({}, ind, t, { aturan: gabungDalam(ind.aturan, t.aturan), format: gabungDalam(ind.format, t.format), cover: t.cover || ind.cover });
@@ -68,7 +70,7 @@
       (a.bab || []).forEach((b, i) => {
         const n = i + 1; const bab = unit({ kunci: 'bab' + n, judul: b.judul, level: 1, tanpaDraf: true, nomorBab: n, batas: b.batas || 0, batasItem: b.batasItem || 0, tahap: prop.includes(n) ? 'proposal' : 'akhir' });
         out.push(bab);
-        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, target: b.kata ? Math.round(b.kata[j] * 0.92) : 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']), kodeRef: `S${n}.${j + 1}`, butuhRef: !b.tanpaRef && !/jadwal|lokasi|sistematika|profil responden|gambaran umum|cakupan data|tahapan pelaksanaan|deskripsi profil|kesimpulan|saran|rekomendasi|agenda/i.test(s) })));
+        b.sub.forEach((s, j) => out.push(unit({ kunci: `bab${n}-${j + 1}`, judul: s, level: 2, induk: bab.id, outline: (b.petunjuk || [])[j] ? 'Petunjuk panduan: ' + b.petunjuk[j] : '', target: b.kata ? Math.round(b.kata[j] * 0.92) : 600, nomorBab: n, nomorSub: `${n}.${j + 1}`, tahap: bab.tahap, angka: /hasil|evaluasi|pengujian|deskripsi|pembahasan/i.test(b.judul + ' ' + s), scite: /pustaka|teori|literatur|kajian/i.test(b.judul) ? ['I', 'L'] : (/metod/i.test(b.judul) ? ['M'] : ['I', 'L', 'D']), kodeRef: `S${n}.${j + 1}`, butuhRef: !b.tanpaRef && !/jadwal|lokasi|sistematika|profil responden|gambaran umum|cakupan data|tahapan pelaksanaan|deskripsi profil|kesimpulan|saran|rekomendasi|agenda/i.test(s) })));
       });
       return out;
     }

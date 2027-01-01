@@ -40,7 +40,7 @@
     const anggota = (tim || []).filter((t) => (k.tim || []).includes(t.id)).map((t) => `${t.nama}${t.peran ? ' (' + t.peran + ')' : ''}`).join(', ');
     return [`KARTU PROYEK`, `- Jenis: ${(D.JENIS_PROYEK[p.jenis] || {}).nama || p.jenis}`, `- Judul kerja: ${p.judul || '-'}`, `- Bidang: ${(k.bidang || []).join(', ') || '-'}`,
       `- Topik/konteks: ${k.topik || '-'}`, `- Pendekatan & metode: ${met}`, `- Data tersedia: ${k.data || '-'}`, `- Lokus: ${k.lokus || '-'}`,
-      `- Target: ${k.targetNama || '-'}`, anggota ? `- Tim: ${anggota}` : '', k.catatan ? `- Catatan: ${k.catatan}` : ''].filter(Boolean).join('\n');
+      `- Target: ${k.targetNama || '-'}`, anggota ? `- Tim: ${anggota}` : '', k.catatan ? `- Catatan: ${k.catatan}` : ''].filter(Boolean).join('\n') + (MAS.panduan ? MAS.panduan.teks(p) : '');
   };
   const ringkasan = (p) => (p.ringkasan ? `\nRINGKASAN PROYEK (sudah dikunci)\n${p.ringkasan}\n` : '') + (MAS.kontrak && MAS.kontrak.ada(p) ? `\n${MAS.kontrak.teks(p)}\nPatuhi kontrak ini. Hipotesis, nama variabel, jumlah variabel, dan perannya adalah inti yang TIDAK boleh diubah, diganti nama, digabung, atau ditambah. Bila data, sumber, atau hasil kurang cocok dengan inti itu, pertahankan intinya dan sebutkan masalahnya. Bila ada benturan dengan instruksi lain, tulis [BENTURAN KONTRAK: ...] di baris terakhir jawaban.\n` : '');
   const arahan = (u) => (String((u && u.arahan) || '').trim() ? `\nARAHAN PENULIS (dasar argumen bagian ini; kembangkan, jangan diganti)\n${u.arahan.trim()}\n` : '');
