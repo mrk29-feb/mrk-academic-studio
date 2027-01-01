@@ -44,6 +44,7 @@
     if ((k.variabel || []).length && K.pakaiVariabel(p)) out.push('Variabel (nama | nama Inggris | singkatan | peran | definisi | arti nilai TINGGI | sumber):\n' + K.peran(p).filter((v) => v.nama || v.singkatan).map((v) => '- ' + K.KOLOM.map(([x]) => (x === 'peran' ? K.PERAN[v.peran] || 'belum ditetapkan' : v[x] || '-')).join(' | ')).join('\n'));
     const pb = MAS.bib ? MAS.bib.pengaturan(p) : []; if (pb.length) out.push('Pengaturan peta (dicatat otomatis dari berkas):\n' + pb.map((x) => '- ' + x).join('\n'));
     const bt = !polos && MAS.data ? MAS.data.batas(p) : []; if (bt.length) out.push('Batas data yang sudah diputuskan penulis (akui terus terang di metode dan keterbatasan; jangan mengklaim pertanyaannya terjawab penuh):\n' + bt.map((x) => '- ' + x).join('\n'));
+    const nk = !polos && MAS.konsep ? MAS.konsep.untukNaskah(p) : []; if (nk.length) out.push('Catatan penguji untuk naskah (ikuti di bagian yang sesuai):\n' + nk.map((x) => '- ' + x).join('\n'));
     return out.join('\n');
   };
   K.formatJawaban = (p) => K.bidang(p).map((f) => `## ${f.nama}\n<${f.bantu}>`).join('\n') + (K.pakaiVariabel(p) ? '\n## Variabel\n| Variabel | Nama Inggris | Singkatan | Peran | Definisi & satuan | Arti nilai tinggi | Sumber |\n|---|---|---|---|---|---|---|\n| ... | ... | ... | bebas, mediator, moderator, terikat, kontrol, pembeda kelompok, atau pembanding | ... | ... | ... |\n## Usulan perubahan\n<perubahan pada konsep awal yang menurutmu perlu, beserta alasannya; tulis "tidak ada" bila tidak ada>' : '');

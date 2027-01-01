@@ -64,7 +64,7 @@
   // Metode tanpa hipotesis tidak dituntut punya hipotesis
   Q.berhipotesis = (p) => p.jenis !== 'buku' && !/^(kualitatif|bibliometrik|slr|ahp|pkm)$/.test(p.kartu.metode) && !((p.jenis === 'riset' || p.kartu.metode === 'umum') && !MAS.kontrak.hipotesisAwal(p).length);
   Q.syarat = (p, t) => Q.UMUM[Q.jenis(p)].concat(p.jenis === 'buku' ? [] : Q.SYARAT[p.jenis === 'pkm' ? 'pkm' : p.kartu.metode] || Q.SYARAT.umum, p.kartu.metode === 'kualitatif' && p.jenis !== 'pkm' && Q.kual(p) ? Q.kual(p).syarat : [], ((t || {}).aturan || {}).syarat || []);
-  const CIRI = { 'pls-sem': /pls|smartpls|structural equation|sem\b/i, panel: /panel|fixed effect|random effect/i, gmm: /gmm|dynamic panel|panel dinamis/i, 'event-study': /event stud|studi peristiwa|abnormal return|\bcar\b/i, ahp: /\bahp\b|hierarch|multikriteria|multi-criteria/i, kualitatif: /kualitatif|qualitative|wawancara|interview|tematik|thematic|netnogra|studi kasus|case study/i, slr: /systematic (literature )?review|tinjauan sistematis|\bslr\b|prisma/i, bibliometrik: /bibliometri|science mapping/i };
+  const CIRI = { 'pls-sem': /pls|smartpls|structural equation|sem\b/i, panel: /panel|fixed effect|random effect/i, gmm: /gmm|dynamic panel|panel dinamis/i, 'event-study': /event stud|studi peristiwa|abnormal return|\bcar\b/i, ahp: /\bahp\b|hierarch|multikriteria|multi-criteria/i, kualitatif: /kualitatif|qualitative|wawancara|interview|tematik|thematic|netnogra|studi kasus|case study/i, slr: /systematic (literature )?review|tinjauan sistematis|\bslr\b|prisma/i, bibliometrik: /bibliometri|science mapping|sitasi langsung|sitasi silang|kopling|ko-?kemunculan|ko-?sitasi|co-?citation|co-?occurrence|bibliographic coupling|vosviewer/i };
   // Pemeriksaan tanpa AI
   Q.cek = (p) => {
     const t = []; const T = (tingkat, pesan, saran) => t.push({ tingkat, kode: 'konsep', pesan, cuplikan: '', saran: saran || '' }); const r = String(p.ringkasan || ''); if (!r.trim() || p.jenis === 'buku') return t;
@@ -75,17 +75,23 @@
     const k = (r.match(/\[(PERLU DATA|CEK)[^\]]*\]/gi) || []).length; if (k) T('kuning', `Masih ada ${k} penanda [PERLU DATA] atau [CEK].`, 'Putuskan sekarang bila menentukan rancangan.'); return t;
   };
   Q.sidik = (p) => U.normal([p.ringkasan, p.kartu.metode, p.kartu.target].join('|')).replace(/\s+/g, ' ');
-  Q.usang = (p) => !!(p.uji && p.uji.sidik !== Q.sidik(p));
+  // Suntingan kecil atau ganti target tidak meminta uji ulang; ganti metode atau konsep yang ditulis ulang meminta
+  Q.usang = (p) => { const u = p.uji; if (!u || u.sidik === Q.sidik(p)) return false; if (u.metode && u.metode !== p.kartu.metode) return true; if (!u.metode && !Q.panjang(u.sidik)) return true; return Q.panjang(u.sidik) ? Q.diganti(p) : u.ringkas !== U.normal(p.ringkasan).replace(/\s+/g, ' '); };
   Q.kuat = (p) => !!(p.uji && p.uji.status === 'kuat' && !Q.usang(p));
-  Q.cukup = (p) => !!(p.uji && /^(kuat|layak)$/.test(p.uji.status) && !Q.usang(p)); // boleh lanjut ke Kontrak
-  // Perkuatan dibatasi dua putaran per rancangan; ganti metode, target, atau konsep memulai hitungan baru
-  Q.MAKS = 2;
-  Q.kunciPutaran = (p) => [p.kartu.metode, p.kartu.jenisKual || '', p.kartu.target, (p.ideasi || {}).dipilih == null ? '' : (p.ideasi || {}).dipilih].join('|');
+  Q.cukup = (p) => !!(p.uji && (/^(kuat|layak)$/.test(p.uji.status) || p.uji.tutup) && !Q.usang(p)); // boleh lanjut ke Kontrak
+  // Satu kali uji dan paling banyak satu kali perkuat; sisanya dibawa ke Kontrak dan naskah. Ganti metode atau konsep memulai hitungan baru.
+  Q.MAKS = 1;
+  Q.tutup = (p) => { if (p.uji) p.uji.tutup = true; };
+  // Catatan penguji yang belum dipenuhi, supaya tidak hilang setelah uji ditutup
+  Q.catatan = (p) => { const u = p.uji; if (!u || u.status === 'ganti' || Q.usang(p)) return []; return (u.wajib || []).concat((u.syarat || []).filter((x) => !x.lulus && !x.nanti && x.tindakan && !/^lihat keputusan/i.test(x.tindakan)).map((x) => `${x.syarat}: ${x.tindakan}`), (u.nilai || []).filter((x) => x.n < 4 && x.perbaikan && !/^(tidak|jalankan keputusan)/i.test(x.perbaikan)).map((x) => `${x.aspek}: ${x.perbaikan}`)).slice(0, 16); };
+  Q.untukNaskah = (p) => (Q.usang(p) ? [] : ((p.uji || {}).nanti || []).filter((x) => /naskah/i.test(x.tahap)).map((x) => x.hal).slice(0, 8));
+  Q.kunciPutaran = (p) => [p.kartu.metode, p.kartu.jenisKual || '', (p.ideasi || {}).dipilih == null ? '' : (p.ideasi || {}).dipilih].join('|');
   Q.putaran = (p) => (p.putaran && p.putaran.k === Q.kunciPutaran(p) ? p.putaran.n : 0);
   // Judul kerja di konsep; kosong bila sama dengan judul proyek
   Q.judulKonsep = (p) => { if (p.jenis === 'buku') return ''; const m = String(p.ringkasan || '').match(/^[\s*#]*Judul kerja[\s*]*:?[ \t*]*\n*[ \t*]*(.+)$/mi); const j = m ? m[1].replace(/\*+/g, '').trim() : ''; return j.length > 12 && j.length < 260 && U.normal(j) !== U.normal(p.judul) ? j : ''; };
   // Konsep yang ditulis ulang dinilai dari awal; permintaan untuk rancangan lama tidak dibawa
   const kataInti = (s) => new Set((U.normal(s).match(/[a-z]{5,}/g) || [])); const mirip = (a, b) => { const x = kataInti(a), y = kataInti(b); let n = 0; x.forEach((w) => { if (y.has(w)) n++; }); return n / Math.max(1, x.size + y.size - n); };
+  Q.panjang = (s) => kataInti(s).size > 30;
   Q.diganti = (p) => { const a = [(p.uji || {}).sidik, (p.putaran || {}).s].filter(Boolean); const s = Q.sidik(p); return a.length > 0 && kataInti(a[0]).size > 30 && a.every((x) => mirip(x, s) < 0.5); };
   Q.lemah = (p) => ((p.uji || {}).nilai || []).filter((x) => x.n < 4);
   const seksi = (teks, bebas) => { const t = U.bacaJawaban(teks).teks; const bag = {}; let k = null; let dalam = false; t.split('\n').forEach((b) => { const m = !dalam && b.match(/^##\s+(.+?)\s*$/); if (m) { k = U.normal(m[1]); bag[k] = []; dalam = bebas.test(k); } else if (k) bag[k].push(b); }); return (re) => { const x = Object.keys(bag).find((z) => re.test(z)); return x ? bag[x].join('\n').trim() : ''; }; };
@@ -103,13 +109,15 @@
     nilai.forEach((x) => { if (x.n > batas && /data/i.test(x.aspek)) { x.n = batas; x.turun = 'data'; if (!x.perbaikan || /^tidak/i.test(x.perbaikan)) x.perbaikan = 'Temukan dulu datanya sejumlah minimum, atau sempitkan pertanyaannya.'; } });
     const rata = nilai.length ? nilai.reduce((s, x) => s + x.n, 0) / nilai.length : 0; const min = nilai.length ? Math.min(...nilai.map((x) => x.n)) : 0; const gagal = syarat.some((x) => !x.lulus && !x.nanti);
     // Status dihitung dari rinciannya, bukan dari pujian penguji
-    const status = /ganti/.test(st) ? 'ganti' : nilai.length ? (gagal || min < 3 || rata < 3 ? 'perlu' : min >= 4 ? 'kuat' : 'layak') : (/perlu|belum/.test(st) || gagal ? 'perlu' : 'kuat');
+    // Uji kedua dan seterusnya hanya menahan bila ada kesalahan fatal atau datanya memang tidak ada
+    const fatal = baris(g(/^kesalahan fatal/)); const ulang = !!p.uji && !Q.diganti(p); const tahan = fatal.length > 0 || data.some((x) => x.v === 'belum');
+    const status = /ganti/.test(st) ? 'ganti' : nilai.length ? (ulang && !tahan ? (min >= 4 && !gagal ? 'kuat' : 'layak') : gagal || tahan || min < 3 || rata < 3 ? 'perlu' : min >= 4 ? 'kuat' : 'layak') : (/perlu|belum/.test(st) || gagal ? 'perlu' : 'kuat');
     const nanti = kolom(g(/^tahap berikutnya/)).map((x) => (x.length > 1 ? { tahap: x[0], hal: x.slice(1).join(' | ') } : { tahap: '', hal: x[0] })).concat(syarat.filter((x) => x.nanti).map((x) => ({ tahap: '', hal: x.tindakan || x.syarat })));
-    const ganti = Q.diganti(p); if (ganti) { p.putaran = null; p.batasKonsep = null; } const u = { status, alasan: g(/^alasan/), syarat, nilai, data, rata, min, wajib: baris(g(/^(putuskan sekarang|wajib)/)), nanti, terdekat: baris(g(/^studi terdekat/)), ringkasan: g(/^ringkasan yang diperkuat/), ke: ganti ? 1 : ((p.uji || {}).ke || 0) + 1, tanggal: U.tanggal(), sidik: Q.sidik(p) }; p.uji = u; return u;
+    const ganti = Q.diganti(p); if (ganti) { p.putaran = null; p.batasKonsep = null; } const u = { status, fatal, metode: p.kartu.metode, ringkas: Q.panjang(Q.sidik(p)) ? '' : U.normal(p.ringkasan).replace(/\s+/g, ' '), alasan: g(/^alasan/), syarat, nilai, data, rata, min, wajib: baris(g(/^(putuskan sekarang|wajib)/)), nanti, terdekat: baris(g(/^studi terdekat/)), ringkasan: g(/^ringkasan yang diperkuat/), ke: ganti ? 1 : ((p.uji || {}).ke || 0) + 1, tanggal: U.tanggal(), sidik: Q.sidik(p) }; p.uji = u; return u;
   };
   Q.uraiPerkuat = (p, teks) => {
     const g = seksi(teks, /^ringkasan yang diperkuat/); const r = g(/^ringkasan yang diperkuat/); if (U.kata(r) < 30) return null;
     p.perkuat = { ringkasan: r, perubahan: kolom(g(/^perubahan/)).filter((x) => x.length >= 3).map((x) => ({ aspek: x[0], dari: x[1], ke: x[2] })), batas: kolom(g(/^batas/)).map((x) => ({ pilihan: x[0], akibat: x.slice(1).join(' | ') })), dasar: Q.sidik(p), tanggal: U.tanggal() }; return p.perkuat;
   };
-  Q.pakaiPerkuat = (p) => { const k = p.perkuat; if (!k) return false; const n = Q.putaran(p) + 1; p.ringkasanLama = p.ringkasan; p.ringkasan = k.ringkasan; p.putaran = { k: Q.kunciPutaran(p), n }; p.putaran.s = Q.sidik(p); p.batasKonsep = k.batas; p.perkuat = null; return true; };
+  Q.pakaiPerkuat = (p) => { const k = p.perkuat; if (!k) return false; const n = Q.putaran(p) + 1; p.ringkasanLama = p.ringkasan; p.ringkasan = k.ringkasan; p.putaran = { k: Q.kunciPutaran(p), n }; p.putaran.s = Q.sidik(p); p.batasKonsep = k.batas; p.perkuat = null; if (p.uji) { p.uji.sidik = Q.sidik(p); p.uji.ringkas = Q.panjang(p.uji.sidik) ? '' : U.normal(p.ringkasan).replace(/\s+/g, ' '); Q.tutup(p); } return true; };
 })(typeof window !== 'undefined' ? window : globalThis);

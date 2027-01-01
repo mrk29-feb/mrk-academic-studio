@@ -42,7 +42,7 @@
     const tb = (reg.tabel || []).some((z) => z.id === id); const gb = (reg.gambar || []).some((z) => z.id === id);
     return `<span class="rujukan${tb || gb ? '' : ' asing'}" title="${tb || gb ? 'Nomor resmi diisi saat ekspor Word' : 'Tidak ada di registri'}">${tb ? 'Tabel ' : gb ? 'Gambar ' : ''}${id}</span>`;
   });
-  S.mdHtml = (teks, p) => U.mdKeBlok(teks).map((b) => {
+  S.mdHtml = (teks, p0) => { const p = p0 && MAS.tulis ? MAS.tulis.terjemah(p0) : p0; return U.mdKeBlok(teks).map((b) => {
     const inl = (t) => S.htmlRujukan(U.inline(t).map((s) => s.b ? `<b>${esc(s.teks)}</b>` : s.i ? `<i>${esc(s.teks)}</i>` : esc(s.teks)).join(''), p);
     if (/^h\d/.test(b.t)) return `<h3>${inl(b.teks)}</h3>`;
     if (b.t === 'butir') return `<div style="padding-left:16px">• ${inl(b.teks)}</div>`;
@@ -50,7 +50,7 @@
     if (b.t === 'tabelref') { const t = p && (p.registri.tabel || []).find((z) => z.id === b.id); return t ? `<div class="kecil"><b>[${esc(b.id)}] ${esc(t.judul)}</b></div><table class="data">${t.baris.slice(0, 12).map((r, i) => '<tr>' + r.map((c) => (i < t.kepala ? '<th>' : '<td>') + esc(c)).join('') + '</tr>').join('')}</table>` : `<div class="spanduk peringatan">[TABEL ${esc(b.id)}] tidak ada di registri</div>`; }
     if (b.t === 'gambarref') { const g = p && (p.registri.gambar || []).find((z) => z.id === b.id); return g && g.data ? `<div style="text-align:center"><img class="prev" style="max-height:240px" src="${g.data}"><div class="kecil">${esc(g.id)} ${esc(g.judul)}</div></div>` : `<div class="spanduk info">[GAMBAR ${esc(b.id)}] ${g ? esc(g.judul) + ' (placeholder)' : 'tidak ada di registri'}</div>`; }
     return `<p>${inl(b.teks)}</p>`;
-  }).join('');
+  }).join(''); };
 
   // Dialog di dalam halaman (pengganti confirm/prompt/alert yang diblokir di versi Claude)
   const dialog = (pesan, o) => new Promise((ok) => {

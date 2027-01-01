@@ -1,4 +1,4 @@
-# MRK Academic Studio (v2.17.0)
+# MRK Academic Studio (v2.18.0)
 
 Dashboard penulisan akademik untuk GitHub Pages. Prinsipnya: **Claude menulis, dashboard menjaga.** Claude (melalui Project NEW_Scopus Research, Academic Book System, dan RISET HIBAH PRO) menghasilkan isi; dashboard menyusun prompt yang ringkas, memeriksa setiap jawaban, menjaga angka dan sitasi, lalu membuat berkas .docx, .xlsx, dan .png.
 
@@ -43,6 +43,7 @@ Kata sandi sama dengan Novela Studio. Untuk mengganti: buka `alat/ganti-sandi.ht
 
 ## Perubahan
 
+- **v2.18.0** Uji konsep cukup sekali dan paling banyak sekali diperkuat; hanya kesalahan fatal yang menahan, catatan lain dibawa ke Kontrak dan naskah. Penilaian naskah sekali dengan satu perbaikan; tiga reviewer opsional. Alih bahasa naskah (isi, judul, tabel, gambar) saat tujuan jurnal berganti, dengan pencocokan angka dan sitasi. Templat Ecoducation. Tiga tabel bibliometrik baru: acuan sitasi per arah, rujukan bersama dibanding acak, dan batas kelompok.
 - **v2.17.0**: uji konsep, perkuat, Kontrak, dan pemeriksaan data menerima angka yang sudah dihitung dashboard; perkuat tidak boleh mengganti data yang ada atau mengusulkan analisis yang tidak bisa dijalankan; konsep yang diganti dinilai dari awal; tabel uji ketahanan dan sitasi per tahun; tabel artikel inti berbahasa naskah; semua artikel yang disebut uraian klaster masuk referensi; pertanyaan riset di Telaah mengikuti konsep dan Kontrak; mengunggah ulang berkas yang sama tidak menghapus peta; lebar kolom tabel Word mengikuti isinya; semua karya di tabel sitasi ikut masuk daftar pustaka.
 - **v2.16.0**: tombol "Jadikan artikel bibliometrik" memakai lagi hasil pencarian SLR tanpa membawa konsep dan drafnya; membaca rujukan Scopus; mengukur jarak dua literatur (porsi per tahun, sitasi langsung dengan uji permutasi, rujukan bersama); menyatukan kata kunci; berkas dan panduan VOSviewer; membaca berkas petanya; dan peta cadangan di dashboard.
 - **v2.15.0**: kecukupan data tiap pertanyaan diperiksa sebelum menulis dan memperbaiki (tambah data, sempitkan pertanyaan, atau akui sebagai keterbatasan); skor data di uji konsep dibatasi bukti; tabel analisis kualitatif mengikuti Kontrak; nomor halaman PDF otomatis; kebijakan AI jurnal diingatkan sejak konsep; syarat penilai tidak lagi terhitung ganda.

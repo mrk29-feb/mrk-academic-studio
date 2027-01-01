@@ -7,7 +7,7 @@
 (function (root) {
   'use strict';
   const MAS = root.MAS; const U = MAS.U; const P = MAS.prompt; const L = MAS.telaah; const T = MAS.tulis; const N = MAS.nilai = {}; const { kepala, format, aturan, ringkasan } = P.alat;
-  const ID = { kartu: { bahasa: 'id' } }; const TAK = T.TAK; const kolomTeks = (s) => MAS.konsep.kolom(s); const nm = (s) => U.normal(s || ''); N.MAKS = 2;
+  const ID = { kartu: { bahasa: 'id' } }; const TAK = T.TAK; const kolomTeks = (s) => MAS.konsep.kolom(s); const nm = (s) => U.normal(s || ''); N.MAKS = 1;
   const unitIsi = (p) => MAS.proyek.unitAktif(p).filter((u) => !u.tanpaDraf && u.draf); N.kode = (p, u) => 'B' + (unitIsi(p).indexOf(u) + 1); const dariKode = (p, k) => unitIsi(p)[Number((String(k).match(/B(\d+)/i) || [])[1]) - 1] || null;
   const punyaKode = (p) => p.kartu.metode === 'slr' && !!((p.telaah || {}).skema);
 
@@ -18,7 +18,8 @@
     Object.entries(p.reviewer || {}).forEach(([k, r]) => r.wajib.forEach((x) => T1(P.peran(p, k)[0], x.bagian, x.teks))); return o.map((x, i) => Object.assign({ no: i + 1 }, x));
   };
   N.rata = (h) => (h && h.nilai.length ? h.nilai.reduce((s, x) => s + x.nilai, 0) / h.nilai.length : 0);
-  N.perlu = (p) => { const h = (p.penilaian || [])[0]; return N.catatan(p).length > 0 && ((h && h.status !== 'layak') || Object.values(p.reviewer || {}).some((r) => r.putusan === 'belum')); };
+  N.beres = (p) => { const x = p.perbaiki; return !!(x && x.selesai && !x.batal); }; // satu penilaian, satu perbaikan
+  N.perlu = (p) => { if (N.beres(p)) return false; const h = (p.penilaian || [])[0]; return N.catatan(p).length > 0 && ((h && h.status !== 'layak') || Object.values(p.reviewer || {}).some((r) => r.putusan === 'belum')); };
   // Yang benar tentang alur ini dan tidak perlu diminta lagi oleh penilai
   N.fakta = (p) => { const b = ((p.perbaiki || {}).batas || []).map((x) => x.teks); const j = (p.tulis || {}).jawaban || []; return (MAS.data ? MAS.data.batas(p).map((x) => 'Batas data yang sudah diputuskan penulis; nilai apakah diakui dengan jujur, jangan meminta datanya lagi. ' + x) : []).concat(['Gaya dan nomor sitasi serta daftar pustaka dibentuk otomatis menurut aturan jurnal saat naskah diunduh. Di sini sitasinya masih nama dan tahun; itu bukan kesalahan.', punyaKode(p) ? 'Supplementary File 1 dikirim bersama naskah. Isinya kueri pencarian, daftar studi, buku kode, lembar kode tiap hasil, dan tabel yang tidak dimuat di naskah.' : '', MAS.bib && MAS.bib.aktif(p) ? 'Artikel dipilih dengan aturan istilah yang bisa diulang, bukan penilaian orang per orang, jadi tidak ada penyaring kedua atau ukuran kesepakatan. Artikel inti dibaca dari abstrak; nilai apakah diakui dengan jujur.' : (p.telaah || {}).hitung && !p.telaah.hitung.kappa ? 'Penyaringan dan pengodean dikerjakan satu orang. Itu keputusan penulis; nilai apakah diakui dengan jujur, jangan meminta orang kedua lagi.' : ''].concat(j.map((x) => `Jawaban penulis tentang "${x.t}": ${x.j}`), b.map((x) => 'Batas yang sudah diputuskan dan harus diakui di naskah: ' + x))).filter(Boolean); };
 
@@ -113,10 +114,10 @@
     if (!x.analisis) return { j: 'analisis', lokal: true, tahap: 1 }; for (const u of N.terdampak(p)) if (!x.unit[u.id]) return { j: 'rapikan', u, tahap: 2, nilai: 1 };
     const b = N.batasKar(p, bank); if (b && T.karakter(p, bank).isi > b && Object.keys(x.padat).length < 3) { const u = p.unit.filter((z) => z.draf && !x.padat[z.id] && !/abstrak|katakunci|deklarasi/.test(z.kunci)).sort((m, n) => n.draf.length - m.draf.length)[0]; if (u) return { j: 'rapikan', u, tahap: 2, padat: 1 }; }
     for (const u of T.unitUrut(p)) if (u.draf && !x.unit[u.id + 'r'] && T.perluRapi(p, u).length) return { j: 'rapikan', u, tahap: 2, sisir: 1 };
-    if (!x.tutup) return { j: 'tutup', lokal: true, tahap: 2 }; if (!x.nilai) return { j: 'penilaian', tahap: 3 }; for (const r of Object.keys(x.sebelum.reviewer)) if (!(x.nilaiR || {})[r]) return { j: 'reviewer', r, tahap: 3 }; return { j: 'selesai', lokal: true, tahap: 3 };
+    if (!x.tutup) return { j: 'tutup', lokal: true, tahap: 2 }; return { j: 'selesai', lokal: true, tahap: 2 };
   };
-  N.tuntas = (p, b) => { const x = p.perbaiki; if (b.j === 'rapikan') { if (b.padat) x.padat[b.u.id] = 1; else x.unit[b.u.id + (b.sisir ? 'r' : '')] = 1; T.siapkan(p).coba[b.u.id] = 2; b.u.alur = true; } if (b.j === 'pilah' && x.pilah && x.pilah.dataUtama && x.tunggu == null) x.tunggu = true; if (b.j === 'penilaian') x.nilai = 1; if (b.j === 'reviewer') (x.nilaiR = x.nilaiR || {})[b.r] = 1; };
-  N.TAHAP = ['Memilah catatan', 'Melengkapi analisis', 'Menulis ulang bagian yang terdampak', 'Menilai ulang'];
+  N.tuntas = (p, b) => { const x = p.perbaiki; if (b.j === 'rapikan') { if (b.padat) x.padat[b.u.id] = 1; else x.unit[b.u.id + (b.sisir ? 'r' : '')] = 1; T.siapkan(p).coba[b.u.id] = 2; b.u.alur = true; } if (b.j === 'pilah' && x.pilah && x.pilah.dataUtama && x.tunggu == null) x.tunggu = true; };
+  N.TAHAP = ['Memilah catatan', 'Melengkapi analisis', 'Menulis ulang bagian yang terdampak'];
   N.terapkan = (p, korpus, putus, bank) => { // lokal: judul, kode, tabel
     const x = p.perbaiki; const h = x.pilah; if (h.judul) { x.judulLama = p.judul; p.judul = h.judul; } x.batas = x.batas.concat(h.batas.map((z) => ({ teks: z.teks }))).slice(-12); x.analisis = 'ada'; N.isiDeklarasi(p);
     if (punyaKode(p)) { const sb = JSON.stringify(T.baris(p, korpus, putus).map((r) => p.telaah.skema.kolom.map((c) => r[c.k]))); const kl = p.telaah.skema.kolom.map((c) => c.k); N.pasangKode(p, korpus, putus); if (JSON.stringify(T.baris(p, korpus, putus).map((r) => kl.map((k) => r[k]))) !== sb) x.analisis = 'ubah'; L.keRegistri(p, korpus, putus, ['prisma']); T.simpanBukti(p, korpus, putus); const milik = (re) => (p.unit.find((u) => re.test(u.kunci || '') && u.draf) || {}).id || ''; const isi = N.tabel(p, korpus, putus); p.registri.tabel.forEach((t) => { const y = isi.find((z) => z.kunci === t.telaah); if (y && !t.unit) t.unit = y.u || milik(/^sintesis$/) || milik(/^hasil$/); }); T.siapkan(p).bukti = T.sidikBukti(p, korpus, putus); } void bank; };

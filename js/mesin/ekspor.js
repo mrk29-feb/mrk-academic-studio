@@ -196,7 +196,8 @@
   const RE_TBL = /^\s*\[(?:TABEL|TABLE)\s+([^\]]+)\]\s*$/i;
   E.idSitasi = (p, pool) => { const s = new Set(); p.unit.forEach((u) => { if (!u.draf) return; MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => s.add(i)); u.draf.split('\n').forEach((b) => { const m = b.match(RE_TBL); const t = m && (p.registri.tabel || []).find((z) => z.id === m[1].trim()); if (t) t.baris.forEach((r) => r.forEach((c) => { const a = MAS.pustaka.selSitasi(c, pool); if (a) a.ada.forEach((z) => s.add(z.id)); else if (t.telaah === 'bib-ruj') { const q = U.normal(c); pool.filter((z) => String(z.judul || '').length > 15 && q.includes(U.normal(z.judul))).forEach((z) => s.add(z.id)); } })); }); }); return [...s]; };
   // Salinan proyek dengan sitasi menurut gaya jurnal; data aslinya tidak disentuh
-  E.sesuaiGaya = (p, bank, opsi) => {
+  E.sesuaiGaya = (p0, bank, opsi) => {
+    const p = MAS.tulis ? MAS.tulis.terjemah(p0) : p0;
     const a = (MAS.proyek.templat(bank.templat, p.kartu.target) || {}).aturan || {}; const rr = a.referensi || {}; const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id)); const nomor = rr.gaya === 'Vancouver'; const nom = nomor ? MAS.pustaka.penomor(pool, { titik: rr.inisialTitik }) : null; const W = (opsi || {}).warna || {}; const tabel = (p.registri.tabel || []).map((t) => Object.assign({}, t, { baris: t.baris.map((b) => b.slice()) })); const sudah = new Set(); const dan = rr.gaya === 'Emerald' || rr.gaya === 'Harvard';
     const olah = (s) => String(s || '').split('\n').map((b) => { const m = b.match(RE_TBL); if (m && nomor) { const t = tabel.find((z) => z.id === m[1].trim()); if (t && !sudah.has(t.id)) { sudah.add(t.id); t.baris = t.baris.map((r) => r.map((c) => nom.sel(c))); } return b; } if (m) return b; if (nomor) return nom.ubah(b); const z = MAS.pustaka.rapikanSitasi(b); return dan ? z.replace(/\(([^()]*\d{4}[a-z]?)\)/g, (q, i) => `(${i.replace(/ & /g, ' and ')})`) : z; }).join('\n');
     const unit = p.unit.map((u) => Object.assign({}, u, { draf: u.draf ? olah(W[u.id] || u.draf) : u.draf })); const salin = Object.assign({}, p, { unit, registri: Object.assign({}, p.registri, { tabel }) });
@@ -214,18 +215,19 @@
     p.unit.forEach((u) => {
       if (!u.draf && !o.sertakanKosong) return;
       if (u.kunci === 'abstrak') {
-        isi.push(E.para('Abstract', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
+        const kk = p.unit.find((z) => z.kunci === 'katakunci') || {}; if (a.abstrakGanda && u.lain) { const en = p.kartu.bahasa === 'id'; isi.push(E.para(en ? 'Abstract' : 'Abstrak', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }), ...U.mdKeBlok(u.lain).filter((b) => b.teks).map((b) => E.para(E.gantiRujukan(b.teks, ctx), { run: { italics: en } }))); if (kk.lain) isi.push(new x.Paragraph({ spacing: { after: 200 }, children: [E.run(en ? 'Keywords: ' : 'Kata kunci: ', { bold: true }), E.run(kk.lain.replace(/\n+/g, '; ').replace(/;\s*;/g, ';'), { italics: en })] })); }
+        isi.push(E.para(p.kartu.bahasa === 'id' ? 'Abstrak' : 'Abstract', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
         U.mdKeBlok(dr(u)).forEach((b) => { if (b.teks) b.teks = E.gantiRujukan(b.teks, ctx); const m = (b.teks || '').match(/^\**(Purpose|Design\/methodology\/approach|Findings|Research limitations\/implications|Practical implications|Social implications|Originality\/value)\**\s*[:–-]?\s*(.*)$/i); if (m) isi.push(new x.Paragraph({ alignment: x.AlignmentType.JUSTIFIED, spacing: { after: 80 }, children: [E.run(m[1] + ' – ', { bold: true })].concat(E.runs(m[2])) })); else if (b.teks) isi.push(E.para(b.teks)); });
         return;
       }
-      if (u.kunci === 'katakunci') { isi.push(new x.Paragraph({ spacing: { after: 120 }, children: [E.run('Keywords: ', { bold: true }), E.run(u.draf.replace(/\n+/g, '; ').replace(/;\s*;/g, ';'))] })); if (a.jel && p.kartu.jel) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('JEL Classifications: ', { bold: true }), E.run(p.kartu.jel)] })); if (a.jenisPaper) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('Paper type: ', { bold: true }), E.run(p.kartu.jenisPaper || 'Research paper')] })); return; }
+      if (u.kunci === 'katakunci') { isi.push(new x.Paragraph({ spacing: { after: 120 }, children: [E.run(p.kartu.bahasa === 'id' ? 'Kata kunci: ' : 'Keywords: ', { bold: true }), E.run(u.draf.replace(/\n+/g, '; ').replace(/;\s*;/g, ';'))] })); if (a.jel && p.kartu.jel) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('JEL Classifications: ', { bold: true }), E.run(p.kartu.jel)] })); if (a.jenisPaper) isi.push(new x.Paragraph({ spacing: { after: 240 }, children: [E.run('Paper type: ', { bold: true }), E.run(p.kartu.jenisPaper || 'Research paper')] })); return; }
       if (u.kunci === 'deklarasi') { isi.push(...E.blokUnit(dr(u), Object.assign(ctx, { geserHeading: 0 }))); return; }
       nomorBagian++;
-      isi.push(E.para((a.penomoranBagian ? nomorBagian + '. ' : '') + u.judul, { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT, keepNext: true }));
+      isi.push(E.para((a.penomoranBagian ? nomorBagian + '. ' : '') + (a.hurufBesarJudulBagian ? u.judul.toUpperCase() : u.judul), { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT, keepNext: true }));
       isi.push(...E.blokUnit(dr(u), Object.assign(ctx, { geserHeading: 0 })));
     });
     if (p.kartu.deklarasiAI) { const d = root.MAS_DATA.DEKLARASI_AI; isi.push(E.para(d.judul, { heading: x.HeadingLevel.HEADING_3, rata: x.AlignmentType.LEFT, keepNext: true }), E.para(p.kartu.teksDeklarasiAI || d.teks)); }
-    isi.push(E.para(a.bahasa === 'id' ? 'Daftar Pustaka' : 'References', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
+    isi.push(E.para(p.kartu.bahasa === 'id' ? (a.hurufBesarJudulBagian ? 'DAFTAR PUSTAKA' : 'Daftar Pustaka') : 'References', { heading: x.HeadingLevel.HEADING_2, rata: x.AlignmentType.LEFT }));
     sg.daftar.forEach((d) => isi.push(new x.Paragraph({ style: 'Pustaka', children: E.runs(d.replace(/“([^”]+)”, ([^,]+),/, '“$1”, *$2*,')) })));
     if (!sg.daftar.length) isi.push(E.para('[Belum ada sitasi di naskah]', { run: { color: 'C00000' } }));
     return new x.Document({ creator: 'MRK Academic Studio', title: p.judul, styles: E.gaya(ctx.f), features: { updateFields: false },
