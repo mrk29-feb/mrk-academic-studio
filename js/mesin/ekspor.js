@@ -27,15 +27,22 @@
   // ------------------------------------------------------------------
   // Tabel registri → tabel Word
   // ------------------------------------------------------------------
+  // Lebar kolom mengikuti isinya: kata terpanjang tidak boleh terpotong, sisanya dibagi menurut panjang teks. Hasilnya persen, berjumlah 100.
+  E.lebarKolom = (baris) => {
+    const n = Math.max(...baris.map((r) => r.length), 1); const MUAT = 92; const a = Array.from({ length: n }, (_, j) => { const sel = baris.map((r) => String(r[j] == null ? '' : r[j]).replace(/\*+/g, '')); const kata = Math.max(3, ...sel.map((c) => Math.max(0, ...c.split(/[\s]+|(?<=[-–/])/).map((w) => w.length)))) + 2; const isi = Math.max(kata, Math.min(70, Math.max(...sel.map((c) => c.length)) + 2)); return { min: kata, isi }; });
+    const jm = a.reduce((t, x) => t + x.min, 0); const ji = a.reduce((t, x) => t + x.isi, 0); const w = jm >= MUAT || ji <= jm ? a.map((x) => x.min) : ji <= MUAT ? a.map((x) => x.isi) : a.map((x) => x.min + ((MUAT - jm) * (x.isi - x.min)) / (ji - jm)); const jw = w.reduce((t, x) => t + x, 0); return w.map((x) => (100 * x) / jw);
+  };
   E.tabel = (t, ctx) => {
     const x = X(); const apa = ctx.gayaTabel === 'apa'; const bhs = ctx.bahasa;
     const garis = { style: x.BorderStyle.SINGLE, size: 4, color: '000000' }; const nihil = { style: x.BorderStyle.NONE, size: 0, color: 'FFFFFF' };
-    const baris = t.baris.map((r, i) => new x.TableRow({ tableHeader: i < t.kepala, children: r.map((c, j) => new x.TableCell({
-      children: [new x.Paragraph({ alignment: j === 0 ? x.AlignmentType.LEFT : x.AlignmentType.CENTER, children: [E.run(MAS.registri.tampil(c, bhs), { bold: i < t.kepala, size: pt(ctx.ukuranTabel || 10) })] })],
+    const lebar = E.lebarKolom(t.baris.map((r) => r.map((c) => MAS.registri.tampil(c, bhs)))); const isi = t.baris.slice(t.kepala); const teks = lebar.map((_, j) => j === 0 || isi.some((r) => String(r[j] || '').length > 24)); // kolom berisi kalimat rata kiri, angka di tengah
+    const baris = t.baris.map((r, i) => new x.TableRow({ tableHeader: i < t.kepala, cantSplit: true, children: r.map((c, j) => new x.TableCell({
+      width: { size: Math.round(lebar[j] * 10) / 10 + '%', type: x.WidthType.PERCENTAGE },
+      children: [new x.Paragraph({ alignment: teks[j] ? x.AlignmentType.LEFT : x.AlignmentType.CENTER, spacing: { before: 0, after: 0, line: 240 }, children: [E.run(MAS.registri.tampil(c, bhs), { bold: i < t.kepala, size: pt(ctx.ukuranTabel || 10) })] })],
       borders: apa ? { top: i === 0 ? garis : nihil, bottom: i === t.kepala - 1 || i === t.baris.length - 1 ? garis : nihil, left: nihil, right: nihil } : { top: garis, bottom: garis, left: garis, right: garis },
       margins: { top: 40, bottom: 40, left: 80, right: 80 }
     })) }));
-    return new x.Table({ rows: baris, width: { size: 100, type: x.WidthType.PERCENTAGE } });
+    return new x.Table({ rows: baris, width: { size: 100, type: x.WidthType.PERCENTAGE }, columnWidths: lebar.map((w) => Math.round(w * 90)) });
   };
   const labelNomor = (pola, bab, n) => String(pola || 'Table {n}.').replace('{bab}', bab || '').replace('{n}', n).replace(/^(\w+)\s\.(\d)/, '$1 $2').replace(/\s\./, ' ');
 
@@ -187,7 +194,7 @@
   // ------------------------------------------------------------------
   // Sitasi yang benar-benar muncul di naskah, termasuk di tabel yang ditempatkan
   const RE_TBL = /^\s*\[(?:TABEL|TABLE)\s+([^\]]+)\]\s*$/i;
-  E.idSitasi = (p, pool) => { const kunci = new Map(pool.map((r) => [r.kunci, r.id])); const s = new Set(); p.unit.forEach((u) => { if (!u.draf) return; MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => s.add(i)); u.draf.split('\n').forEach((b) => { const m = b.match(RE_TBL); const t = m && (p.registri.tabel || []).find((z) => z.id === m[1].trim()); if (t) t.baris.forEach((r) => r.forEach((c) => { const a = String(c).split(/\s*;\s*/); if (a.every((z) => kunci.has(z))) a.forEach((z) => s.add(kunci.get(z))); })); }); }); return [...s]; };
+  E.idSitasi = (p, pool) => { const s = new Set(); p.unit.forEach((u) => { if (!u.draf) return; MAS.pustaka.periksa(u.draf, pool).dipakai.forEach((i) => s.add(i)); u.draf.split('\n').forEach((b) => { const m = b.match(RE_TBL); const t = m && (p.registri.tabel || []).find((z) => z.id === m[1].trim()); if (t) t.baris.forEach((r) => r.forEach((c) => { const a = MAS.pustaka.selSitasi(c, pool); if (a) a.ada.forEach((z) => s.add(z.id)); else if (t.telaah === 'bib-ruj') { const q = U.normal(c); pool.filter((z) => String(z.judul || '').length > 15 && q.includes(U.normal(z.judul))).forEach((z) => s.add(z.id)); } })); }); }); return [...s]; };
   // Salinan proyek dengan sitasi menurut gaya jurnal; data aslinya tidak disentuh
   E.sesuaiGaya = (p, bank, opsi) => {
     const a = (MAS.proyek.templat(bank.templat, p.kartu.target) || {}).aturan || {}; const rr = a.referensi || {}; const pool = (bank.pustaka || []).filter((r) => p.pustaka.includes(r.id)); const nomor = rr.gaya === 'Vancouver'; const nom = nomor ? MAS.pustaka.penomor(pool, { titik: rr.inisialTitik }) : null; const W = (opsi || {}).warna || {}; const tabel = (p.registri.tabel || []).map((t) => Object.assign({}, t, { baris: t.baris.map((b) => b.slice()) })); const sudah = new Set(); const dan = rr.gaya === 'Emerald' || rr.gaya === 'Harvard';

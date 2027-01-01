@@ -23,6 +23,7 @@ const bank = { templat: JSON.parse(JSON.stringify(D.TEMPLAT)), pustaka: [], tim:
       p.keuangan.spj = [{ tanggal: '2026-04-01', noBukti: 'K1', uraian: 'Honor pewawancara', jumlah: 1250000, pajak: 'PPh21', vendor: 'Budi' }];
       fs.writeFileSync('/tmp/uji_ekspor/kuitansi.docx', await docx.Packer.toBuffer(MAS.ekspor.kuitansi(p, p.keuangan.spj, D.PAJAK)));
     }
-    console.log(jenis, 'ok', p.unit.length, 'unit');
+    { const w = (M => M.ekspor.lebarKolom)(global.MAS)([['Cluster', 'Theme', 'Leading keywords', 'Articles'], ['K1', 'Digitalization, Capital Structure', 'digital transformation, financial performance, corporate governance, digital economy, emerging markets', '327']]); const z = (M => M.ekspor.lebarKolom)(global.MAS)([['A', 'B'], ['1', '2']]); if (!(Math.abs(w.reduce((a, b) => a + b, 0) - 100) < 0.01 && w[2] > w[1] && w[1] > w[0] && w[0] > 8 && Math.abs(z[0] - 50) < 0.01)) { console.log('GAGAL lebar kolom', w, z); process.exit(1); } }
+console.log(jenis, 'ok', p.unit.length, 'unit');
   }
 })().catch((e) => { console.error(e); process.exit(1); });

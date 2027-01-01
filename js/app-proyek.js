@@ -193,7 +193,7 @@
     const u = d.u ? p.unit.find((x) => x.id === d.u) : null;
     if (jenis === 'rencana') return MAS.rujukan.promptRencana(p, S.bank, S.bank.tim, el.dataset.fase);
     if (jenis === 'review') return MAS.prompt.review(p, profilReview(p.review), { naskah: naskahPrompt(p.review), catatan: p.review.catatan });
-    if (jenis === 'kontrak') return MAS.prompt.kontrak(p, S.ctxPenuh(p));
+    if (jenis === 'kontrak') return MAS.prompt.kontrak(p, S.ctxData(p));
     if (jenis === 'instrumen') { const c = S.ctxPenuh(p); c.temuan = MAS.instrumen.periksa(p).filter((t) => t.tingkat !== 'abu').map((t) => `- ${t.pesan} ${t.cuplikan}`).join('\n'); return MAS.prompt.instrumen(p, c); }
     if (jenis === 'skala') return MAS.prompt.skala(p, S.ctxPenuh(p));
     if (S.promptMutu[jenis]) return S.promptMutu[jenis](p, d);

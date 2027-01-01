@@ -205,6 +205,8 @@
   // ------------------------------------------------------------------
   // PERIKSA SITASI naskah terhadap kumpulan proyek
   // ------------------------------------------------------------------
+  // Sel tabel berisi daftar sitasi, misalnya "Liu et al., 2025; Zhang, 2026a". Akhiran yang berbeda dicocokkan bila calonnya tunggal.
+  P.selSitasi = (c, kumpulan) => { const a = String(c == null ? '' : c).split(/\s*;\s*/).filter(Boolean); if (!a.length || !a.every((z) => /^[\p{L}\p{M}'’‘\-. ]+(?: et al\.| & [\p{L}\p{M}'’‘\-. ]+)?, \d{4}[a-z]?$/u.test(z))) return null; const dasar = (k) => String(k).replace(/(\d{4})[a-z]$/, '$1'); const ada = []; const luar = []; a.forEach((z) => { const r = kumpulan.find((x) => x.kunci === z); const b = r ? [r] : kumpulan.filter((x) => dasar(x.kunci) === dasar(z)); if (b.length === 1) ada.push(b[0]); else luar.push(z); }); return ada.length ? { ada, luar } : null; };
   P.periksa = (teks0, kumpulan) => {
     const teks = P.sikuKeKurung(teks0); const temuan = []; const sit = P.sitasiDiTeks(teks);
     const idx = {};
@@ -258,7 +260,7 @@
       let out = '', k = 0; kena.sort((a, b) => a.i - b.i).forEach((x) => { if (x.i < k) return; out += t.slice(k, x.i) + x.depan + '[' + rentang([...new Set(x.ids.map(no))].sort((a, b) => a - b)) + ']'; k = x.i + x.n; }); return out + t.slice(k);
     };
     // Sel tabel: satu kunci menjadi "Liu et al. [3]", beberapa kunci menjadi "[3,5–9]"
-    const sel = (c) => { const a = String(c || '').split(/\s*;\s*/).filter(Boolean); if (a.length && a.every((x) => pk.has(x))) { const n = '[' + rentang([...new Set(a.map((x) => no(pk.get(x))))].sort((x, y) => x - y)) + ']'; return a.length === 1 ? `${a[0].replace(/, \d{4}[a-z]?$/, '')} ${n}` : n; } return ubah(c); };
+    const sel = (c) => { const q = P.selSitasi(c, pool); if (q) { const n = '[' + rentang([...new Set(q.ada.map((x) => no(x.id)))].sort((x, y) => x - y)) + ']'; return q.ada.length === 1 && !q.luar.length ? `${q.ada[0].kunci.replace(/, \d{4}[a-z]?$/, '')} ${n}` : [n].concat(q.luar).join('; '); } return ubah(c); };
     return { ubah, sel, jumlah: () => urut.length, daftar: () => urut.map((id, i) => `[${i + 1}] ` + P.format(pool.find((r) => r.id === id), 'Vancouver', opsi)) };
   };
   P.daftar = (kumpulan, idDipakai, gaya) => {

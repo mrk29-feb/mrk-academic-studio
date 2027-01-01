@@ -6,7 +6,7 @@
 (function (root) {
   'use strict';
   const MAS = root.MAS; const U = MAS.U; const S = root.MAS_UI; const A = S.aksi; const G = MAS.data; const Q = MAS.konsep; const esc = U.esc; const korpus = (p) => S.dataKorpus(p).korpus;
-  S.promptMutu.cekdata = (p) => { if (!G.berlaku(p)) throw new Error('Isi dulu pertanyaan riset di Kontrak.'); const c = S.ctxPenuh(p); return MAS.prompt.cekdata(p, korpus(p), c.registri || ''); };
+  S.promptMutu.cekdata = (p) => { if (!G.berlaku(p)) throw new Error('Isi dulu pertanyaan riset di Kontrak.'); const c = S.ctxData(p); return MAS.prompt.cekdata(p, korpus(p), c.data || c.registri || ''); };
   S.terimaMutu.cekdata = async (p, h) => { const c = G.urai(p, h, korpus(p)); S.simpanP(p); const k = G.kurang(p); S.toast(!c.baris.length ? 'Kebutuhan data tidak terbaca, jadi dilewati.' : k.length ? `Data belum cukup untuk ${G.rq(k).join(', ')}.` : 'Data cukup untuk semua pertanyaan.', !!k.length); };
   // Diperiksa otomatis sebelum menulis dan memperbaiki. true = boleh lanjut
   S.cekData = async (pid) => { const k = () => S.proyek.find((x) => x.id === pid); if (G.perlu(k(), korpus(k()))) { if (!await A.kerjakan({ dataset: { x: 'cekdata', pid, asal: 'salinPrompt' } })) return false; } return !G.kurang(k()).length; };
